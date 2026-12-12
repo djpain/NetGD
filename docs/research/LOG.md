@@ -4066,6 +4066,26 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 確かめていないこと：`reset_goto=1`（GDmenu から Toolbox を起動する構成）でのこの版。「GDmenu (folder 01)」の行。ゲーム中の A+B+X+Y+START はこの版でも変えていない（R270 B-4：純正メニュー）。
 - 信頼度：実機、各 1 回（利用者の報告）。
 
+### R273
+
+- 日付：2026-12-12。担当：Opus（実装）。問い：利用者が選んだ画面の案 A（`H:\DC\netgd-design\mock_A.png`、`mock.py` の `dark()`：紺のグラデーション、橙の角丸の選択バー、右に大きな箱絵の詳細パネル、色つきのパッドのボタンの案内）を、DC TOOLBOX（`tools/netgd-menu`）と SD / VMU Manager（`tools/netgd-mgr`）の全画面にする（`feat/ui-a`、`feat/toolbox-2a` の `ffca7c508` から、worktree `H:\OpenGDEmu-wt-ui`）。設計・割り付け・見積もりは [../design/ui-a.md](../design/ui-a.md)。
+- 実装（`6e303b420`）：
+  - `tools/netgd-ui`（新規）：共通の描画 `src/ui_render.c`（移植可能な C11、RGB565、640 × 480。要素の配列を前のものと比べ、変わった矩形だけを RAM の裏の画面に描き直してフレームバッファへ。背景は 4 × 4 ディザの縦グラデーション）、訳の表の照合 `src/ui_tr.c`、生成したフォント `src/ui_font_data.c`（Noto Sans JP、`C:\Windows\Fonts\NotoSansJP-VF.ttf`、SIL OFL 1.1、4 ビットの濃淡。ASCII と、`nm_view.c`・`mgr_view.c`・`ui_render.c` の文字列にある日本語だけ：約 200 字、7 書体で約 180 KB）、`fonts/gen_font.py`（`--check` はフォント無しで字の欠けを調べる）、`fonts/OFL.txt`、画面写真のスクリプト `shots/menu_shots.py`・`shots/mgr_shots.py`、計測 `test/ui_bench.c`。Segoe などは使っていない。Sega／Dreamcast のロゴは描いていない。バイナリにフォントの著作権表示の文字列（`ui_font_notice`、`--gc-sections` で消えないよう `ui_init` から参照）、SD のフォルダに `FONT-OFL.txt`。
+  - 中核の文字の表は今までどおり正（ホスト試験はそれを読む）。ビューはそこから作る：netgd-menu `src/nm_view.c`（一覧と詳細パネルは中核の一覧・カーソル・箱絵から、ほかの画面はマス目の行から。固定の文は日本語、表に無い文は英語のまま）、netgd-mgr `src/mgr_view.c`（`mgr_plat_draw` の行と `mgr_plat_banner` の内容から）。中核に足したのは表示用の 3 点（`nm_ui_t.net_starting`、`nm_ui_reset_line()`、`nm_plat_view()`／`mgr_plat_present()` の呼び出し）だけ。
+  - KOS：netgd-menu `src/view_kos.c`（`-DNM_VIEW=1` で `plat_kos.c` のマス目の描画を止める。netgd-t2 は `NM_VIEW` なしで文字の画面のまま）。マス目・状態・カーソル・箱絵・走査の進みが同じフレームはビューを作り直さない（`nm_view_update`）。netgd-mgr `src/plat_kos.c`：行を取っておき、UI スレッドの `mgr_plat_present` で描く。ハートビートのスレッドは自分の箱（y 432〜454、どの画面でも素の背景）に `mgr_plat_draw_hb` → `ui_paint_line`（ロックなし、ビューに触らない）。**BIOS フォントを使わなくなった**（以前は起動時に RAM へ写していた。今は画面が起動の ROM を一切読まない）。
+  - 画面：一覧（7 行、各行の右に「番号 · 形式」と既定の `*`、スクロールの印、パネルに箱絵 `NETGD.ART` 128 × 128 か題名から色を決めた仮の絵、題名・フォルダ・形式／状態・リセット先）、ツール（項目と詳細のカード）、情報、BIOS への確認、起動中・ドライブ待ち・起動できないダイアログ（ゲームの仮の絵つき）、網の起動と記録、転送（IP・ポート・コードを大きく、進捗バー、速さ、残り時間、`NGD:` の記録、PC で打つコマンドを IP とコードつきで全文）、保護フォルダの確認（赤いカード、A の長押しのバー）、ツールの読み込み・起動、エラー（NOFW・NOSD・純正 GDEMU・FATAL）。Manager：準備完了、SD 使用中、承認の質問（残り秒数、質問文、A 許可・B 拒否・答えないと拒否）、すべて許可、書き込み後の質問中のリセットの行、リセットの知らせ（赤い背景、大きな字、日本語、5 行）、戻る途中、ネットワーク停止、dcload、網の起動と失敗。
+- 画面写真（ホストで、実機と同じ描画コード、640 × 480 RGB565）：`H:\DC\netgd-design\shots\`（`menu_*.png` 36 枚、`mgr_*.png` 11 枚、`auto\` は待ちの中の全フレーム）。Flycast（専用の写し `H:\DC\flycast-ui`、ファームが無いので NetGD の無い画面）：`flycast_toolbox_nofw.png`・`flycast_toolbox_tools.png`・`flycast_toolbox_tools_back.png`（キー操作で Tools に入り、カーソルを動かすと詳細のカードが消える＝変わった所だけの描き直しが KOS で正しく動く）、`flycast_mgr_nonetwork.png`（BBA なし）。
+- 試験：netgd-menu `py -3 test/run_tests.py` 168 件 OK（+5 `TestView`：各画面のビューの文字、字の欠け 0、要素の数、作り直しの省略、`gen_font.py --check`）。netgd-mgr `make -f Makefile.host test`：unit 552、store 27、fuzz 200,000、HTTP 52 件 OK（skip 1：単体の CDI 無し。+1 `test_99b_new_look`：`/api/test/shot`）。netgd-t2 46 件 OK。警告 0（ホストは `-Werror` の run_tests も）。
+- ビルド（DreamSDK、gcc 13.2.0、`tools/netgd-menu` で `make tools-bins && make clean && make && make toolsdisc`、`make -C ../netgd-mgr`、`make -C ../netgd-t2`、`6e303b420` のきれいな木で）：警告 0。
+  - `DC-Toolbox.cdi`（5,369,097 B）sha256 `9c0cd8b51ac7fddee50cbec9a6bb03274dacbb1bb57a47efa1ecf98a11d92383`（`build/sd/dc-toolbox/` の写しも同じ）。SD には入れていない。
+  - `NGMGR.BIN` 744,276 B `b952814e…`（`netgd-tools.elf` の中にそのまま入っていることを確認）。`netgd-tools.elf` `8da194ee…`、`netgd-menu.elf` `4ef1cdb5…`、`netgd-mgr.elf` `89799aea…`、`netgd-t2.elf` `4c98e30f…`（t2 は変わっていない）。
+  - 大きさ（R271 の版との差）：netgd-menu text 451,240 → 666,836、bss 1,318,544 → 1,953,488（裏の画面 614,400 など）。netgd-mgr text 525,776 → 725,340、bss 3,748,784 → 4,381,872。増えた text のほとんどはフォント。`NGMGR.BIN` 543,092 → 744,276 B、CDI 4,168,393 → 5,369,097 B。
+- 速さ（**見積もり。実機で測っていない**）：ホストで数えた画素数（`ui_bench.c`、`NM_UI_STATS=1`）× SH-4 200 MHz の仮定のサイクル数（背景 約 5、要素 約 8、グラデーション 約 20、文字 約 10、VRAM へのコピー 約 5 サイクル／画素）。Manager の PUT 中：最後の要求・残り秒数が変わるフレームは 3,744 画素（約 0.4 ms）、ハートビート 12,672 画素（約 0.7 ms、500 ms ごと）、全部で 1 秒あたり数 ms（0.5 % 未満）。以前は 250 ms ごとに全 18 行（約 900 字）を VRAM に描いていたので、今のほうが少ない見積もり。menu の転送中の進捗は 1 秒に 1 回まで、1 回 6,000〜140,000 画素（最大 約 8 ms、受信を約 0.8 % 止める見積もり）。画面全体の描き直しは約 20 ms（画面が変わるときだけ）。
+- CI：`kos.yaml` は `tools/*/Makefile` を全部ビルド（netgd-ui に KOS の Makefile は無く、menu・mgr の Makefile が `../netgd-ui/src` を使う）。`build.yaml` の netgd-menu の試験は新しいソースを自分でビルドする（Linux 用に `-lm`）。ワークフローと `tools/ci-local` の変更は不要と判断（netgd-mgr のホスト試験は元から CI に無い）。push していないので CI は未実行。
+- 確かめていないこと：実機（TV での見え方・オーバースキャン・字の太さ・PAL、描画の速さ、転送の速さへの影響、ハートビートのスレッドと UI スレッドが同時に描くときの見え方）。NetGD のある画面（一覧・情報・転送など）の KOS での描画は Flycast では見られない（ホストの写真だけ）。利用者の手引き `docs/manual` の画面写真は古い見た目のまま（作り直していない）。
+- 信頼度：コード・ホスト試験・ビルド・ホストの画面写真は確認済み。KOS が描くことは Flycast で確認（NetGD の無い画面だけ）。実機は未確認。
+- Opus による検証：自分の実装。独立のレビューは受けていない。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4172,3 +4192,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-09 | CCD・MDS・ISO は**ファームを変えずに PC で変換**して送る（CCD・MDS → CDI、ISO → LBA 45000 なら GD の cue の組・MIL のセッションなら CDI、ほかは断る）。Mode 2 は 2,336 B で入れる。CDI の書き方は mksdcard と共用（`netgd_send/cdiwrite.py`）。カードに直接置く形には対応しない（R248） | ファームは `.gdi`・`.cdi`・`.cue` を読めて、2,352 B のデータは Mode 1 として 16 バイト目から出す。変換は毎回同じバイトなので再開・`NETGD.MF` が今のまま使える。ISO の置き場所は PVD で分かる場合だけ（推測しない） | Opus（実機未確認） |
 | 2026-12-10 | 02（dcload-ip）と 03（netgd-mgr）を **DC Toolbox** 1 枚にまとめる。土台は netgd-menu、01 の GDmenu は残す。名前はファームの NetGD と区別して「DC TOOLBOX」（R249・R250） | GDmenu は改造できない。01 に触らないので壊れても戻れる。フォルダ番号は決めない | ユーザー |
 | 2026-12-12 | DC TOOLBOX ビルドの起動の引き渡しの既定を **再起動**（`arch_reboot`）に、netgd-mgr の「戻る」も `arch_reboot` に。START の「BIOS menu」と、フォルダ 01 用の netgd-menu の既定は `arch_menu` のまま（R271） | Toolbox を電源投入のメニューにすると GDmenu のフックが無く `arch_menu` は純正の BIOS メニューで止まる。`arch_reboot` はゲームを自動で起動した（R270 B-2・B-3・B-5） | ユーザーの指示、Opus（実機未確認） |
+| 2026-12-12 | DC TOOLBOX と SD / VMU Manager の画面を案 A にした：共通の描画 `tools/netgd-ui`、Noto Sans JP（SIL OFL）から作ったフォント、中核の文字の表は正のまま、ビューはそこから作る（R273） | 利用者が案 A を選んだ。中核とホスト試験を変えずに見た目だけ変えられる。表に無い文は英語で出るので情報が落ちない | 利用者（案の選択）、Opus（実装。実機未確認） |
