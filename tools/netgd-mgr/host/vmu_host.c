@@ -74,13 +74,13 @@ volatile int host_vmu_commit_delay_ms;
 
 int vmuplat_commit(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err)
 {
-    return vmuplat_commit_progress(s, img, base_crc, blocks, new_crc, err, NULL, NULL);
+    return vmuplat_commit_progress(s, img, base_crc, blocks, new_crc, err, NULL, NULL, 0);
 }
 
 /* the tests' faults (/api/test/vmul): the k-th block a commit writes (0-based, in the store's order) fails, or the VMU is
    pulled out just before it; -1 = never.  Each fires once. */
 volatile int host_vmu_fail_block = -1, host_vmu_pull_block = -1;
-volatile int host_vmu_reads;            /* vmuplat_read calls (the tests count the re-reads) */
+volatile int host_vmu_reads, host_vmu_fresh_commits;            /* vmuplat_read calls (the tests count the re-reads) */
 
 int vmuplat_read(int s, uint8_t *img, uint32_t *crc, vmuplat_progress_t cb, void *ctx)
 {
@@ -109,9 +109,10 @@ static int order_blocks(const uint8_t *a, const uint8_t *b, uint8_t *out)
 }
 
 int vmuplat_commit_progress(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err,
-                            vmuplat_progress_t cb, void *ctx)
+                            vmuplat_progress_t cb, void *ctx, int fresh)
 {
     uint8_t order[VMU_BLOCK_COUNT];
+    if (fresh) host_vmu_fresh_commits++;        /* the images here are the VMUs themselves: always "fresh" */
     int n;
     if (host_vmu_commit_delay_ms > 0) mgr_sleep_ms((uint32_t)host_vmu_commit_delay_ms);
     vmuapi_core_lock();

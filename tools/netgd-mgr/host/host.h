@@ -37,7 +37,7 @@ void host_vmu_insert_bad(int s);        /* plugged in, but every read fails */
 /* the local VMU backup screen's tests (host_vmul.c): a VMU's image, faults in a commit (the k-th block written: -1 never) */
 int host_vmu_get(int s, uint8_t *img);
 int host_vmu_set(int s, const uint8_t *img);
-extern volatile int host_vmu_fail_block, host_vmu_pull_block, host_vmu_reads;
+extern volatile int host_vmu_fail_block, host_vmu_pull_block, host_vmu_reads, host_vmu_fresh_commits;
 /* plat_host.c (no FatFs headers there: both define DIR): cb for every entry of a host folder; 0 ok */
 int host_listdir(const char *dir, void (*cb)(void *ctx, const char *name, int isdir), void *ctx);
 

@@ -75,6 +75,7 @@ static void state_json(mgr_resp_t *rs, int code)
     jw_str(j, "pre_file", in.pre_file);
     jw_str(j, "error", in.error);
     jw_int(j, "vmu_reads", host_vmu_reads);
+    jw_int(j, "fresh_commits", host_vmu_fresh_commits);
     jw_arr(j, "rows");
     for (int i = 0; i < 18; i++) jw_str(j, NULL, host_screen[i]);
     jw_end(j);
@@ -120,6 +121,11 @@ void host_vmul_route(mgr_req_t *rq, mgr_resp_t *rs)
         feed(b, 20);
         for (uint32_t t = 0; t + 100 <= ms; t += 100) feed(b, 100);
         if (!rq_flag(rq, "keep")) feed(0, 20);
+    } else if (!strcmp(op, "raw")) {          /* one look at the pad with these buttons down (b= absent: none) */
+        uint64_t m = 20;
+        rq_query(rq, "b", v, sizeof v);
+        rq_query_u64(rq, "ms", &m);
+        feed(button(v), (uint32_t)m);
     } else if (!strcmp(op, "fault")) {
         if (rq_query(rq, "fail_block", v, sizeof v) > 0) host_vmu_fail_block = atoi(v);
         if (rq_query(rq, "pull_block", v, sizeof v) > 0) host_vmu_pull_block = atoi(v);

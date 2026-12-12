@@ -11,7 +11,7 @@ void vmuplat_init(void) { store_poll(); }
 
 int vmuplat_commit(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err)
 {
-    return vmuplat_commit_progress(s, img, base_crc, blocks, new_crc, err, NULL, NULL);
+    return vmuplat_commit_progress(s, img, base_crc, blocks, new_crc, err, NULL, NULL, 0);
 }
 
 /* the store's lock is recursive: held across the load and the copy, so that the copy is the image just read */
@@ -29,9 +29,13 @@ int vmuplat_read(int s, uint8_t *img, uint32_t *crc, vmuplat_progress_t cb, void
 }
 
 int vmuplat_commit_progress(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err,
-                            vmuplat_progress_t cb, void *ctx)
+                            vmuplat_progress_t cb, void *ctx, int fresh)
 {
-    int r = store_commit_if(s, img, base_crc, cb, ctx);
+    int r = 0;
+    store_lock();                               /* recursive: the load and the commit see the same VMU */
+    if (fresh) r = store_load(s, NULL, NULL);   /* the VMU itself, not the copy: its CRC is what store_commit_if checks */
+    if (r == 0) r = store_commit_if(s, img, base_crc, cb, ctx);
+    store_unlock();
     *blocks = r >= 0 ? r : 0;
     *new_crc = g_slot[s].crc;
     switch (r) {

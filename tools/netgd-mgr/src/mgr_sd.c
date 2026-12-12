@@ -537,6 +537,8 @@ void mgr_sd_drop(int unlink_tmp)
     if (unlink_tmp) sd_unlink_file(up.tmp);
 }
 
+int mgr_sd_upload_held(void) { return up.active; }
+
 void mgr_sd_drop_in(const char *folder)
 {
     if (up.active && mgr_path_under(up.path, folder)) mgr_sd_drop(0);

@@ -330,6 +330,7 @@ class VmulTest(VmulBase):
         self.assertEqual(b["state"], "DONE", b)
         self.assertEqual(b["pre_file"], "A1R00002.BIN")
         self.assertEqual(b["blocks"], b["changed"])
+        self.assertEqual(b["fresh_commits"], 1)      # the VMU read again right before the commit (R276 addendum)
         self.shot(s, "vmu_07_restore_done")
         self.assertEqual(self.vmu(s), old)           # the VMU holds the backup
         self.close(s)
@@ -414,6 +415,9 @@ class VmulTest(VmulBase):
         self.vl(s, "fault", fail_block=0)
         b = self.hold(s)
         self.assertEqual(b["state"], "FAILED", b)
+        torn = bytearray(self.vmu(s))                # one torn block (neither image) is still the same VMU
+        torn[100 * 512:101 * 512] = bytes([0xA5]) * 512
+        self.vl(s, "vmu_set", body=bytes(torn), slot="a1")
         b = self.hold(s, "A")                        # retry
         self.assertEqual(b["state"], "DONE", b)
         self.assertEqual(self.vmu(s), old)
@@ -534,6 +538,104 @@ class VmulTest(VmulBase):
         s = c.start()
         st, b = s.req("GET", "/api/test/vmul?op=trcheck")
         self.assertEqual((st, b["bad"]), (200, 0), b)
+
+    # ------------------------------------------------------------ the review's fixes (R276 addendum)
+
+    def test_15_retry_and_putback_refuse_another_vmu(self):
+        c = self.card()
+        s = c.start()
+        old, new = self._prepare(s)
+        other = self.vmu_files(s, "b1", ["OTHER1", "OTHER2", "OTHER3", "OTHER4"], seed=50)
+        self._restore_to_confirm(s)
+        self.vl(s, "fault", fail_block=3)
+        b = self.hold(s)
+        self.assertEqual(b["state"], "FAILED", b)
+        part = self.vmu(s)
+        self.vl(s, "vmu_set", body=other, slot="a1")    # another VMU plugged in on the failure screen
+        b = self.hold(s, "A")                        # retry
+        self.assertEqual(b["state"], "ERROR", b)
+        self.assertIn("is not the VMU that was being written", " ".join(b["rows"][2:8]))
+        self.shot(s, "vmu_21_retry_other_vmu")
+        self.assertEqual(self.vmu(s), other)
+        self.key(s, "A")
+        # the same for "put back" (X)
+        self.vl(s, "vmu_set", body=part, slot="a1")
+        self._restore_to_confirm(s)
+        self.vl(s, "fault", fail_block=1)
+        b = self.hold(s)
+        self.assertEqual(b["state"], "FAILED", b)
+        self.vl(s, "vmu_set", body=other, slot="a1")
+        b = self.hold(s, "X")
+        self.assertEqual(b["state"], "ERROR", b)
+        self.assertEqual(self.vmu(s), other)
+        # the half-written VMU back in its slot: one torn block more than either image is still allowed
+        self.key(s, "A")
+        self.close(s)
+
+    def test_16_inconsistent_vmu_warned(self):
+        c = self.card()
+        s = c.start()
+        good = self.vmu_files(s, "a1", ["ONE", "TWO"])
+        bad = bytearray(good)
+        bad[253 * 512 + 0x18] = (bad[253 * 512 + 0x18] + 5) & 0xFF
+        self.open_list(s)
+        self.backup(s)                               # a good backup of the good VMU
+        self.key(s, "A")
+        self.vl(s, "vmu_set", body=bytes(bad), slot="a1")
+        b = self.backup(s)
+        self.assertIn("(not restorable)", b["rows"][1])
+        self.assertIn("cannot be restored here", " ".join(b["rows"][2:8]))
+        self.shot(s, "vmu_22_backup_not_restorable")
+        b = self.key(s, "A")
+        self.assertIn("cannot be used", b["list"][1])          # the newest: the inconsistent one
+        b = self._restore_to_confirm(s, "00001")
+        self.assertIn("It fails the check: undo only on a failure (X)", b["rows"][7])
+        self.shot(s, "vmu_23_confirm_target_fails_check")
+        self.key(s, "B")
+        self.close(s)
+
+    def test_17_buttons_released_after_work(self):
+        c = self.card()
+        s = c.start()
+        self._prepare(s)
+        self._restore_to_confirm(s)
+        b = self.hold(s, "A", 2000, keep=True)      # A still down when the work ends
+        self.assertEqual(b["state"], "DONE", b)
+        self.assertEqual(self.vl(s, "raw", b="A")["state"], "DONE")
+        self.vl(s, "raw", ms=20)                    # one look with nothing down is not a release
+        self.assertEqual(self.vl(s, "raw", b="A")["state"], "DONE")
+        self.assertEqual(self.key(s, "A")["state"], "LIST")     # a real release, then a press
+        self.close(s)
+
+    def test_18_newest_kept_past_the_list_limit(self):
+        files = {"A1_%05u.BIN" % n: b"x" for n in range(1, 406)}
+        c = self.card(extra={"NETGD/VMU": files})
+        s = c.start()
+        b = self.open_list(s)
+        self.assertEqual((b["files_total"], b["backups"], b["next_seq"]), (405, 400, 406))
+        self.assertTrue(b["list"][0].startswith("00405"), b["list"][:2])
+        self.assertTrue(b["list"][-1].startswith("00006"), b["list"][-2:])
+        self.close(s)
+
+    def test_19_paused_pc_upload_survives(self):
+        c = self.card()
+        s = c.start()
+        s.req("POST", "/api/test/vmu?slot=a1")
+        data = pattern(32768, 7)
+        st, r = s.put_range("/api/sd/file?path=/05/up.bin&offset=0&size=32768", data[:16384])
+        self.assertEqual((st, r["complete"]), (200, False), r)
+        self.open_list(s)
+        self.backup(s)
+        self.close(s)
+        st, i = s.req("GET", "/api/info")
+        self.assertEqual(i["session"]["state"], "armed", i)     # not ended: the PC's upload goes on
+        st, scr = s.req("GET", "/api/test/screen")
+        self.assertIn("the PC's upload goes on", scr["lines"][5])
+        st, r = s.put_range("/api/sd/file?path=/05/up.bin&offset=16384&size=32768", data[16384:])
+        self.assertEqual(st, 201, r)
+        st, got = self.sd_file(s, "/05/up.bin")
+        self.assertEqual(got, data)
+        self.assertEqual(s.req("POST", "/api/session/end", {})[0], 200)
 
     def test_13_busy_screen_shot(self):
         # the work in progress only exists while the UI thread works: its rows given to the shot route

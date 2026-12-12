@@ -83,7 +83,6 @@ static const ui_tr_t TR[] = {
     { "VMU *: * files, * free blocks.", "VMU *：* ファイル、空き * ブロック。" },
     { "Written, read back and compared (CRC *).", "書き込み、読み直して比べました（CRC *）。" },
     { "Written, read back and compared.", "書き込み、読み直して比べました。" },
-    { "VMU * is not formatted (saved as it is).", "VMU * はフォーマットされていません（そのまま保存しました）。" },
     { "The sequence numbers are used up (99999): move the backups off the card.", "通し番号（99999）を使い切りました。バックアップをカードから移してください。" },
     { "The sequence numbers are used up (99999).", "通し番号（99999）を使い切りました。" },
     { "The SD card is full.", "SD カードがいっぱいです。" },
@@ -113,6 +112,13 @@ static const ui_tr_t TR[] = {
     { "The pre-restore backup failed: *.", "復元前のバックアップに失敗しました：*。" },
     { "VMU * already holds *.", "VMU * はすでに * の中身です。" },
     { "Nothing more was written.", "それ以上は書き込んでいません。" },
+    { "VMU * fails the VMU consistency check (* problems).", "VMU * は VMU の整合性の確認で問題が * 件あります。" },
+    { "Saved as it is, but this backup cannot be restored here.", "そのまま保存しましたが、このバックアップはここでは復元できません。" },
+    { "VMU * is not formatted.", "VMU * はフォーマットされていません。" },
+    { "VMU * is not the VMU that was being written (* blocks are neither image).", "VMU * は書いていた VMU ではありません（* ブロックがどちらのイメージとも違います）。" },
+    { "Restore it again from the list: that saves its own pre-restore backup first.", "一覧からもう一度復元してください。先にその VMU の復元前のバックアップを保存します。" },
+    { "Not written", "書き込みませんでした" },
+    { "It fails the check: undo only on a failure (X)", "整合性に問題あり：元に戻せるのは失敗のときの X だけ" },
     { "The Dreamcast is going back to the DC Toolbox menu.", "Dreamcast は DC TOOLBOX のメニューに戻るところです。" },
     { "* is back on VMU *: * blocks written, the VMU read back and equal.", "* を VMU * に戻しました。* ブロックを書き込み、読み直して一致しました。" },
     { "VMU * holds *: * blocks written, the VMU read back and equal.", "VMU * を * の中身にしました。* ブロックを書き込み、読み直して一致しました。" },
@@ -140,6 +146,7 @@ static const ui_tr_t TR[] = {
     { "VMU backup refused: the Manager is leaving", "VMU バックアップは開けません：終わるところです" },
     { "VMU backup closed: the SD card was written", "VMU バックアップを閉じました。SD カードに書き込みました" },
     { "VMU backup closed", "VMU バックアップを閉じました" },
+    { "VMU backup closed: the PC's upload goes on, then RESET", "VMU バックアップを閉じました。PC の転送の続きの後で RESET してください" },
     { "VMU * may be inconsistent: restore it again", "VMU * の中身が食い違っているかもしれません。もう一度復元してください" },
     /* the general patterns last: the table is tried in order, and these would take whole rows that end the same way */
     { "Reading VMU * ...", "VMU * を読んでいます…" },
@@ -149,6 +156,7 @@ static const ui_tr_t TR[] = {
     { "* of *", "* / *" },
     { "* files", "* ファイル" },
     { "* free", "空き *" },
+    { "Saved * (not restorable)", "* を保存しました（ここでは復元できません）" },
     { "Saved *", "* を保存しました" },
     { "VMU write failed: *", "VMU に書き込めませんでした：*" },
 };
@@ -467,7 +475,8 @@ int mgr_vmul_view(const mgr_view_in_t *in, ui_view_t *v)
         y = UI_BODY_Y + 14 + 25 * add_lines(v, UI_F_LISTB, UI_MX + 24, UI_BODY_Y + 14, UI_W - 2 * UI_MX - 48, 25, 2, hc, ja) + 12;
         if (confirm) {
             for (int r = 2; r <= 7; r++) {
-                int big = strstr(in->rows[r], "blocks change") != NULL, warn = !strncmp(in->rows[r], "ANOTHER", 7) || strstr(in->rows[r], "cannot be read");
+                int big = strstr(in->rows[r], "blocks change") != NULL, warn = !strncmp(in->rows[r], "ANOTHER", 7) || strstr(in->rows[r], "cannot be read") ||
+                                                                         strstr(in->rows[r], "fails the check");
                 if (!in->rows[r][0]) continue;
                 mgr_vmul_view_tr(in->rows[r], ja, sizeof ja);
                 ui_add_text(v, big ? UI_F_LISTB : UI_F_BODY, UI_MX + 24, y, UI_W - 2 * UI_MX - 48, big ? 30 : 26,

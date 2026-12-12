@@ -55,7 +55,7 @@ static struct {
     int target;                                 /* the slot */
     uint32_t conf_crc;                          /* the target's CRC read before the confirmation (the commit's guard) */
     int unreadable;                             /* the target could not be read (the second confirmation) */
-    int cur_files, cur_free, cur_formatted, same, changed;
+    int cur_files, cur_free, cur_formatted, cur_problems, same, changed;
     int mode, fail_mode;
     int pre_done;
     char pre_name[13], last_file[13];
@@ -213,6 +213,8 @@ static void vl_publish(void)
                                                                                : "ANOTHER VMU (other format date)");
             row(r, 5, "%d blocks change", V.changed);
             if (V.mode == M_RESTORE) row(r, 6, "A pre-restore backup is saved first.");
+            /* the VMU now fails the check: its pre-restore backup is never restored from the list (R276 addendum) */
+            if (V.mode == M_RESTORE && (!V.cur_formatted || V.cur_problems)) row(r, 7, "It fails the check: undo only on a failure (X)");
         }
         hold_row(r);
         row(r, 13, "hold A 2 s: write   B: back");
@@ -248,10 +250,20 @@ static void vl_publish(void)
     unlock_st();
 }
 
+static void guards_reset(void);
+
+/* the end of long work: every button must be seen released again (the review, R276 addendum: a button held through
+   the work never acts on the next screen) */
+static void after_busy(void)
+{
+    if (V.state == VL_BUSY) guards_reset();
+}
+
 /* a message screen: the head and up to 6 lines (the text broken at blanks) */
 static void vl_message(int st, const char *head, const char *text)
 {
     char w[6][MGR_UI_COLS + 1];
+    after_busy();
     V.state = st;
     snprintf(V.head, sizeof V.head, "%.50s", head);
     mgr_ui_wrap(text ? text : "", w, 6);
@@ -264,6 +276,7 @@ static void vl_message(int st, const char *head, const char *text)
 
 static void vl_state(int st)
 {
+    after_busy();
     V.state = st;
     V.need_release = 1;
     V.hold_since = V.hold_ms = 0;
@@ -457,8 +470,16 @@ static void vl_scan(int info)
             if (!parse_name(fno.fname, sl, &seq, &pre)) continue;
             total++;
             if (seq > maxseq) maxseq = seq;
-            if (nb < MGR_VMUL_MAX) {
-                bk_t *b = &V.bk[nb++];
+            {
+                /* more than MGR_VMUL_MAX: the newest are kept (the one with the lowest sequence gives way) */
+                bk_t *b = NULL;
+                if (nb < MGR_VMUL_MAX) b = &V.bk[nb++];
+                else {
+                    int lo = 0;
+                    for (int i = 1; i < nb; i++) if (V.bk[i].seq < V.bk[lo].seq) lo = i;
+                    if (V.bk[lo].seq < seq) b = &V.bk[lo];
+                }
+                if (!b) continue;
                 memset(b, 0, sizeof *b);
                 snprintf(b->name, sizeof b->name, "%s", fno.fname);
                 memcpy(b->slot, sl, 3);
@@ -616,7 +637,7 @@ static void do_backup(int s)
 {
     char sl[3], why[112], name[13], t[160];
     uint32_t crc = 0;
-    int r, formatted, files, freeb;
+    int r, formatted, files, freeb, problems = 0;
     slot_name(s, sl);
     snprintf(t, sizeof t, "Reading VMU %s ...", sl);
     vl_busy(t, "Do not remove the VMU.", 0);
@@ -626,7 +647,7 @@ static void do_backup(int s)
         vl_message(VL_ERROR, "Backup failed", t);
         return;
     }
-    img_info(s_img, &formatted, &files, &freeb, NULL);
+    img_info(s_img, &formatted, &files, &freeb, &problems);
     lock_sd();
     if (vl_arm(why, sizeof why) != 0) {
         unlock_sd();
@@ -653,12 +674,16 @@ static void do_backup(int s)
         return;
     }
     snprintf(V.last_file, sizeof V.last_file, "%s", name);
-    if (formatted) snprintf(t, sizeof t, "VMU %s: %d files, %d free blocks.  Written, read back and compared (CRC %08X).", sl, files, freeb,
-                            (unsigned)ng_crc32(0, s_img, VMU_IMAGE_SIZE));
-    else snprintf(t, sizeof t, "VMU %s is not formatted (saved as it is).  Written, read back and compared.", sl);
+    /* review (R276 addendum): an image that fails the check is kept, but this screen never restores it (a broken file
+       cannot be told from it without a checksum of its own): said here, not found out at restore time */
+    if (formatted && problems)
+        snprintf(t, sizeof t, "VMU %s fails the VMU consistency check (%d problems).  Saved as it is, but this backup cannot be restored here.", sl, problems);
+    else if (formatted) snprintf(t, sizeof t, "VMU %s: %d files, %d free blocks.  Written, read back and compared (CRC %08X).", sl, files, freeb,
+                                 (unsigned)ng_crc32(0, s_img, VMU_IMAGE_SIZE));
+    else snprintf(t, sizeof t, "VMU %s is not formatted.  Saved as it is, but this backup cannot be restored here.", sl);
     {
         char head[64];
-        snprintf(head, sizeof head, "Saved %s", name);
+        snprintf(head, sizeof head, formatted && !problems ? "Saved %s" : "Saved %s (not restorable)", name);
         vl_message(VL_DONE, head, t);
     }
 }
@@ -761,7 +786,7 @@ static void choose_target(void)
         vl_message(VL_SAME, "Already the same", t);
         return;
     }
-    img_info(s_img, &V.cur_formatted, &V.cur_files, &V.cur_free, NULL);
+    img_info(s_img, &V.cur_formatted, &V.cur_files, &V.cur_free, &V.cur_problems);
     img_stamp(s_img, st);
     V.same = V.cur_formatted && !memcmp(st, V.bk_stamp, 8);
     V.changed = changed_blocks(s_img, s_bk);
@@ -843,6 +868,23 @@ static void do_write(int mode)
         vl_busy("Reading the VMU ...", "Do not remove the VMU.", 0);
         r = vmuplat_read(V.target, s_tmp, &base, vmu_cb, NULL);
         if (r != 200) { vl_fail(real, r == 404 ? "the VMU was removed" : "the VMU cannot be read"); return; }
+        /* review (R276 addendum): the VMU must still be the half-written one, block by block the pre-restore image or
+           the backup (one torn block allowed); another VMU plugged in meanwhile is never written without its own
+           pre-restore backup: it goes through the slot choice and the confirmation again */
+        {
+            int other = 0;
+            for (int k = 0; k < VMU_BLOCK_COUNT; k++) {
+                const uint8_t *c = s_tmp + k * VMU_BLOCK_SIZE;
+                if (memcmp(c, s_img + k * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE) && memcmp(c, s_bk + k * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE)) other++;
+            }
+            if (other > 1) {
+                snprintf(t, sizeof t, "VMU %s is not the VMU that was being written (%d blocks are neither image). Nothing was written.  "
+                         "Restore it again from the list: that saves its own pre-restore backup first.", sl, other);
+                V.note[0] = 0;
+                vl_message(VL_ERROR, "Not written", t);
+                return;
+            }
+        }
         if (!memcmp(s_tmp, src, VMU_IMAGE_SIZE)) {
             V.blocks = 0;
             snprintf(t, sizeof t, "VMU %s already holds %s. Nothing more was written.", sl, real == M_PUTBACK ? V.pre_name : V.sel_name);
@@ -856,7 +898,7 @@ static void do_write(int mode)
     }
     snprintf(t, sizeof t, "Writing VMU %s ...", sl);
     vl_busy(t, "Do not remove the VMU.", 0);
-    st = vmuplat_commit_progress(V.target, src, base, &blocks, &ncrc, &err, vmu_cb, NULL);
+    st = vmuplat_commit_progress(V.target, src, base, &blocks, &ncrc, &err, vmu_cb, NULL, 1);
     mgr_vmu_write_end();
     vmu_event(V.target);
     if (st == 200) {
@@ -939,8 +981,12 @@ int mgr_vmul_open(void)
 
 static void vl_close(void)
 {
+    int held = 0;
     lock_sd();
-    if (V.wrote && mgr_session_state() == SES_ARMED) mgr_session_end(NULL);       /* RESET then (the red notice) */
+    /* a PC's paused upload (its ~NGTMP.$$$ elsewhere) is not dropped: the session stays armed for the PC to finish and
+       end it (R276 addendum) */
+    if (V.wrote && mgr_session_state() == SES_ARMED && mgr_sd_upload_held()) held = 1;
+    else if (V.wrote && mgr_session_state() == SES_ARMED) mgr_session_end(NULL);  /* RESET then (the red notice) */
     else if (!V.wrote && V.armed_here) {
         if (mgr_session_state() == SES_ARMED) mgr_session_end(NULL);
         if (V.from_idle) mgr_session_restore_idle();    /* nothing written: as the PC left it */
@@ -952,7 +998,8 @@ static void vl_close(void)
     s_active = 0;
     s_closed_redraw = 1;
     unlock_st();
-    mgr_ui_note("%s", V.wrote ? "VMU backup closed: the SD card was written" : "VMU backup closed");
+    mgr_ui_note("%s", held ? "VMU backup closed: the PC's upload goes on, then RESET"
+                      : V.wrote ? "VMU backup closed: the SD card was written" : "VMU backup closed");
 }
 
 /* ------------------------------------------------------------------ the pad */
