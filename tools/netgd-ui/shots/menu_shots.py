@@ -130,6 +130,26 @@ class MenuShots(rt.TestPush):
         self.shoot(img, "scan Y t:200 shot:menu_en_25_nobba", "en5", "--nobba", *en)
         self.shoot(img, "step step shot:menu_en_30_nofw", "en6", "--nofw", "--console-lang", "en")
 
+    def test_settings_screens(self):
+        # R277-R279: the settings on the card (a firmware that saves: --caps 48), favourites (B), the sort (Tools), a
+        # multi-disc game on one row and its disc chooser; the same without saving ("not kept"); English
+        img = self.card(self.library())
+        b4 = ("--caps", "48") + self.SLOTS
+        self.shoot(img, "scan t:500 shot:menu_60_list_groups", "s1", *b4)
+        self.shoot(img, "scan D D B t:500 shot:menu_61_list_favourite B", "s2", *b4)
+        self.shoot(img, "scan D D D D D A shot:menu_62_discs", "s3", *b4)
+        self.shoot(img, "scan X D D D D shot:menu_63_tools_sort A B t:500 shot:menu_64_list_by_name X D D D D A B", "s4", *b4,
+                   "--builtin", "ngmgr:543092", "--builtin", "dcload:24576")
+        self.shoot(img, "scan X A shot:menu_65_info_settings", "s5", *b4, "--builtin", "ngmgr:543092", "--builtin", "dcload:24576")
+        img2 = self.card(self.library(), name="nosave.img")
+        self.shoot(img2, "scan D D B t:300 shot:menu_66_favourite_not_kept", "s6", *self.SLOTS)
+        self.shoot(img2, "scan X A shot:menu_67_info_not_kept", "s7", *self.SLOTS, "--builtin", "ngmgr:543092")
+        en = ("--console-lang", "en") + b4
+        img3 = self.card(self.library(), name="en.img")
+        self.shoot(img3, "scan D D B t:500 shot:menu_en_61_list_favourite B", "s8", *en)
+        self.shoot(img3, "scan D D D D D A shot:menu_en_62_discs", "s9", *en)
+        self.shoot(img3, "scan X D D D D shot:menu_en_63_tools_sort", "s10", *en, "--builtin", "ngmgr:543092", "--builtin", "dcload:24576")
+
     def test_error_screens(self):
         img = self.card(self.library())
         self.shoot(img, "step step shot:menu_30_nofw", "nofw", "--nofw")

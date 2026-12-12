@@ -9,7 +9,7 @@
 <p>netgd-mgr の起動のしかたは 2 つあります。</p>
 <table>
 <tr><th>起動のしかた</th><th>PC 側でやること</th></tr>
-<tr><td>Dreamcast のメニューから起動（DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU Manager</code>）</td><td>GUI の「接続」を押す。コマンドは何もせずそのまま使える</td></tr>
+<tr><td>Dreamcast のメニューから起動（DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU マネージャー</code>）</td><td>GUI の「接続」を押す。コマンドは何もせずそのまま使える</td></tr>
 <tr><td>Dreamcast は dcload-ip（PC からプログラムを受け取る待ち受け画面）で、PC から送る</td><td><code>netgd start</code>（GUI では「起動 (dc-tool-ip)」）</td></tr>
 </table>
 <div class="note danger">SD カードに何か書いたときは、作業の最後に必ず「セッション終了」（コマンドは <code>end</code>）をして、そのあと Dreamcast をリセットします。GDEMU がカードを読み直すためです。書き込み中は電源を切らないでください。</div>
@@ -131,6 +131,7 @@ py -3 -m netgd.gui</code></pre>
 <li>Dreamcast の画面に質問が出たら <kbd>A</kbd> を押します。</li>
 </ol>
 <div class="note danger">書き戻し（restore）は VMU の中身を丸ごと置き換えます。書く前に PC が自動でバックアップを取りますが、場所（a1 など）とファイルをよく確かめてください。</div>
+<p>PC が無いときは、Dreamcast だけで SD カードに VMU の控えを取ることもできます（「PC なしの VMU バックアップ」の項目、実機未確認）。SD カードの <code>NETGD/VMU/</code> の控え（<code>A1_00001.BIN</code> など）は、上と同じ形の VMU の中身なので、PC に写せば <code>netgd vmu restore</code> でも書き戻せます。なお、Dreamcast で VMU バックアップの画面を開いている間は、PC からの SD と VMU の操作は断られます（画面を B で閉じてから）。</p>
 </section>
 
 <section id="pc-send">

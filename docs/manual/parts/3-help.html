@@ -37,7 +37,10 @@
     NETGD-MGR.TAG  このフォルダを守るための目印
   03/              ゲーム
   04/              ゲーム
-  ...</code></pre>
+  ...
+  NETGD/           DC TOOLBOX が自動で作る（消してもよいが、消すと設定と VMU の控えが無くなる）
+    MENU.DAT       言語・最後のゲーム・お気に入り・並び順（8 KiB）
+    VMU/           Dreamcast だけで取った VMU の控え（A1_00001.BIN など、各 131,072 バイト）</code></pre>
 <ul>
 <li>カードは <strong>FAT32</strong>（パーティションは 1 つ）にします。</li>
 <li>ゲームのフォルダ名は 2〜4 桁の数字です（<code>03</code>、<code>100</code> など）。<code>08</code> と <code>008</code> のように同じ番号を 2 つ作らないでください。</li>
@@ -81,8 +84,8 @@ py -3 -m netgd convert "C:\work\game.ccd" "C:\work\out"</code></pre>
 <pre><code>cd tools/netgd-menu
 make tools-bins
 make toolsdisc MKDCDISC=/c/tools/mkdcdisc.exe</code></pre>
-<p>できあがりは <code>tools\netgd-menu\build\sd\dc-toolbox\</code> の 3 つのファイル（<code>DC-Toolbox.cdi</code>、<code>name.txt</code>、<code>NETGD-MGR.TAG</code>）です。詳しくは <a href="../../tools/netgd-menu/README_ja.md">tools/netgd-menu の説明</a>を見てください。</p>
-<div class="note">2026-12-12 に実機で起動と Tools メニューを確かめたのは、開発者がビルドした <code>DC-Toolbox.cdi</code>（sha256 <code>b268679e…</code>、<a href="../research/LOG.md">調査ログ</a> R263・R264）です。このディスクは配布していません。自分で作ったものは、実機で確かめるまで「未確認」です。</div>
+<p>できあがりは <code>tools\netgd-menu\build\sd\dc-toolbox\</code> のファイル（<code>DC-Toolbox.cdi</code>、<code>name.txt</code>、<code>NETGD-MGR.TAG</code>、画面の字のライセンス <code>FONT-OFL.txt</code>）です。詳しくは <a href="../../tools/netgd-menu/README_ja.md">tools/netgd-menu の説明</a>を見てください。</p>
+<div class="note">2026-12-12 に実機で起動と Tools メニューを確かめたのは、開発者がビルドした <code>DC-Toolbox.cdi</code>（sha256 <code>b268679e…</code>、<a href="../research/LOG.md">調査ログ</a> R263・R264）です。このディスクは配布していません。自分で作ったものは、実機で確かめるまで「未確認」です。2026-12-13 の新しい見た目の版（LOG R273〜R280）は、まだ実機で確かめていません。</div>
 
 <h3>SD カードに入れる</h3>
 <ol class="steps">
@@ -91,7 +94,8 @@ make toolsdisc MKDCDISC=/c/tools/mkdcdisc.exe</code></pre>
 <li><code>02</code> の <code>DC-Toolbox.cdi</code> を新しいもので上書きします。<code>name.txt</code> と <code>NETGD-MGR.TAG</code> は残します。</li>
 <li>SD カードに <code>NETGD/TOOLS/NGMGR.BIN</code> や <code>DCLOAD.BIN</code> があれば、削除するか PC に移します。残っていると、古い道具のほうが起動します。</li>
 <li>「安全な取り外し」をして、カードを戻します。</li>
-<li>電源を入れ、GDmenu から DC TOOLBOX を起動し、<kbd>X</kbd> で Tools メニューが出ることを確かめます。</li>
+<li>電源を入れ、DC TOOLBOX を起動し、<kbd>X</kbd> でツールの画面が出ることを確かめます。</li>
+<li>前の版に戻すときは、控えの <code>DC-Toolbox.cdi</code> を同じように上書きします。<code>NETGD/MENU.DAT</code> と <code>NETGD/VMU/</code> は前の版では使われないので、残しておいてかまいません。</li>
 </ol>
 
 <h3>BBA で更新しない理由</h3>
@@ -120,11 +124,15 @@ make toolsdisc MKDCDISC=/c/tools/mkdcdisc.exe</code></pre>
 <tr><td><code>dcload mode: no back here</code></td><td>dcload-ip から起動した場合は戻れません。PC で <code>py -3 -m netgd end --exit</code> を実行します。</td></tr>
 <tr><td><code>no tagged DC TOOLBOX folder</code></td><td>カードリーダーで、<code>02</code> に <code>NETGD-MGR.TAG</code> を戻します。</td></tr>
 <tr><td><code>Back failed (52 82 n refused): press RESET</code> / <code>Network off after a failed back</code></td><td>本体をリセットします。</td></tr>
-<tr><td>Tools メニューに <code>SD card (differs)</code></td><td><code>NETGD/TOOLS/</code> の古いファイルが使われます。そのファイルを消すか、<kbd>Y</kbd> で内蔵の版を起動します（実機未確認）。</td></tr>
-<tr><td>Tools から起動した道具が固まる</td><td>本体をリセットし、GDmenu から DC TOOLBOX を起動し直します。<code>NETGD/TOOLS/</code> に自分で置いたファイルを使っていた場合は、Tools メニューでその行を選んで <kbd>Y</kbd> を押すと内蔵の版を起動できます（実機未確認）。</td></tr>
+<tr><td>ツールの画面で道具のカードのファイルが「違う」（<code>SD card (differs)</code>）</td><td><code>NETGD/TOOLS/</code> の古いファイルが使われます。そのファイルを消すか、<kbd>Y</kbd> で内蔵の版を起動します（実機未確認）。</td></tr>
+<tr><td>ツールの画面から起動した道具が固まる</td><td>本体をリセットし、GDmenu から DC TOOLBOX を起動し直します。<code>NETGD/TOOLS/</code> に自分で置いたファイルを使っていた場合は、ツールの画面でその行を選んで <kbd>Y</kbd> を押すと内蔵の版を起動できます（実機未確認）。</td></tr>
 <tr><td><code>dc-tool-ip</code> を強制終了したあと、つながらない</td><td>Dreamcast の電源を入れ直します。</td></tr>
 <tr><td>VMU が読めないと表示される</td><td>VMU を挿し直します。</td></tr>
-<tr><td>SD カードの中身がおかしい</td><td>PC でカードを <code>chkdsk</code>（ディスクの検査）します。大事なファイルは先に控えを取ります。</td></tr>
+<tr><td>DC TOOLBOX の情報画面の <code>設定</code> が <code>保存しません（…）</code></td><td>括弧の中が理由です。<code>ファームが SD に書けません</code> なら、言語・お気に入りなどはその起動の間だけ効きます（害はありません）。<code>MENU.DAT が使えません</code> なら、カードリーダーで <code>NETGD/MENU.DAT</code> を消すと、次から作り直します（設定は最初に戻ります）。（実機未確認）</td></tr>
+<tr><td>VMU バックアップの画面が開かない（<code>VMU バックアップは開けません：…</code>）</td><td>PC からの質問・作業の途中です。終わってから、もう一度十字キーの下を押します。</td></tr>
+<tr><td>VMU バックアップの画面に <code>ここでは VMU バックアップを使えません</code></td><td>SD に書けないファームウェアか、SD カードを開けませんでした。下の理由の文を見てください。PC の netgd ツールでのバックアップは使えます。</td></tr>
+<tr><td>VMU の書き戻しが <code>失敗</code> の赤い画面になった</td><td>VMU を抜かずに、<kbd>A</kbd> を 2 秒（やり直し）か <kbd>X</kbd> を 2 秒（書き戻す前に戻す）。<code>別の VMU が挿さっています</code> と出たら、書いていた VMU を挿し直してからもう一度。書き戻す前の中身は SD カードの <code>NETGD/VMU/A1Rnnnnn.BIN</code> に残っています。（実機未確認）</td></tr>
+<tr><td>SD カードの中身がおかしい</td><td>PC でカードを <code>chkdsk</code>（ディスクの検査）します。まず管理者の PowerShell で <code>chkdsk E:</code>（<code>E:</code> はカードのドライブ。<code>/f</code> を付けないと読むだけ）。直す（<code>/f</code>）前に、カード全体の控えを取ります。</td></tr>
 </table>
 </section>
 
