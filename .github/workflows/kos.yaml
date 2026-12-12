@@ -54,12 +54,13 @@ jobs:
             "$TOOLCHAIN_IMAGE" \
             sh /work/tools/ci/kos-build.sh
 
+      - name: Add the font licence next to the ELFs
+        run: cp tools/netgd-ui/fonts/OFL.txt out/OFL.txt
+
       - name: Upload ELFs
         uses: actions/upload-artifact@v4
         with:
           name: dreamcast-elfs
           # the screens' font atlas is rendered from Noto Sans JP: its licence (SIL OFL 1.1) goes with the binaries
-          path: |
-            out/*.elf
-            tools/netgd-ui/fonts/OFL.txt
+          path: out/
           if-no-files-found: error
