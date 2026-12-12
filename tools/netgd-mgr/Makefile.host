@@ -24,9 +24,9 @@ else
 endif
 
 MGR   = src/mgr_http.c src/mgr_json.c src/mgr_core.c src/mgr_session.c src/mgr_guard.c src/mgr_sd.c src/mgr_title.c src/mgr_image.c \
-        src/mgr_ui.c src/mgr_back.c src/mgr_vmu.c host/plat_host.c host/host_card.c host/vmu_host.c         third_party/savemgr/vmucore.c third_party/savemgr/vmuapi.c \
+        src/mgr_ui.c src/mgr_back.c src/mgr_vmu.c src/mgr_vmul.c host/plat_host.c host/host_card.c host/vmu_host.c host/host_vmul.c         third_party/savemgr/vmucore.c third_party/savemgr/vmuapi.c \
         $(MENU)/src/nm_text.c $(MENU)/src/nm_fwpos.c $(MENU)/src/nm_slot.c \
-        src/mgr_view.c $(UI)/ui_render.c $(UI)/ui_tr.c $(UI)/ui_font_data.c
+        src/mgr_view.c src/mgr_vmul_view.c $(UI)/ui_render.c $(UI)/ui_tr.c $(UI)/ui_font_data.c
 RECVS = $(RECV)/src/crc32.c $(RECV)/src/manifest.c $(RECV)/src/ngblk.c $(RECV)/src/fwctl.c $(RECV)/src/ngfs.c \
         $(RECV)/src/diskio.c $(RECV)/test/dev_file.c $(RECV)/test/fwctl_sim.c $(RECV)/test/plat_host.c \
         $(FATFS)/ff.c $(FATFS)/ffunicode.c $(FATFS)/ffsystem.c
@@ -62,6 +62,7 @@ test: all
 	./$(STORE)
 	NETGD_FUZZ_PY="$(PYTHON)" ./$(FUZZ) $(FUZZ_N)
 	$(PYTHON) test/test_http.py
+	$(PYTHON) test/test_vmul.py
 
 # LOG R233: power-cut sweeps of the plain PUT (one-run and FIL paths) and the cue image job, a restart in the middle of
 # an upload, the edge sizes on cards of several cluster sizes (~40 min; NETGD_SWEEP=full: every write)

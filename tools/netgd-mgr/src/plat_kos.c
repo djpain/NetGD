@@ -206,6 +206,10 @@ uint32_t mgr_plat_pad(uint32_t *buttons, int *odd)
     if (st->buttons & CONT_START) *buttons |= MGR_BTN_START;
     if (st->buttons & CONT_X) *buttons |= MGR_BTN_X;
     if (st->buttons & CONT_Y) *buttons |= MGR_BTN_Y;
+    if (st->buttons & CONT_DPAD_UP) *buttons |= MGR_BTN_UP;
+    if (st->buttons & CONT_DPAD_DOWN) *buttons |= MGR_BTN_DOWN;
+    if (st->buttons & CONT_DPAD_LEFT) *buttons |= MGR_BTN_LEFT;
+    if (st->buttons & CONT_DPAD_RIGHT) *buttons |= MGR_BTN_RIGHT;
     return (uint32_t)cont->port * MAPLE_UNIT_COUNT + (uint32_t)cont->unit + 1u;
 }
 

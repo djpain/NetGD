@@ -27,6 +27,7 @@ OUT = os.path.join(UI, "src", "ui_font_data.c")
 SOURCES = [
     os.path.join(TOOLS, "netgd-menu", "src", "nm_view.c"),
     os.path.join(TOOLS, "netgd-mgr", "src", "mgr_view.c"),
+    os.path.join(TOOLS, "netgd-mgr", "src", "mgr_vmul_view.c"),
     os.path.join(UI, "src", "ui_render.c"),
 ]
 DEFAULT_FONT = r"C:\Windows\Fonts\NotoSansJP-VF.ttf"

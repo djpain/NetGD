@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include "mgr.h"
 #include "mgr_plat.h"
+#include "mgr_vmul.h"
 #include "ng_btnguard.h"
 
 /* Every row is at most MGR_UI_COLS (50) characters: the BIOS font is 12 pixels wide and the rows start at x = 16, so
@@ -24,6 +25,8 @@ static int x_fired;                     /* this hold has released the owner alre
 static ng_btnguard_t g_y;               /* "back": Y held alone (mgr_back.c); the guard sees Y's own level */
 static uint32_t y_since;                /* when the current hold of Y alone began (0 = none) */
 static int y_fired;                     /* this hold of Y has asked for it already */
+static ng_btnguard_t g_down;            /* D-pad DOWN: the local VMU backup screen (mgr_vmul.c) */
+static int down_was, vmul_was;
 
 int mgr_ui_wrap(const char *in, char lines[][MGR_UI_COLS + 1], int max)
 {
@@ -179,6 +182,7 @@ void mgr_ui_render(void)
     unsigned left_s = 0;
     mgr_buf_t b;
     jw_t j;
+    if (mgr_vmul_draw()) { mgr_plat_present(); return; }       /* the local VMU backup screen (mgr_vmul.c) */
     lock_st();
     snprintf(last, sizeof last, "%s", u_last);
     snprintf(note, sizeof note, "%s", u_note);
@@ -264,6 +268,27 @@ void mgr_ui_pad(void)
     uint32_t buttons = 0, t = mgr_ms();
     int odd = 0, a, b, s;
     uint32_t pad = mgr_plat_pad(&buttons, &odd);
+    /* the local VMU backup screen has the pad while it is open; D-pad DOWN opens it.  Back on this screen every button
+       must be seen released again (a B that closed it never answers a question) */
+    if (mgr_vmul_active()) {
+        mgr_vmul_pad(odd ? 0 : pad, buttons, t);
+        vmul_was = 1;
+        return;
+    }
+    if (vmul_was) {
+        vmul_was = 0;
+        a_was = b_was = start_was = down_was = 1;
+        x_fired = y_fired = 1;
+    }
+    {
+        int d = ng_btnguard_update(&g_down, odd ? 0 : pad, (buttons & MGR_BTN_DOWN) != 0, t);
+        if (d && !down_was && buttons == MGR_BTN_DOWN) {
+            down_was = 1;
+            mgr_vmul_open();
+            return;
+        }
+        down_was = d;
+    }
     /* approving buttons get pad 0 on an implausible status (ng_btnguard.h) */
     a = ng_btnguard_update(&g_a, odd ? 0 : pad, (buttons & MGR_BTN_A) != 0, t);
     b = ng_btnguard_sample(&g_b, pad, (buttons & MGR_BTN_B) != 0, odd, t);

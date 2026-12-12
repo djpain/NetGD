@@ -55,6 +55,10 @@ void mgr_plat_banner(int on, const char *big0, const char *big1, const char *con
 #define MGR_BTN_START 0x04
 #define MGR_BTN_X     0x08
 #define MGR_BTN_Y     0x10
+#define MGR_BTN_UP    0x20              /* the D-pad: the local VMU backup screen (mgr_vmul.c) */
+#define MGR_BTN_DOWN  0x40
+#define MGR_BTN_LEFT  0x80
+#define MGR_BTN_RIGHT 0x100
 uint32_t mgr_plat_pad(uint32_t *buttons, int *odd);
 
 /* back to dcload (session end with exit:true); never returns */

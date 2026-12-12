@@ -14,6 +14,7 @@
 #include "mgr_thread.h"
 #include "mgr.h"
 #include "mgr_plat.h"
+#include "mgr_vmul.h"
 
 /* ------------------------------------------------------------------ response helpers */
 
@@ -333,9 +334,10 @@ static int match(const mgr_req_t *rq, const char *pat)
     return i == rq->nseg;
 }
 
+static void route_api(mgr_req_t *rq, mgr_resp_t *rs);
+
 void mgr_route(mgr_req_t *rq, mgr_resp_t *rs)
 {
-    int path_ok = 0;
     if (!strcmp(rq->method, "OPTIONS")) {
         rs_json(rs, 204);
         buf_reset(&rs->body);
@@ -355,6 +357,19 @@ void mgr_route(mgr_req_t *rq, mgr_resp_t *rs)
         rs_err(rs, 503, "leaving", "the Dreamcast is going back to the DC Toolbox menu");
         return;
     }
+    {
+        /* the local VMU backup screen (mgr_vmul.c) is open: SD / VMU / session requests get 409 busy; else they are
+           counted, so that the screen opens only when none is inside */
+        int counted = mgr_vmul_http_begin(rq, rs);
+        if (counted < 0) return;
+        route_api(rq, rs);
+        mgr_vmul_http_end(counted);
+    }
+}
+
+static void route_api(mgr_req_t *rq, mgr_resp_t *rs)
+{
+    int path_ok = 0;
     if (rq->nseg >= 2 && !strcmp(rq->seg[0], "api") && !strcmp(rq->seg[1], "vmu")) {
         if (mgr_vmu_route(rq, rs)) return;
     }

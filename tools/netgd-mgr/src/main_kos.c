@@ -13,6 +13,7 @@
 #include <dc/video.h>
 #include "mgr.h"
 #include "mgr_plat.h"
+#include "mgr_vmul.h"
 #include "nm_net.h"
 
 /* No INIT_NET: it would wait up to 60 s for DHCP (nm_net does the bring-up).  No INIT_CDROM: nothing may talk to the
@@ -118,6 +119,7 @@ int main(int argc, char **argv)
         for (;;) {
             mgr_ui_pad();
             if (mgr_back_take_request()) { mgr_back_run(); mgr_ui_render(); }
+            if (mgr_vmul_idle_tick()) mgr_ui_render();  /* the local VMU backup screen (DOWN): its frames, the session */
             thd_sleep(20);
         }
     }
