@@ -89,9 +89,11 @@ int nm_settings_decode(const uint8_t slot[NM_SET_SLOT], nm_settings_t *s, uint32
     ver = get16(slot + 4);
     hdr = get16(slot + 6);
     len = get32(slot + 12);
-    if (hdr != NM_SET_HDR || len > NM_SET_SLOT - NM_SET_HDR || get32(slot + 16) != slot_crc(slot, len)) return NM_SLOT_BAD;
     if (ver == 0) return NM_SLOT_BAD;
-    if (ver > NM_SET_VERSION) { *seq = get32(slot + 8); return NM_SLOT_NEWER; }
+    /* review of R278/R279: "NGMS" with a version or a header size this menu does not know is a later format (its CRC may
+       cover a layout we cannot tell): never written over */
+    if (ver != NM_SET_VERSION || hdr != NM_SET_HDR) { *seq = get32(slot + 8); return NM_SLOT_NEWER; }
+    if (len > NM_SET_SLOT - NM_SET_HDR || get32(slot + 16) != slot_crc(slot, len)) return NM_SLOT_BAD;
     end = len;
     if (len < 4) return NM_SLOT_BAD;
     nm_settings_defaults(&t);
@@ -111,6 +113,12 @@ int nm_settings_decode(const uint8_t slot[NM_SET_SLOT], nm_settings_t *s, uint32
     return NM_SLOT_OK;
 }
 
+int nm_settings_fits(const nm_settings_t *s)
+{
+    static uint8_t slot[NM_SET_SLOT];
+    return nm_settings_encode(s, 0, slot) == 0;
+}
+
 int nm_settings_pick(const uint8_t file[NM_SET_SIZE], nm_settings_t *s, uint32_t *seq, int *newer)
 {
     static nm_settings_t a[2];
@@ -118,15 +126,11 @@ int nm_settings_pick(const uint8_t file[NM_SET_SIZE], nm_settings_t *s, uint32_t
     int r[2], best = -1;
     *newer = 0;
     for (int i = 0; i < 2; i++) r[i] = nm_settings_decode(file + i * NM_SET_SLOT, &a[i], &q[i]);
+    /* a slot of a later format anywhere: this menu reads what it can (its own slot) but never writes the file */
     for (int i = 0; i < 2; i++) {
-        if (r[i] == NM_SLOT_BAD) continue;
+        if (r[i] == NM_SLOT_NEWER) { *newer = 1; *seq = q[i]; continue; }
+        if (r[i] != NM_SLOT_OK) continue;
         if (best < 0 || (int32_t)(q[i] - q[best]) > 0) best = i;
-    }
-    if (best >= 0 && r[best] == NM_SLOT_NEWER) {
-        *newer = 1;
-        *seq = q[best];
-        /* the newest is a later version: this menu takes the settings it can read (an older slot), never writes */
-        best = r[!best] == NM_SLOT_OK ? !best : -1;
     }
     if (best < 0) { nm_settings_defaults(s); return -1; }
     *s = a[best];

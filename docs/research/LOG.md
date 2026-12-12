@@ -4200,6 +4200,7 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 確かめていないこと：実機（本物の複数枚のイメージの題名・IP.BIN での判定、選択画面の使いやすさ）。GAME.CFG・NAME.TXT があるフォルダや CDI では IP.BIN を読まないので、題名の型だけで判定する。
 - 信頼度：ホスト試験で確認。実機は未確認。Opus による検証：自分の実装。独立のレビューはまだ。
 - 関連：`tools/netgd-menu/src/{nm_order.h,nm_order.c,nm_ipbin.h,nm_ipbin.c,nm_scan.c,nm.h,nm_ui.c,nm_ui.h,nm_view.c}`、`README_ja.md`、`test/{menu_host.c,run_tests.py}`、`tools/netgd-ui/src/ui_font_data.c`、`docs/design/menu-app.md` §20。
+- **追記（6d6f32903..add87f877 のレビュー、承認、別のコミット）**：(1) 一覧の B はカードに書くのに、ありえないパッドの状態（`NM_BTN_ODD`）でも B が届いていた（転送画面の「止める」のため `read_events` は通す）→ お気に入りの切り替えは `pad_id`（まともなパッド）のときだけ。直す前はこの試験が失敗することを確かめた。(2) ディスクの選択画面で 7〜8 枚だと状態の行・ヒントに重なった → 行の高さを本文の高さ÷枚数（最大 40 px）に。(3) お気に入りが枠に入らないと保存が失敗して以後の保存が止まった → 入れる前に `nm_settings_fits` で確かめ、入らなければ「Favourites full」で断る（ほかは変えない）。(4) お気に入りの知らせは `store.mode` でなく保存の結果で「(this start only)」を付ける。(8) `NGMS` でヘッダ長が違う枠は版を見る前に「壊れた枠」になり、`ours_or_zero` が受け付けて上書きしえた → `NGMS` で版かヘッダ長を知らない枠は「新しい形式」で、どちらの枠にあっても書かない。レビューの 5・6・7 は指示どおりそのまま。試験：`TestReviewR279` 5 件（ありえないパッドの B では変えず書かない・まともなパッドでは変える、ヘッダ長 24・版 2 の `MENU.DAT` は起動・B でもバイト単位で不変、入らないお気に入りは断り保存は止まらない、書き込みの拒否では「(this start only)」、8 枚の選択画面の最後の行が本文の中）、selftest に新しい形式の枠の判定。netgd-menu 215 件 OK。警告 0。`DC-Toolbox.cdi`（5,747,529 B）sha256 `ec94f869e3c4683e9fac5bc86592aea579100e0f11c566324f603a66664f4a9f`（`build/sd/dc-toolbox/` も同じ）、`netgd-menu.elf` `5e5dfa0f…`、`netgd-tools.elf` `370672d6…`、`NGMGR.BIN` は変わらず `6383a2f7…`。実機は未確認。
 
 ## 判断の記録（Decisions）
 

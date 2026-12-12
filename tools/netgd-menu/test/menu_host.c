@@ -1135,6 +1135,13 @@ static void u13_store(void)
     }
     CHECK(nm_settings_decode(file + NM_SET_SLOT, &t, &seq) == NM_SLOT_NEWER && seq == 9);
     CHECK(nm_settings_pick(file, &t, &seq, &newer) == 0 && newer && !strcmp(t.last_folder, "BEFORE"));
+    /* review of R279: "NGMS" with an unknown header size is a later format too (whatever its CRC), and it blocks writes
+       even when it is the older slot */
+    file[NM_SET_SLOT + 4] = 1; file[NM_SET_SLOT + 6] = 24;
+    CHECK(nm_settings_decode(file + NM_SET_SLOT, &t, &seq) == NM_SLOT_NEWER);
+    file[NM_SET_SLOT + 8] = 0; file[NM_SET_SLOT + 9] = 0; file[NM_SET_SLOT + 10] = 0; file[NM_SET_SLOT + 11] = 0;
+    CHECK(nm_settings_pick(file, &t, &seq, &newer) == 0 && newer);
+    CHECK(nm_settings_fits(&s));
 }
 
 /* U14 (R279): the disc part of a title, and the grouping rules */

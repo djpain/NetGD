@@ -391,12 +391,12 @@ static void boot_work(nm_ui_t *ui)
 
 /* R277: write the settings if they changed (the card mounted light and, b4, armed).  A failure is only remembered
    (nm_store: no more writes this start, the Information screen says so); nothing waits for it. */
-static void settings_save(nm_ui_t *ui)
+static int settings_save(nm_ui_t *ui)
 {
-    if (!ui->sd_mounted) return;
+    if (!ui->sd_mounted) return 1;
     nm_art_cancel(&ui->art);                                        /* no file of the light mount open while it writes */
     ui->store.cur.lang = (uint8_t)ui->lang_mode;
-    nm_store_save(&ui->store);
+    return nm_store_save(&ui->store);                               /* 0 on the card (or nothing to write), else not */
 }
 
 /* The light mount goes and the card is given back (b4: DISARM), without I/O to the card: before a launch, the BIOS, the
@@ -968,9 +968,12 @@ static void scan_frame(nm_ui_t *ui)
    settings store at once (only a firmware with FW_CAP_SDW writes it; otherwise for this start only). */
 static void toggle_favourite(nm_ui_t *ui)
 {
-    int i = cur_item(ui), r;
+    int i = cur_item(ui), r, kept;
     char m[NM_COLS + 1];
     if (i < 0) return;
+    /* review of R278: B writes the card here, so only a pad with a plausible status counts (pad_id 0: none, or a status no
+       real pad makes - read_events still lets such a B through for the "stop" of the transfer screen) */
+    if (!ui->pad_id) return;
     ui->cursor_row0 = 0;                                            /* the cursor follows this game to its new row */
     if (ui->order.group[ui->cursor] >= 0 && ui->order.fav[ui->cursor]) {
         /* R279: a pinned group (any member a favourite): every member is taken off */
@@ -979,11 +982,14 @@ static void toggle_favourite(nm_ui_t *ui)
         r = 0;
     } else
         r = nm_fav_toggle(&ui->store.cur, ui->list.items[i].folder);
-    if (r < 0) { set_msg(ui, "Favourites full (128)", 3000); return; }
+    if (r > 0 && !nm_settings_fits(&ui->store.cur)) {             /* no room left in a slot: refused, nothing else changes */
+        nm_fav_remove(&ui->store.cur, ui->list.items[i].folder);
+        r = -1;
+    }
+    if (r < 0) { set_msg(ui, "Favourites full", 3000); return; }
     reorder(ui);
-    settings_save(ui);
-    snprintf(m, sizeof m, "%s%s", r ? "Added to favourites" : "Removed from favourites",
-             ui->store.mode == NM_STORE_READY ? "" : "  (this start only)");
+    kept = settings_save(ui) == 0 && ui->store.mode == NM_STORE_READY;
+    snprintf(m, sizeof m, "%s%s", r ? "Added to favourites" : "Removed from favourites", kept ? "" : "  (this start only)");
     set_msg(ui, m, 3000);
 }
 

@@ -155,7 +155,7 @@ static const ui_tr_t TR[] = {
     { "Added to favourites", "お気に入りに入れました" },
     { "Removed from favourites", "お気に入りから外しました" },
     { "(this start only)", "（この起動の間だけ）" },
-    { "Favourites full (128)", "お気に入りがいっぱいです（128）" },
+    { "Favourites full", "お気に入りがいっぱいです" },
     { "Sort", "並び順" },
     { "by number", "番号順" },
     { "by name", "名前順" },
@@ -727,8 +727,10 @@ static void discs_view(const nm_ui_t *ui, ui_view_t *v)
 {
     const nm_group_t *G = &ui->order.grp[ui->disc_group];
     char fw[32], t[160], tag[32];
-    const int rowh = 40;
     int y = UI_BODY_Y + 40;
+    /* up to NM_GROUP_MAX rows between the title and the end of the body (the status and hints stay clear) */
+    int rowh = G->n ? (UI_BODY_END - y) / G->n : 40;
+    if (rowh > 40) rowh = 40;
     fw_text(ui, fw, sizeof fw);
     header(v, ui, UI_L("ディスクを選ぶ", "Choose a disc"), fw);
     ui_add_text(v, UI_F_LISTB, UI_MX + 14, UI_BODY_Y, 640 - 2 * UI_MX - 28, 32, UI_C_WARN, UI_AL_LEFT, G->base);

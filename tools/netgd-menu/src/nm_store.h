@@ -62,6 +62,8 @@ enum { NM_SLOT_BAD = 0, NM_SLOT_OK = 1, NM_SLOT_NEWER = 2 };
 int nm_settings_decode(const uint8_t slot[NM_SET_SLOT], nm_settings_t *s, uint32_t *seq);
 /* the current slot of a whole file: its index (0 / 1) with *s and *seq, or -1 (none valid: *s = defaults).  *newer: a slot of
    a later version holds the highest seq (the file must not be written). */
+/* 1 when s encodes into one slot (the favourites leave room) */
+int nm_settings_fits(const nm_settings_t *s);
 int nm_settings_pick(const uint8_t file[NM_SET_SIZE], nm_settings_t *s, uint32_t *seq, int *newer);
 
 /* ---- the store ---- */

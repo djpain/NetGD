@@ -3983,6 +3983,65 @@ class TestDiscs(UiBase):
         self.assertEqual(run.rows[2:4], [exp_row(True, 2, "SKIES OF ARCADIA", "GDI"), exp_row(False, 3, "SKIES OF ARCADIA", "GDI")])
 
 
+def menu_dat(last="", favs=(), version=1, hdr=20, seq=1):
+    """a MENU.DAT as nm_store.c writes it (slot 0; slot 1 zero): for the tests that need one ready-made"""
+    pay = bytes([0, 0]) + struct.pack("<H", len(favs)) + last.encode() + b"\0" + b"\0" + b"".join(f.encode() + b"\0" for f in favs)
+    head = b"NGMS" + struct.pack("<HHII", version, hdr, seq, len(pay))
+    slot = head + struct.pack("<I", zlib.crc32(head + pay) & 0xFFFFFFFF) + pay
+    return slot.ljust(4096, b"\0") + bytes(4096)
+
+
+class TestReviewR279(UiBase):
+    """review of 6d6f32903..add87f877"""
+    B4 = ("--caps", "48", "--slots", "2,3,4", "--fwlist", "2,3,4")
+    store = staticmethod(TestSettings.store)
+
+    def lib(self, extra=None, name="card.img"):
+        files = {"/02/DISC.GDI": GDI3, "/03/DISC.GDI": GDI3, "/04/DISC.GDI": GDI3}
+        files.update(extra or {})
+        return self.card(files, name=name)
+
+    def test_an_implausible_pad_never_toggles_a_favourite(self):
+        run = self.ui(self.lib(), "scan D stuckR t:200 unstuck t:200 dump", *self.B4)
+        self.assertEqual(self.store(run)["nfav"], "0", run.text)
+        self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], [], run.text)
+        run = self.ui(self.lib(name="b.img"), "scan D B dump", *self.B4)       # a healthy pad still does
+        self.assertEqual(self.store(run)["nfav"], "1", run.text)
+
+    def test_a_later_format_is_never_written(self):
+        for name, dat in (("hdr24", menu_dat("03", hdr=24)), ("v2", menu_dat("03", version=2))):
+            img = self.lib({"/NETGD/MENU.DAT": dat}, name=name + ".img")
+            before = open(img, "rb").read()
+            run = self.ui(img, "scan D B D A t:2000", *self.B4)
+            self.assertEqual(run.handoff, ["bios"], run.text)
+            self.assertEqual(self.store(run)["mode"], "5", name + run.text)                   # NM_STORE_NEWER
+            self.assertEqual(open(img, "rb").read(), before, name)
+
+    def test_a_favourite_that_does_not_fit_is_refused(self):
+        favs = ["F%095d" % i for i in range(41)] + ["G" * 90]                   # 4,068 bytes: "03" no longer fits
+        img = self.lib({"/NETGD/MENU.DAT": menu_dat("", favs)})
+        run = self.ui(img, "scan D B dump X A dump", *self.B4)
+        self.assertEqual(run.screens[0][1][17], "Favourites full", run.text)
+        st = self.store(run)
+        self.assertEqual((st["nfav"], st["mode"], st["fails"]), ("42", "2", "0"), run.text)
+        self.assertIn("Settings      kept on the SD card", NL.join(run.screens[1][1]))
+        self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], [], run.text)
+
+    def test_save_failure_says_this_start_only(self):
+        run = self.ui(self.lib(), "scan D B dump", *self.B4, "--wrefuse")
+        self.assertEqual(run.rows[17], "Added to favourites  (this start only)", run.text)
+
+    def test_eight_discs_fit_above_the_status_row(self):
+        files = {}
+        for n in range(2, 10):
+            files["/%02d/DISC.GDI" % n] = GDI3
+            files["/%02d/GAME.CFG" % n] = b'title = "Long Saga (Disc %d)"\r\n' % (n - 1)
+        run = self.ui(self.card(files), "scan A view", "--caps", "48")
+        ys = {m.group(2): int(m.group(1)) for m in re.finditer(r"^V\d\d\|\d+\|\d+,(\d+)\|(ディスク \d)$", run.text, re.M)}
+        self.assertEqual(len(ys), 8, run.text)
+        self.assertLessEqual(ys["ディスク 8"] + 31, 364, ys)                    # UI_BODY_END: the status and hints stay clear
+
+
 if __name__ == "__main__":
     print("scratch: %s; child limit %g s" % (WORK_ROOT, CHILD_TIMEOUT), file=sys.stderr)
     unittest.main(verbosity=2)
