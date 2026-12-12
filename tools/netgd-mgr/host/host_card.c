@@ -313,6 +313,9 @@ void mgr_host_route(mgr_req_t *rq, mgr_resp_t *rs, int *handled)
         jw_int(j, "vmu_writes", mgr_vmu_writes_running());
         jw_int(j, "e0_packets", sim_e0_packets);
         jw_int(j, "packets", sim_packets);
+    } else if (!strcmp(rq->seg[2], "vmul")) {
+        void host_vmul_route(mgr_req_t *rq, mgr_resp_t *rs);   /* host_vmul.c: the local VMU backup screen */
+        host_vmul_route(rq, rs);
     } else if (!strcmp(rq->seg[2], "quit")) {
         g_mgr.quit = 1;
         jw_bool(rs_json(rs, 200), "quit", 1);

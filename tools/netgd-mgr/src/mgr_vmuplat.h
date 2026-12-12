@@ -17,4 +17,13 @@ void vmuplat_state(int s, int *present, int *have_crc, uint32_t *crc);
 /* 1: slot s holds a VMU whose last read failed (present, not readable) */
 int vmuplat_unreadable(int s);
 
+/* The local VMU backup screen (mgr_vmul.c).  cb (may be NULL): done / total blocks, as savemgr's store_progress_t.
+   read: all 256 blocks read from the VMU again now (not the copy in RAM) -> img and its CRC; 200, 404 no VMU, 503 unreadable.
+   commit_progress: vmuplat_commit (the same verified, CRC-guarded changed-blocks write) with progress; fresh: the whole
+   VMU is read again first and its CRC must be base_crc (not the copy in RAM: R276 addendum). */
+typedef void (*vmuplat_progress_t)(int done, int total, void *ctx);
+int vmuplat_read(int s, uint8_t *img, uint32_t *crc, vmuplat_progress_t cb, void *ctx);
+int vmuplat_commit_progress(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err,
+                            vmuplat_progress_t cb, void *ctx, int fresh);
+
 #endif

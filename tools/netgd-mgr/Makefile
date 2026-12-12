@@ -27,7 +27,7 @@ FATFS = $(RECV)/third_party/fatfs
 B     = build/kos
 
 MGR_SRCS  = main_kos plat_kos mgr_http mgr_json mgr_core mgr_session mgr_guard mgr_sd mgr_title mgr_image mgr_ui mgr_back mgr_vmu vmu_kos \
-            mgr_view
+            mgr_view mgr_vmul mgr_vmul_view
 RECV_SRCS = crc32 manifest ngblk fwctl ngfs diskio dev_kos fwxfer_kos
 FF_SRCS   = ff ffunicode ffsystem
 SAVEMGR   = third_party/savemgr

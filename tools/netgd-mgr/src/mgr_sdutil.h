@@ -19,5 +19,6 @@ int sd_file_crc(const char *fat, uint32_t *size, uint32_t *crc, int *by_fw, mgr_
 uint8_t *sd_iobuf(void);                        /* 256 KiB, 32-byte aligned */
 #define SD_IOBUF_BYTES (256u * 1024u)
 void sd_cache(void);
+int mgr_sd_upload_held(void);                   /* a PC's resumable upload is held (its tmp, mgr_vmul.c keeps it) */
 
 #endif

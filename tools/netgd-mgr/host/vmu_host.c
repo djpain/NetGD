@@ -74,22 +74,96 @@ volatile int host_vmu_commit_delay_ms;
 
 int vmuplat_commit(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err)
 {
+    return vmuplat_commit_progress(s, img, base_crc, blocks, new_crc, err, NULL, NULL, 0);
+}
+
+/* the tests' faults (/api/test/vmul): the k-th block a commit writes (0-based, in the store's order) fails, or the VMU is
+   pulled out just before it; -1 = never.  Each fires once. */
+volatile int host_vmu_fail_block = -1, host_vmu_pull_block = -1;
+volatile int host_vmu_reads, host_vmu_fresh_commits;            /* vmuplat_read calls (the tests count the re-reads) */
+
+int vmuplat_read(int s, uint8_t *img, uint32_t *crc, vmuplat_progress_t cb, void *ctx)
+{
+    host_vmu_reads++;
+    vmuapi_core_lock();
+    if (!v[s].present) { vmuapi_core_unlock(); return 404; }
+    if (v[s].bad) { vmuapi_core_unlock(); return 503; }
+    memcpy(img, v[s].img, VMU_IMAGE_SIZE);
+    *crc = v[s].crc;
+    vmuapi_core_unlock();
+    if (cb) cb(VMU_BLOCK_COUNT, VMU_BLOCK_COUNT, ctx);
+    return 200;
+}
+
+/* savemgr store.c's order: the user area, the FAT (254), the directory (253 down to 241), the root (255) */
+static int order_blocks(const uint8_t *a, const uint8_t *b, uint8_t *out)
+{
     int n = 0;
+#define DIFF(k) (memcmp(a + (k) * VMU_BLOCK_SIZE, b + (k) * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE) != 0)
+    for (int k = 0; k < 241; k++) if (DIFF(k)) out[n++] = (uint8_t)k;
+    if (DIFF(254)) out[n++] = 254;
+    for (int k = 253; k >= 241; k--) if (DIFF(k)) out[n++] = (uint8_t)k;
+    if (DIFF(255)) out[n++] = 255;
+#undef DIFF
+    return n;
+}
+
+int vmuplat_commit_progress(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err,
+                            vmuplat_progress_t cb, void *ctx, int fresh)
+{
+    uint8_t order[VMU_BLOCK_COUNT];
+    if (fresh) host_vmu_fresh_commits++;        /* the images here are the VMUs themselves: always "fresh" */
+    int n;
     if (host_vmu_commit_delay_ms > 0) mgr_sleep_ms((uint32_t)host_vmu_commit_delay_ms);
     vmuapi_core_lock();
     *blocks = 0;
     *new_crc = v[s].crc;
     if (!v[s].present) { vmuapi_core_unlock(); *err = "no VMU"; return 404; }
+    if (v[s].bad) { vmuapi_core_unlock(); *err = "cannot read the VMU"; return 503; }
     if (v[s].crc != base_crc) { vmuapi_core_unlock(); *err = "the VMU changed before writing"; return 412; }
-    for (int b = 0; b < VMU_BLOCK_COUNT; b++)
-        if (memcmp(v[s].img + b * VMU_BLOCK_SIZE, img + b * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE)) n++;
-    memcpy(v[s].img, img, VMU_IMAGE_SIZE);
+    n = order_blocks(v[s].img, img, order);
+    for (int i = 0; i < n; i++) {
+        int b = order[i];
+        if (i == host_vmu_pull_block || i == host_vmu_fail_block) {
+            if (i == host_vmu_pull_block) { v[s].present = 0; host_vmu_pull_block = -1; }
+            else host_vmu_fail_block = -1;
+            v[s].crc = vc_crc32(v[s].img, VMU_IMAGE_SIZE);      /* what was written so far stays */
+            *new_crc = v[s].crc;
+            vmuapi_core_unlock();
+            *err = "write / verify failed";
+            return 500;
+        }
+        memcpy(v[s].img + b * VMU_BLOCK_SIZE, img + b * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE);
+        if (cb) cb(i + 1, n, ctx);
+    }
     v[s].crc = vc_crc32(v[s].img, VMU_IMAGE_SIZE);
     *blocks = n;
     *new_crc = v[s].crc;
     *err = NULL;
     vmuapi_core_unlock();
     return 200;
+}
+
+/* /api/test/vmul: a VMU's image as the tests give or want it */
+int host_vmu_get(int s, uint8_t *img)
+{
+    if (s < 0 || s > 7 || !v[s].present) return -1;
+    vmuapi_core_lock();
+    memcpy(img, v[s].img, VMU_IMAGE_SIZE);
+    vmuapi_core_unlock();
+    return 0;
+}
+
+int host_vmu_set(int s, const uint8_t *img)
+{
+    if (s < 0 || s > 7) return -1;
+    vmuapi_core_lock();
+    memcpy(v[s].img, img, VMU_IMAGE_SIZE);
+    v[s].crc = vc_crc32(v[s].img, VMU_IMAGE_SIZE);
+    v[s].present = 1;
+    v[s].bad = 0;
+    vmuapi_core_unlock();
+    return 0;
 }
 
 uint32_t vmuplat_poll(void)

@@ -31,4 +31,9 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v);
 /* the Japanese of one English text of the Manager (what the view shows for it) */
 void mgr_view_tr(const char *en, char *out, size_t n);
 
+/* the local VMU backup screen (mgr_vmul_view.c): its view when row 0 is its (1), else 0; the main screen's hint for it */
+int mgr_vmul_view(const mgr_view_in_t *in, ui_view_t *v);
+void mgr_vmul_main_hint(const mgr_view_in_t *in, ui_view_t *v);
+void mgr_vmul_view_tr(const char *en, char *out, size_t n);
+
 #endif

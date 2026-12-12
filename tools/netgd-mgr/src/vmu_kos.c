@@ -2,6 +2,7 @@
    blocks only (data -> FAT -> directory -> root), each read back and compared, the root re-read first to catch
    a swapped VMU.  Also the vmuapi.h hooks that savemgr's net.c provides there. */
 #include <kos.h>
+#include <string.h>
 #include "mgr_vmuplat.h"
 #include "vmuapi.h"
 #include "store.h"
@@ -10,7 +11,31 @@ void vmuplat_init(void) { store_poll(); }
 
 int vmuplat_commit(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err)
 {
-    int r = store_commit_if(s, img, base_crc, NULL, NULL);
+    return vmuplat_commit_progress(s, img, base_crc, blocks, new_crc, err, NULL, NULL, 0);
+}
+
+/* the store's lock is recursive: held across the load and the copy, so that the copy is the image just read */
+int vmuplat_read(int s, uint8_t *img, uint32_t *crc, vmuplat_progress_t cb, void *ctx)
+{
+    int r;
+    store_lock();
+    r = store_load(s, cb, ctx);
+    if (r == 0) {
+        memcpy(img, g_slot[s].img, VMU_IMAGE_SIZE);
+        *crc = g_slot[s].crc;
+    }
+    store_unlock();
+    return r == 0 ? 200 : r == ST_ERR_NO_VMU ? 404 : 503;
+}
+
+int vmuplat_commit_progress(int s, const uint8_t *img, uint32_t base_crc, int *blocks, uint32_t *new_crc, const char **err,
+                            vmuplat_progress_t cb, void *ctx, int fresh)
+{
+    int r = 0;
+    store_lock();                               /* recursive: the load and the commit see the same VMU */
+    if (fresh) r = store_load(s, NULL, NULL);   /* the VMU itself, not the copy: its CRC is what store_commit_if checks */
+    if (r == 0) r = store_commit_if(s, img, base_crc, cb, ctx);
+    store_unlock();
     *blocks = r >= 0 ? r : 0;
     *new_crc = g_slot[s].crc;
     switch (r) {

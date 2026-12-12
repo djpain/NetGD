@@ -72,7 +72,7 @@ static const ui_tr_t REPL[] = {
 void mgr_view_tr(const char *en, char *out, size_t n)
 {
     char a[256];
-    ui_tr_line(TR, NTR(TR), en, a, sizeof a);
+    if (!ui_tr_line(TR, NTR(TR), en, a, sizeof a)) mgr_vmul_view_tr(en, a, sizeof a);   /* its notes (mgr_vmul_view.c) */
     ui_tr_replace(REPL, NTR(REPL), a, out, n);
 }
 
@@ -127,6 +127,7 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
     hint_t h[3];
     int nh = 0, y, approval = in->rows[7][0] != 0, x, ch, rx;
     if (in->banner) { banner_view(in, v); return; }
+    if (mgr_vmul_view(in, v)) return;           /* the local VMU backup screen (mgr_vmul_view.c) */
     ui_view_begin(v, UI_BG_NAVY);
     header(v, in);
 
@@ -259,5 +260,6 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
         x = UI_MX;
         for (int i = 0; i < nh; i++) x = ui_add_hint_font(v, x, UI_HINT_Y, h[i].key, h[i].label, UI_C_HINT, font);
     }
+    if (!approval) mgr_vmul_main_hint(in, v);   /* DOWN: the VMU backup screen (mgr_vmul_view.c) */
     hb_line(in, v);
 }
