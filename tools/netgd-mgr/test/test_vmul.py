@@ -189,6 +189,11 @@ class VmulBase(unittest.TestCase):
         self.fail("cursor never reached %s" % name)
 
 
+def changed(a, b):
+    """the blocks two VMU images differ in"""
+    return [k for k in range(256) if a[k * 512:(k + 1) * 512] != b[k * 512:(k + 1) * 512]]
+
+
 class VmulTest(VmulBase):
     def test_01_backup_equals_vmu(self):
         c = self.card()
@@ -415,8 +420,9 @@ class VmulTest(VmulBase):
         self.vl(s, "fault", fail_block=0)
         b = self.hold(s)
         self.assertEqual(b["state"], "FAILED", b)
-        torn = bytearray(self.vmu(s))                # one torn block (neither image) is still the same VMU
-        torn[100 * 512:101 * 512] = bytes([0xA5]) * 512
+        k = changed(old, new)[-1]                    # one torn block (neither image) the commit was writing:
+        torn = bytearray(self.vmu(s))                # still the same VMU
+        torn[k * 512:(k + 1) * 512] = bytes([0xA5]) * 512
         self.vl(s, "vmu_set", body=bytes(torn), slot="a1")
         b = self.hold(s, "A")                        # retry
         self.assertEqual(b["state"], "DONE", b)
@@ -552,23 +558,74 @@ class VmulTest(VmulBase):
         self.assertEqual(b["state"], "FAILED", b)
         part = self.vmu(s)
         self.vl(s, "vmu_set", body=other, slot="a1")    # another VMU plugged in on the failure screen
-        b = self.hold(s, "A")                        # retry
-        self.assertEqual(b["state"], "ERROR", b)
-        self.assertIn("is not the VMU that was being written", " ".join(b["rows"][2:8]))
+        b = self.hold(s, "A")                        # retry: refused, the failure screen stays (review of R276)
+        self.assertEqual(b["state"], "FAILED", b)
+        self.assertIn("another VMU in the slot", b["rows"][1])
+        text = " ".join(b["rows"][2:8])
+        self.assertIn("is not the VMU that was being written", text)
+        self.assertIn("Plug that VMU back in and retry or put back.", text)
+        self.assertIn("hold X 2 s: put back", b["rows"][13])
+        self.assertTrue(b["pre_done"])
         self.shot(s, "vmu_21_retry_other_vmu")
         self.assertEqual(self.vmu(s), other)
+        b = self.hold(s, "X")                        # put back: refused the same way
+        self.assertEqual(b["state"], "FAILED", b)
+        self.assertEqual(self.vmu(s), other)
+        # the half-written VMU back in its slot: the retry goes on from the same screen
+        self.vl(s, "vmu_set", body=part, slot="a1")
+        b = self.hold(s, "A")
+        self.assertEqual(b["state"], "DONE", b)
+        self.assertEqual(self.vmu(s), old)
         self.key(s, "A")
         # the same for "put back" (X)
-        self.vl(s, "vmu_set", body=part, slot="a1")
+        self.vl(s, "vmu_set", body=new, slot="a1")
         self._restore_to_confirm(s)
         self.vl(s, "fault", fail_block=1)
         b = self.hold(s)
         self.assertEqual(b["state"], "FAILED", b)
+        part = self.vmu(s)
         self.vl(s, "vmu_set", body=other, slot="a1")
         b = self.hold(s, "X")
-        self.assertEqual(b["state"], "ERROR", b)
+        self.assertEqual(b["state"], "FAILED", b)
+        self.assertIn("another VMU in the slot", b["rows"][1])
         self.assertEqual(self.vmu(s), other)
-        # the half-written VMU back in its slot: one torn block more than either image is still allowed
+        self.vl(s, "vmu_set", body=part, slot="a1")
+        b = self.hold(s, "X")
+        self.assertEqual(b["state"], "DONE", b)
+        self.assertIn("Pre-restore backup is back", b["rows"][1])
+        self.assertEqual(self.vmu(s), new)
+        self.key(s, "A")
+        self.close(s)
+
+    def test_20_odd_block_only_where_the_commit_wrote(self):
+        # the one block allowed to be neither image must be one the two images differ in (review of R276)
+        c = self.card()
+        s = c.start()
+        old, new = self._prepare(s)
+        same = [k for k in range(256) if old[k * 512:(k + 1) * 512] == new[k * 512:(k + 1) * 512]]
+        self.assertTrue(same)
+        self._restore_to_confirm(s)
+        self.vl(s, "fault", fail_block=2)
+        b = self.hold(s)
+        self.assertEqual(b["state"], "FAILED", b)
+        part = self.vmu(s)
+        odd = bytearray(part)
+        k = same[len(same) // 2]
+        odd[k * 512:(k + 1) * 512] = bytes([0x5A]) * 512
+        self.vl(s, "vmu_set", body=bytes(odd), slot="a1")
+        for btn in ("A", "X"):
+            b = self.hold(s, btn)
+            self.assertEqual(b["state"], "FAILED", (btn, b))
+            self.assertIn("(1 blocks are neither image)", " ".join(b["rows"][2:8]))
+            self.assertEqual(self.vmu(s), bytes(odd))
+        # a torn block the commit was writing is still allowed
+        odd = bytearray(part)
+        k = changed(old, new)[0]
+        odd[k * 512:(k + 1) * 512] = bytes([0x5A]) * 512
+        self.vl(s, "vmu_set", body=bytes(odd), slot="a1")
+        b = self.hold(s, "A")
+        self.assertEqual(b["state"], "DONE", b)
+        self.assertEqual(self.vmu(s), old)
         self.key(s, "A")
         self.close(s)
 

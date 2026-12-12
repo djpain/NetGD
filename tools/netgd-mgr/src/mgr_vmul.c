@@ -808,6 +808,21 @@ static void vl_fail(int mode, const char *what)
     }
 }
 
+/* a retry / put back refused because the slot holds another VMU: the failure screen stays (the same retry and put back
+   as before), with the reason, so the VMU that was being written can be plugged back in (review of R276).  Nothing
+   was tried: the retry still means the write that failed (fail_mode stays) */
+static void vl_refused(int other)
+{
+    char sl[3], t[240];
+    slot_name(V.target, sl);
+    snprintf(t, sizeof t, "VMU %s is not the VMU that was being written (%d blocks are neither image). Nothing was written.  "
+             "Plug that VMU back in and retry%s.  Another VMU: B, then restore it from the list.", sl, other,
+             V.pre_done ? " or put back" : "");
+    snprintf(V.err, sizeof V.err, "another VMU in the slot");
+    V.note[0] = 0;
+    vl_message(VL_FAIL, "Not written: another VMU in the slot", t);
+}
+
 /* the confirmed VMU write: mode M_RESTORE (the backup, after the pre-restore backup), M_RETRY (the last write again) or
    M_PUTBACK (the pre-restore backup) */
 static void do_write(int mode)
@@ -869,19 +884,21 @@ static void do_write(int mode)
         r = vmuplat_read(V.target, s_tmp, &base, vmu_cb, NULL);
         if (r != 200) { vl_fail(real, r == 404 ? "the VMU was removed" : "the VMU cannot be read"); return; }
         /* review (R276 addendum): the VMU must still be the half-written one, block by block the pre-restore image or
-           the backup (one torn block allowed); another VMU plugged in meanwhile is never written without its own
-           pre-restore backup: it goes through the slot choice and the confirmation again */
+           the backup (one torn block allowed, and only one the commit was writing: a block the two images hold alike
+           was never written, so differing there means another VMU); another VMU plugged in meanwhile is never written
+           without its own pre-restore backup.  The failure screen stays (its retry and put back), so the right VMU can
+           be plugged back in; a VMU of its own goes through the list, the slot choice and the confirmation again */
         {
-            int other = 0;
+            int other = 0, unwritten = 0;
             for (int k = 0; k < VMU_BLOCK_COUNT; k++) {
-                const uint8_t *c = s_tmp + k * VMU_BLOCK_SIZE;
-                if (memcmp(c, s_img + k * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE) && memcmp(c, s_bk + k * VMU_BLOCK_SIZE, VMU_BLOCK_SIZE)) other++;
+                const uint8_t *c = s_tmp + k * VMU_BLOCK_SIZE, *a = s_img + k * VMU_BLOCK_SIZE, *b = s_bk + k * VMU_BLOCK_SIZE;
+                if (memcmp(c, a, VMU_BLOCK_SIZE) && memcmp(c, b, VMU_BLOCK_SIZE)) {
+                    other++;
+                    if (!memcmp(a, b, VMU_BLOCK_SIZE)) unwritten++;
+                }
             }
-            if (other > 1) {
-                snprintf(t, sizeof t, "VMU %s is not the VMU that was being written (%d blocks are neither image). Nothing was written.  "
-                         "Restore it again from the list: that saves its own pre-restore backup first.", sl, other);
-                V.note[0] = 0;
-                vl_message(VL_ERROR, "Not written", t);
+            if (other > 1 || unwritten) {
+                vl_refused(other);
                 return;
             }
         }
