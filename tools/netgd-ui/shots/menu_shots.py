@@ -101,6 +101,17 @@ class MenuShots(rt.TestPush):
         self.shoot(img, "scan Y t:200 shot:menu_25_nobba", "nobba", "--nobba", *self.SLOTS, auto=True)
         self.shoot(img, "scan X D A t:1000", "tool", *self.SLOTS, "--builtin", "ngmgr:543092", auto=True)
 
+    def test_disc_picture(self):
+        # R274: no NETGD.ART, the picture is the 0GDTEX.PVR of the game's own (synthetic) GDI, as GDmenu shows it
+        import gdtex_fixtures as fx
+        lib = self.library()
+        del lib["/02/NETGD.ART"]
+        for name, data in fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": fx.make_pvr("twmip", 2, 256, seed=6)}), ss=2352).items():
+            lib["/02/" + name] = data
+        del lib["/02/DISC.GDI"]
+        img = self.card(lib)
+        self.shoot(img, "scan t:2500 shot:menu_02c_list_disc_picture", "disc", *self.SLOTS)
+
     def test_error_screens(self):
         img = self.card(self.library())
         self.shoot(img, "step step shot:menu_30_nofw", "nofw", "--nofw")

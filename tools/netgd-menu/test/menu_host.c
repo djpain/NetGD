@@ -3,6 +3,7 @@
      menu_host ui <img> <sectors> --script "<events>" [--slots 2,3,5] [--ua] [--notready N] [--nofw] [--caps C] [--noimg]
                   [--rflip K] [--rflip-all] [--nocontroller] [--names A|B] [--stock] [--gdemu-version V] [--nolink N]
      menu_host serve <img> <sectors> --port P --code C [--tcpfix] ...   (the transfer screen on a localhost socket)
+     menu_host gdtex | gtfuzz | pvrfuzz ...   the disc picture's reader and decoder on files in memory (test/gdtex_host.c)
         events: U D L R A B X Y S LT RT (press and release), hold:A:1200, t:500, scan, step, dump, rflipall, ua,
                 nocontroller, controller, stuck, unstuck (--b-stuck: B reads down until "unstuck"),
                 stuckA, stuckS, stuckR (A, START, A+B+X+Y+START read down until "unstuck")
@@ -38,6 +39,10 @@
 #include "ff.h"
 
 static int bad;
+
+int gdtex_cmd(int argc, char **argv);       /* test/gdtex_host.c */
+int gtfuzz_cmd(int argc, char **argv);
+int pvrfuzz_cmd(int argc, char **argv);
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); bad++; } } while (0)
 #define CHECK_STR(a, b) do { const char *a_ = (a), *b_ = (b); if (strcmp(a_, b_)) { printf("FAIL %s:%d: \"%s\" != \"%s\"\n", __FILE__, __LINE__, a_, b_); bad++; } } while (0)
 
@@ -310,9 +315,23 @@ static nm_ui_t ui;
 
 #define FRAME_MS 16
 
+/* the box art's work (NETGD.ART or the disc's 0GDTEX.PVR): frames spent loading, the most card sectors read in one of them,
+   and how long after the cursor stopped the picture came (ms, -1 = not yet) */
+static int art_frames, art_maxrd, art_ms = -1;
+
 static void frame(void)
 {
+    int before = ui.art.state;
+    uint64_t rd = sim_sector_reads;
     nm_ui_step(&ui);
+    if (before == NM_ART_LOADING || before == NM_ART_DISC || (before == NM_ART_WAIT && ui.art.state != NM_ART_WAIT &&
+                                                                 ui.art.state != NM_ART_NONE)) {
+        art_frames++;
+        if ((int)(sim_sector_reads - rd) > art_maxrd) art_maxrd = (int)(sim_sector_reads - rd);
+        if (getenv("NM_ART_TRACE")) printf("ARTFRAME rd=%d state=%d->%d phase=%d\n", (int)(sim_sector_reads - rd), before, ui.art.state, ui.art.gt.phase);
+    }
+    if (before != NM_ART_READY && ui.art.state == NM_ART_READY) art_ms = (int)(nm_plat_millis() - ui.art.since);
+    if (ui.art.state == NM_ART_WAIT && before != NM_ART_WAIT) { art_frames = 0; art_ms = -1; }
     nm_plat_sleep(FRAME_MS);
 }
 
@@ -337,7 +356,8 @@ static void dump_screen(void)
             for (int i = 0; i < NM_ART_PW * NM_ART_PH; i++) { le[i * 2] = (uint8_t)nm_host_art[i]; le[i * 2 + 1] = (uint8_t)(nm_host_art[i] >> 8); }
             crc = ng_crc32(0, le, sizeof le);
         }
-        printf("ART shown=%d crc=%08X dirty=%d layout=%d state=%d\n", nm_host_art ? 1 : 0, (unsigned)crc, nm_host_art_dirty, ui.art_layout, ui.art.state);
+        printf("ART shown=%d crc=%08X dirty=%d layout=%d state=%d src=%d frames=%d maxrd=%d ms=%d\n", nm_host_art ? 1 : 0,
+               (unsigned)crc, nm_host_art_dirty, ui.art_layout, ui.art.state, ui.art.src, art_frames, art_maxrd, art_ms);
     }
 }
 
@@ -1076,6 +1096,9 @@ int main(int argc, char **argv)
     if (argc >= 4 && !strcmp(argv[1], "ui")) return ui_cmd(argc, argv);
     if (argc >= 4 && !strcmp(argv[1], "serve")) return serve_cmd(argc, argv);
     if (argc >= 4 && !strcmp(argv[1], "fwpos")) return fwpos_cmd(argc, argv);
+    if (argc >= 3 && !strcmp(argv[1], "gdtex")) return gdtex_cmd(argc, argv);         /* test/gdtex_host.c */
+    if (argc >= 5 && !strcmp(argv[1], "gtfuzz")) return gtfuzz_cmd(argc, argv);
+    if (argc >= 4 && !strcmp(argv[1], "pvrfuzz")) return pvrfuzz_cmd(argc, argv);
     fprintf(stderr, "usage: menu_host selftest | ui <img> <sectors> --script \"<events>\" [options]\n");
     return 2;
 }

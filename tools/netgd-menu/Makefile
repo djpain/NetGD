@@ -50,7 +50,7 @@ else
 endif
 
 MENU_OBJS = $(addprefix $(OBJDIR)/, nm_text.o nm_slot.o nm_cfgparse.o nm_ipbin.o nm_list.o nm_input.o nm_screen.o \
-              nm_scan.o nm_launch.o nm_disc.o nm_art.o nm_ui.o ngtp_frame.o ngtp_srv.o main_kos.o plat_kos.o net_kos.o nm_netup.o nm_sd.o nm_fwpos.o \
+              nm_scan.o nm_launch.o nm_disc.o nm_art.o nm_gdtex.o nm_pvr.o nm_ui.o ngtp_frame.o ngtp_srv.o main_kos.o plat_kos.o net_kos.o nm_netup.o nm_sd.o nm_fwpos.o \
               nm_tools.o tools_kos.o tools_embed.o nm_view.o view_kos.o)
 # the new look (docs/design/ui-a.md): the renderer and font atlas shared with netgd-mgr (../netgd-ui/src)
 UI = ../netgd-ui/src

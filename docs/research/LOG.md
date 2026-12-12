@@ -4096,6 +4096,29 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
   - ビルド（同じ手順、`048be0b5e` のきれいな木）：警告 0。`DC-Toolbox.cdi`（5,376,105 B、中に OFL）sha256 `cd515222c803134990003959b92900774be11e4e1bf0f428e9b251f9ff2f1228`（`build/sd/dc-toolbox/` も同じ、SD には入れていない）。`NGMGR.BIN` 744,276 B `debb39f9…`（`netgd-tools.elf` `45b88eee…` の中にそのまま入っている）、`netgd-menu.elf` `aba33d4b…`、`netgd-mgr.elf` `3e18c879…`、`netgd-t2.elf` `4c98e30f…`（変わらず）。
   - 画面写真を作り直した（`H:\DC\netgd-design\shots\`）：直しの確認は `mgr_12_long_question.png`・`mgr_13_question_dashes.png`・`mgr_14_longest_question.png`（1）、`menu_07_list_page1.png`・`menu_08_list_page2.png`（2）、`mgr_02_armed.png` など（3：要求の行が全幅）。Flycast での再確認はしていない（描画のコードは同じ。質問の画面は Flycast では出せない）。実機は未確認。
 
+### R274
+
+- 日付：2026-12-13。担当：Opus（実装）。問い：DC TOOLBOX の一覧の右の絵に、GDmenu と同じくゲームのディスクの絵（イメージの ISO9660 のルートの `0GDTEX.PVR`）を出す。優先は `NETGD.ART`（利用者の絵）＞ `0GDTEX.PVR` ＞ 仮の絵（`feat/ui-a`、worktree `H:\OpenGDEmu-wt-ui`）。
+- 実装：
+  - `tools/netgd-menu/src/nm_pvr.[ch]`（新規、純粋なコード）：PVR の流し込みのデコーダ。GBIX（1024 B まで）＋ PVRT。データ形式 0x01 ツイドル、0x02 ツイドル＋ミップマップ、0x03 VQ、0x04 VQ＋ミップマップ、0x09 矩形、0x0B ストライド。画素 RGB565／ARGB1555／ARGB4444（透明はパネルの色 RGB(28,36,60) に合成）。正方形は 2 のべき（ミップマップ付きは 1024 まで、なしは 512 まで）、矩形は一辺 1024 まで、読む量は 640 KiB まで。128 より大きい段はボックス平均（ツイドル順では整列した 2^k の四角が連続するので、バッファ無しで平均できる）、小さい段は拡大、ミップマップ付きは 128 の段だけ読む。矩形は縦横比を保った中央の箱へ点の抜き出し。パレット・YUV・小さい VQ・ツイドルの矩形・0x12 は出さない（仮の絵）。
+  - `src/nm_gdtex.[ch]`（新規）：イメージから `0GDTEX.PVR` を探して読む状態機械。入出力は関数の表（`nm_gt_io_t`）で、KOS とホストの一覧画面は FatFs（`nm_art.c`）、試験はメモリ。イメージはファームと同じ選び方（.gdi、なければ .cdi、なければ .cue）。GDI：文（4 KiB まで）からデータのトラックを全部、LBA 45000 以上の最初のデータのトラックがファイルシステムの始まり、次のトラックの LBA までを各ファイルに割り当て（2048／2352。2352 は同期とモードのバイトで 16 か 24）。CDI：v2・v3・v3.5（cdirip／Flycast `cdipsr.cpp` の読み方：トラックの始まりの印 2 つを確かめ、DJ 3.00.780 以降の追加の 8／78 バイト、v2 の短い記録も）、LBA とファイルの位置は `common/discimg` cdi.rs の式、最後のセッションのデータのトラック（2048／2336／2352）。ファイルの最後の 4 KiB を 1 回読めば普通は記述子も入る。CUE：`common/discimg` cue.rs の LBA（Redump の GD-ROM は高密度域を 45000 から、CD は 0 から）、MODE1/2048・MODE1/2352・MODE2/2352・MODE2/2336・AUDIO、BINARY のみ。前のファイルの大きさは、調べる LBA に要るときだけ 1 つずつ開いて知る。ISO9660：PVD（fs+16）、ルート（32 セクタまで）、名前は大文字小文字と `;n` を問わない。ルートが fs+17 より前なら LBA 0 から書かれたものとして相対で読む。ディスクから来るオフセット・大きさ・数はすべて検査、分からない・壊れた・短いものは「絵なし」。
+  - `src/nm_art.[ch]`：状態 `NM_ART_DISC`（5）を追加。`NETGD.ART` が無い（FR_NO_FILE／FR_NO_PATH）か使えない（短い・ヘッダ違い）ときに `0GDTEX.PVR` へ。カードのエラーは今までどおり FAILED。カーソルが動く・起動・転送・アンマウントの `nm_art_cancel` で即やめる（ファイルを閉じる）。読み取り専用の FatFs（軽いマウント）のまま、書き込み・起動・netgd-mgr には触れない。
+  - 1 フレームの量：`NM_GT_UNITS` = 16 単位（カードの 512 B セクタの読み 1 回 = 1。1 セクタだけの読み（FAT のセクタ、読みの両端の半端なセクタ）は ngblk が 2 回読んで比べるので 2）。読みは入るときだけ始める（新しいフレームの最初は必ず進む）。大きいファイルの奥へのシークは FatFs に任せず、`f_lseek` を 1 クラスタずつ呼んで、FAT の窓（`fs->winsect`）が動いたら 2 単位と数え、使い切ったら次のフレームへ（1 フレーム 8192 歩まで）。遠くへ歩くときは目標の 1 MiB 手前で FIL の写しを取り（読み取り専用なので写しは同じ位置のもう 1 つの取っ手）、その少し手前に戻るとき（CDI の記述子が後ろの 4 KiB に入らないとき）に鎖の頭から歩き直さない。
+  - RAM：`nm_art_t` に `nm_gt_t`（約 3.6 KiB、VQ の符号帳 2 KiB を含む）と FIL の写し（約 560 B）、`nm_gdtex.c` に 4 KiB（GDI／CUE の文、CDI の窓）と 2352 B のセクタ：合わせて約 10.7 KiB 増。絵は今までの `px`（32 KiB）にそのまま書く。絵の保存（キャッシュ）は作っていない（同じゲームに戻ると読み直す）。
+- 試験（ホスト）：netgd-menu `py -3 test/run_tests.py` 182 件 OK（+13）。
+  - `TestDiscArtCore`（メモリ上のファイル、`menu_host gdtex`）：容器 16 通り（GDI 2048／2352／名前の引用符／トラック 3 と 5 にまたがる／3 セクタのルート、CDI v3.5／v3 2352 Mode 2／Mode 1／v2 2336／DJ4 の記録／データのみ／LBA 0 から書いた FS／後ろの 4 KiB に入らない記述子、CUE Redump／トラック 3 と 5 にまたがる／CD の MODE2）、テクスチャ 20 通り＋GBIX なし・長い GBIX＋全透明の合成、出さない形式 18 通り、壊れたイメージ 37 通り、大きいトラック、フズ 2 つ。期待の絵は `test/gdtex_fixtures.py` の `ref_decode`（同じ形式を別に書いた読み）の CRC と一致。どの 1 歩も 16 セクタ以内。
+  - フズ：`menu_host gtfuzz`（GDI／CDI v3.5／CDI v2／CUE Redump／CUE CD の 5 組、各 1,500 回、バイト・語・切り詰めを 1〜8 か所、ヘッダと印の近くを多めに）：すべて止まり、読みはすべてファイルの中、終わりにファイルを閉じる。`menu_host pvrfuzz` 20,000 回（でたらめなヘッダと中身、でたらめな大きさで重ねて流す）。
+  - `TestDiscArt`（カードのイメージ、512 B クラスタ、`menu_host ui`）：GDI 2352／CDI v3.5／CUE の絵が正しく出る（`src=2`）、`NETGD.ART` がある所はそれ（`src=1`）、トラックの無い GDI は仮の絵、300 ms 前は待ち・読みの途中で動くと取り消し、読みの途中の起動（`cmd_writes` 0、違反 0）と Y、読み取りのビット化けで一覧が止まらず後で読める、24 MB 先の絵。1 フレームのカードの読みは最大 16〜20 セクタ（512 B クラスタは最悪の場合：すべてのセクタが別のクラスタで 1 セクタずつ 2 回読み）。
+  - 既存の `TestBoxArt` 9 件はそのまま通る。
+  - 本物のディスクイメージは使っていない（ユーザーのディスクを探していない）。自分たちの `DC-Toolbox.cdi`（mkdcdisc の CDI）を `menu_host gdtex` で読むと、PVD とルートまで読めて「`0GDTEX.PVR` なし」で終わった（CDI の解析が本物の書き手のものと合うことの確認）。
+  - netgd-mgr `make -f Makefile.host test PYTHON="py -3"`：unit 552、store 27、fuzz 200,000、HTTP 53 件 OK（skip 1）。netgd-t2 46 件 OK。警告 0（menu のホストは `-Werror`）。
+- 時間（ホストの 16 ms のフレームで数えた。実機のフレームは `thd_sleep(16)` ＋処理なので近いが、**カードの読みの時間は見積もり**）：カーソルが止まってから絵まで、GDI 2352 の 256×256 ツイドル（128 KiB）で 880〜1,070 ms、CDI v3.5 の 512×512 VQ で約 720 ms、CUE の 256 ミップマップで約 560 ms、24 MB 先の 128×128 で 1,250 ms（60 フレーム）。うち 300 ms は今までの待ち。1 フレーム 16 セクタ（8 KiB）を実機の 1 セクタの読みの時間（H5、未測定）で読むので、実機ではフレームが延びて遅くなり得る（**見積もり**）。
+- ビルド（DreamSDK、`make tools-bins && make clean && make && make toolsdisc`、`make -C ../netgd-mgr`、`make -C ../netgd-t2`）：警告 0。この段階の `DC-Toolbox.cdi` は 5,406,473 B。続く R275 で作り直したので、最後の CDI とハッシュは R275 に書く。`unistd.h` の `R_OK` と名前がぶつかったので内部の名前を `GT_OK` にした。
+- 画面写真：`H:\DC\netgd-design\shots\menu_02c_list_disc_picture.png`（合成した GDI の `0GDTEX.PVR`、ARGB4444 のミップマップ付き 256、`tools/netgd-ui/shots/menu_shots.py` の `test_disc_picture`）。
+- 確かめていないこと：実機（絵が出るまでの時間、カードの読みでフレームがどれだけ延びるか、32 KiB クラスタの本物の SD カード上の断片化した大きなイメージ）。本物のゲームの `0GDTEX.PVR`（形式の分布、0x12 などを使うものがあるか）。CCD／MDS／ISO は一覧に出ないので扱っていない。
+- 信頼度：コード・ホスト試験・ビルドは確認済み。実機は未確認。
+- Opus による検証：自分の実装。独立のレビューは受けていない。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4203,3 +4226,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-10 | 02（dcload-ip）と 03（netgd-mgr）を **DC Toolbox** 1 枚にまとめる。土台は netgd-menu、01 の GDmenu は残す。名前はファームの NetGD と区別して「DC TOOLBOX」（R249・R250） | GDmenu は改造できない。01 に触らないので壊れても戻れる。フォルダ番号は決めない | ユーザー |
 | 2026-12-12 | DC TOOLBOX ビルドの起動の引き渡しの既定を **再起動**（`arch_reboot`）に、netgd-mgr の「戻る」も `arch_reboot` に。START の「BIOS menu」と、フォルダ 01 用の netgd-menu の既定は `arch_menu` のまま（R271） | Toolbox を電源投入のメニューにすると GDmenu のフックが無く `arch_menu` は純正の BIOS メニューで止まる。`arch_reboot` はゲームを自動で起動した（R270 B-2・B-3・B-5） | ユーザーの指示、Opus（実機未確認） |
 | 2026-12-12 | DC TOOLBOX と SD / VMU Manager の画面を案 A にした：共通の描画 `tools/netgd-ui`、Noto Sans JP（SIL OFL）から作ったフォント、中核の文字の表は正のまま、ビューはそこから作る（R273） | 利用者が案 A を選んだ。中核とホスト試験を変えずに見た目だけ変えられる。表に無い文は英語で出るので情報が落ちない | 利用者（案の選択）、Opus（実装。実機未確認） |
+| 2026-12-13 | DC TOOLBOX の一覧の絵に、`NETGD.ART` が無ければイメージの `0GDTEX.PVR` を出す（GDI／CDI／CUE、PVR の主な形式、1 フレーム 16 セクタまで、シークは 1 クラスタずつ）（R274） | 利用者がゲームの絵を求めた。GDmenu と同じ絵。一覧の速さを守るため読みの量を数えて分け、どこで止めてもよい形にした | 利用者（要望）、Opus（実装。実機未確認） |

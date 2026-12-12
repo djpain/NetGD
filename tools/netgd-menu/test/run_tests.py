@@ -106,7 +106,7 @@ EXE_TB = os.path.join(ROOT, "build", "menu_host_tb.exe" if os.name == "nt" else 
 RECV_EXE = os.path.join(RECV, "build", "test_host.exe" if os.name == "nt" else "test_host")
 
 MENU_SRCS = ["src/nm_text.c", "src/nm_slot.c", "src/nm_cfgparse.c", "src/nm_ipbin.c", "src/nm_list.c", "src/nm_input.c",
-             "src/nm_screen.c", "src/nm_scan.c", "src/nm_launch.c", "src/nm_disc.c", "src/nm_art.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "src/nm_ui.c",
+             "src/nm_screen.c", "src/nm_scan.c", "src/nm_launch.c", "src/nm_disc.c", "src/nm_art.c", "src/nm_gdtex.c", "src/nm_pvr.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "src/nm_ui.c",
              "src/nm_netup.c", "src/nm_sd.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
 # the new look: the shared renderer and its font atlas (tools/netgd-ui)
 UI_SRCS = ["../netgd-ui/src/ui_render.c", "../netgd-ui/src/ui_tr.c", "../netgd-ui/src/ui_font_data.c"]
@@ -115,7 +115,7 @@ UI_SRCS = ["../netgd-ui/src/ui_render.c", "../netgd-ui/src/ui_tr.c", "../netgd-u
 RECV_SRCS = ["src/crc32.c", "src/manifest.c", "src/ngblk.c", "src/fwctl.c", "src/ngfs.c", "src/recv_core.c", "src/diskio.c",
              "third_party/fatfs/ff.c", "third_party/fatfs/ffunicode.c", "third_party/fatfs/ffsystem.c",
              "test/dev_file.c", "test/fwctl_sim.c"]
-TEST_SRCS = ["test/menu_host.c", "test/plat_host.c", "test/net_host.c", "test/tools_host.c", "test/view_host.c"]
+TEST_SRCS = ["test/menu_host.c", "test/plat_host.c", "test/net_host.c", "test/tools_host.c", "test/view_host.c", "test/gdtex_host.c"]
 SRCS = MENU_SRCS + TEST_SRCS + UI_SRCS
 
 
@@ -205,11 +205,11 @@ class UiBase(Base):
         os.makedirs(self.work)
         self.addCleanup(shutil.rmtree, self.work, True)
 
-    def card(self, files, name="card.img", sectors=None):
+    def card(self, files, name="card.img", sectors=None, cluster=512):
         """files: {"/02/DISC.GDI": bytes, ...}; the folders are made as needed"""
         sectors = sectors or self.SECTORS
         img = os.path.join(self.work, name)
-        r = run_child([RECV_EXE, "mkimage", img, str(sectors), "512"])
+        r = run_child([RECV_EXE, "mkimage", img, str(sectors), str(cluster)])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for i, (path, data) in enumerate(sorted(files.items())):
             src = os.path.join(self.work, "src%d.bin" % i)
@@ -3074,6 +3074,304 @@ class TestView(UiBase):
         head, _ = view_of(run)
         # 2 s of frames with nothing new: the view was built for the scan's frames, not for every one of the ~125 idle ones
         self.assertLess(int(head["frames"]), 40, run.text)
+
+
+# ---- the disc picture: 0GDTEX.PVR in the game's image (nm_gdtex.c, nm_pvr.c; LOG R274) ----
+
+import gdtex_fixtures as fx  # noqa: E402
+
+
+def gt_line(text):
+    m = re.search(r"^GT (.*)$", text, re.M)
+    return dict(re.findall(r"(\w+)=(-?\w+)", m.group(1))) if m else {}
+
+
+class TestDiscArtCore(Base):
+    """nm_gdtex / nm_pvr on files in memory (menu_host gdtex): every container and texture format, hostile files, fuzz.
+    The expected picture is gdtex_fixtures.ref_decode's, an independent reading of the format."""
+
+    def setUp(self):
+        self.work = os.path.join(WORK_ROOT, "_g_" + self.id().split(".")[-1][:40])
+        shutil.rmtree(self.work, ignore_errors=True)
+        os.makedirs(self.work)
+        self.addCleanup(shutil.rmtree, self.work, True)
+        self.n = 0
+
+    def folder(self, files):
+        self.n += 1
+        d = os.path.join(self.work, "f%03d" % self.n)
+        os.makedirs(d)
+        for name, data in files.items():
+            with open(os.path.join(d, name), "wb") as f:
+                f.write(data)
+        return d
+
+    def gt(self, files, *opts):
+        r = run_child([EXE, "gdtex", self.folder(files)] + list(opts))
+        g = gt_line(r.stdout)
+        self.assertEqual(g.get("bad"), "0", r.stdout)             # every read inside its file, the file closed at the end
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return g
+
+    def shows(self, files, pvr, msg=""):
+        g = self.gt(files)
+        self.assertEqual((g["r"], g["crc"]), ("1", fx.art_crc(fx.ref_decode(pvr))), msg + " " + str(g))
+        self.assertLessEqual(int(g["maxsec"]), 16, msg + " " + str(g))      # NM_GT_UNITS card sectors in one step
+        return g
+
+    def nopic(self, files, msg=""):
+        g = self.gt(files)
+        self.assertEqual(g["r"], "-1", msg + " " + str(g))
+        return g
+
+    @staticmethod
+    def pvr():
+        return fx.make_pvr("tw", 1, 256, seed=3)
+
+    @staticmethod
+    def fs(base, p, **kw):
+        return fx.iso_fs(base, {"0GDTEX.PVR": p, "1ST_READ.BIN": b"\x55" * 9000}, **kw)
+
+    def test_containers(self):
+        p, fs = self.pvr(), self.fs
+        cases = {
+            "gdi 2048": fx.gdi_set(fs(45000, p)),
+            "gdi 2352": fx.gdi_set(fs(45000, p), ss=2352),
+            "gdi quoted name": fx.gdi_set(fs(45000, p), quoted=True),
+            "gdi split over tracks 3 and 5": fx.gdi_set(fs(45000, p, place={"0GDTEX.PVR": 80}), ss=2352, split=(40, 30)),
+            "gdi root of 3 sectors": fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p}, pad_root=100)),
+            "cdi v3.5 2048": {"game.cdi": fx.cdi_image(35, fx.sectors(fs(11702, p)))},
+            "cdi v3 2352 mode 2": {"game.cdi": fx.cdi_image(3, fx.sectors(fs(11702, p)), ss=2352)},
+            "cdi v3 2352 mode 1": {"game.cdi": fx.cdi_image(3, fx.sectors(fs(11702, p)), ss=2352, mode=1)},
+            "cdi v2 2336": {"game.cdi": fx.cdi_image(2, fx.sectors(fs(11702, p)), ss=2336)},
+            "cdi v3.5 DJ4 records": {"game.cdi": fx.cdi_image(35, fx.sectors(fs(11702, p)), dj4=True)},
+            "cdi data only": {"game.cdi": fx.cdi_image(35, fx.sectors(fs(0, p)), data_lba=0, audio=False)},
+            "cdi file system from LBA 0": {"game.cdi": fx.cdi_image(35, fx.sectors(fs(11702, p, rel=True)))},
+            "cdi descriptor past the last 4 KiB": {"game.cdi": fx.cdi_image(35, fx.sectors(fs(11702 + 29 * 450, p)),
+                                                                            data_lba=11702 + 29 * 450, extra_tracks=29)},
+            "cue redump": fx.cue_redump(fs(45000, p)),
+            "cue redump split": fx.cue_redump(fs(45000, p, place={"0GDTEX.PVR": 260}), split=(40, 200)),
+            "cue cd mode 2": fx.cue_cd(fx.sectors(fs(1650, p))),
+        }
+        for name, files in cases.items():
+            self.shows(files, p, name)
+
+    def test_image_choice_is_the_firmware_s(self):
+        p, q = self.pvr(), fx.make_pvr("tw", 1, 128, seed=9)
+        files = fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p}))
+        files["other.cdi"] = fx.cdi_image(35, fx.sectors(fx.iso_fs(11702, {"0GDTEX.PVR": q})))
+        self.shows(files, p, "the .gdi before a .cdi")
+        files = fx.cue_redump(fx.iso_fs(45000, {"0GDTEX.PVR": p}))
+        files["other.cdi"] = fx.cdi_image(35, fx.sectors(fx.iso_fs(11702, {"0GDTEX.PVR": q})))
+        self.shows(files, q, "the .cdi before a .cue")
+        files = fx.gdi_set(fx.iso_fs(45000, {"0gdtex.pvr": p}))             # the name in any case
+        self.shows(files, p, "lower case")
+
+    def test_texture_formats(self):
+        for kind, fmt, w, h in [("tw", 0, 128, None), ("tw", 1, 256, None), ("tw", 2, 64, None), ("tw", 1, 512, None),
+                                ("tw", 2, 8, None), ("twmip", 1, 256, None), ("twmip", 0, 1024, None), ("twmip", 2, 32, None),
+                                ("twmip", 1, 128, None), ("vq", 1, 256, None), ("vq", 2, 512, None), ("vq", 0, 128, None),
+                                ("vq", 1, 64, None), ("vqmip", 1, 512, None), ("vqmip", 2, 64, None), ("vqmip", 0, 256, None),
+                                ("rect", 1, 320, 240), ("rect", 2, 640, 480), ("rect", 0, 100, 300), ("stride", 1, 64, 200)]:
+            p = fx.make_pvr(kind, fmt, w, h, seed=w % 7 + fmt)
+            g = self.shows(fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p})), p, "%s fmt %d %dx%s" % (kind, fmt, w, h))
+            if kind in ("twmip", "vqmip") and w > 128:
+                self.assertLessEqual(int(g["steps"]), 10, g)        # the 128 level only, not the whole file
+        for p in (fx.make_pvr("tw", 1, 128, gbix=False), fx.make_pvr("vq", 1, 256, gbix_len=1000)):
+            self.shows(fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p})), p, "GBIX")
+        # the alpha of ARGB1555 / ARGB4444 is blended onto the panel colour: a transparent picture is the panel
+        p = bytearray(fx.make_pvr("tw", 0, 128))
+        for i in range(32 + 1, len(p), 2):
+            p[i] &= 0x7F
+        g = self.gt(fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": bytes(p)})))
+        self.assertEqual((g["r"], g["crc"]), ("1", fx.art_crc([fx.to565(*fx.BG)] * 16384)))
+
+    def test_unsupported_textures_show_nothing(self):
+        good = fx.make_pvr("tw", 1, 128, gbix=False)
+
+        def hdr(pix, df, w, h, n=None):
+            n = len(good) - 16 if n is None else n
+            return b"PVRT" + struct.pack("<IBBHHH", n + 8, pix, df, 0, w, h) + good[16:16 + n]
+        bad = {"palette 4 bit": hdr(1, 0x05, 128, 128), "palette 8 bit": hdr(1, 0x07, 128, 128), "YUV422": hdr(3, 0x01, 128, 128),
+               "bump": hdr(4, 0x01, 128, 128), "small VQ": hdr(1, 0x10, 64, 64), "twiddled rectangle": hdr(1, 0x0D, 128, 64),
+               "mipmap alt": hdr(1, 0x12, 64, 64), "twiddled not square": hdr(1, 0x01, 128, 64),
+               "twiddled 96": hdr(1, 0x01, 96, 96), "1024 without mipmaps": hdr(1, 0x01, 1024, 1024),
+               "zero size": hdr(1, 0x09, 0, 64), "2048 wide": hdr(1, 0x09, 2048, 8), "truncated": good[:-2],
+               "no PVRT": b"PVRX" + good[4:], "GBIX too long": b"GBIX" + struct.pack("<I", 5000) + bytes(5000) + good,
+               "GBIX past the end": b"GBIX" + struct.pack("<I", 0xFFFFFFF0) + good, "empty": b"", "tiny": b"PVRT"}
+        for name, data in bad.items():
+            self.nopic(fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": data})), name)
+
+    def test_hostile_images_show_nothing(self):
+        p = self.pvr()
+        fs = self.fs(45000, p)
+        cases = {}
+        g = fx.gdi_set(fs)
+        cases["no 0GDTEX.PVR"] = fx.gdi_set(fx.iso_fs(45000, {"OTHER.PVR": p}))
+        cases["track 3 missing"] = {k: v for k, v in g.items() if k != "track03.bin"}
+        cases["track 3 truncated"] = dict(g, **{"track03.bin": g["track03.bin"][:20 * 2048]})
+        cases["gdi garbage"] = dict(g, **{"disc.gdi": bytes(range(256)) * 8})
+        cases["gdi empty"] = dict(g, **{"disc.gdi": b""})
+        cases["gdi name outside the folder"] = dict(g, **{"disc.gdi": g["disc.gdi"].replace(b"track03.bin", b"../track03.bin")})
+        cases["gdi 2336 track"] = dict(g, **{"disc.gdi": g["disc.gdi"].replace(b"4 2048 track03", b"4 2336 track03")})
+        cases["gdi audio only"] = dict(g, **{"disc.gdi": g["disc.gdi"].replace(b" 4 ", b" 0 ")})
+        t3 = bytearray(g["track03.bin"])
+        t3[16 * 2048 + 1:16 * 2048 + 6] = b"CD002"
+        cases["no PVD"] = dict(g, **{"track03.bin": bytes(t3)})
+        for name, off, val in (("root extent huge", 158, 0xFFFFFFF0), ("root size 0", 166, 0)):
+            t3 = bytearray(g["track03.bin"])
+            t3[16 * 2048 + off:16 * 2048 + off + 4] = struct.pack("<I", val)
+            cases[name] = dict(g, **{"track03.bin": bytes(t3)})
+        root = 18 * 2048
+        t3 = bytes(g["track03.bin"])
+        at = t3.index(b"0GDTEX.PVR", root) - 33
+        for name, off, val in (("file extent huge", 2, 0xFFFFFF00), ("file extent past the track", 2, 45000 + 5000),
+                               ("file size huge", 10, 0x7FFFFFFF), ("file size 3", 10, 3)):
+            b = bytearray(t3)
+            b[at + off:at + off + 4] = struct.pack("<I", val)
+            cases[name] = dict(g, **{"track03.bin": bytes(b)})
+        for name, val in (("record length 0", 0), ("record length 20", 20)):
+            b = bytearray(t3)
+            b[at] = val
+            cases[name] = dict(g, **{"track03.bin": bytes(b)})
+        cdi = fx.cdi_image(35, fx.sectors(self.fs(11702, p)))
+        cases["cdi version 7"] = {"g.cdi": cdi[:-8] + struct.pack("<II", 0x80000007, struct.unpack("<I", cdi[-4:])[0])}
+        cases["cdi offset 0"] = {"g.cdi": cdi[:-4] + struct.pack("<I", 0)}
+        cases["cdi offset past the start"] = {"g.cdi": cdi[:-4] + struct.pack("<I", len(cdi) + 10)}
+        cases["cdi offset 8"] = {"g.cdi": cdi[:-4] + struct.pack("<I", 8)}
+        desc = len(cdi) - struct.unpack("<I", cdi[-4:])[0]
+        cases["cdi 0 sessions"] = {"g.cdi": cdi[:desc] + b"\0\0" + cdi[desc + 2:]}
+        cases["cdi 300 sessions"] = {"g.cdi": cdi[:desc] + struct.pack("<H", 300) + cdi[desc + 2:]}
+        mk = cdi.index(bytes([0, 0, 1, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF]), desc)
+        cases["cdi mark broken"] = {"g.cdi": cdi[:mk] + b"\x07" + cdi[mk + 1:]}
+        cases["cdi tiny"] = {"g.cdi": b"\x06\0\0\x80\x10\0\0\0"}
+        cases["cdi empty"] = {"g.cdi": b""}
+        cases["cdi truncated"] = {"g.cdi": cdi[:len(cdi) // 2]}
+        cue = fx.cue_redump(fs)
+        cases["cue postgap"] = dict(cue, **{"Game.cue": cue["Game.cue"] + b"POSTGAP 00:02:00\r\n"})
+        cases["cue wave file"] = dict(cue, **{"Game.cue": cue["Game.cue"].replace(b"(Track 3).bin\" BINARY", b"(Track 3).bin\" WAVE")})
+        cases["cue mode CDG"] = dict(cue, **{"Game.cue": cue["Game.cue"].replace(b"TRACK 03 MODE1/2352", b"TRACK 03 CDG")})
+        cases["cue file missing"] = {k: v for k, v in cue.items() if k != "Game (Track 3).bin"}
+        cases["cue index past the file"] = dict(cue, **{"Game.cue": cue["Game.cue"].replace(b"TRACK 03 MODE1/2352\r\n    INDEX 01 00:00:00",
+                                                                                          b"TRACK 03 MODE1/2352\r\n    INDEX 01 90:00:00")})
+        cases["cue garbage"] = dict(cue, **{"Game.cue": bytes(range(256)) * 20})
+        cases["no image"] = {"README.TXT": b"x"}
+        for name, files in cases.items():
+            self.nopic(files, name)
+
+    def test_steps_stay_small_on_a_big_track(self):
+        # 40 MB before the picture: the memory io charges 1 unit per MiB walked; every step stays within NM_GT_UNITS
+        p = self.pvr()
+        files = fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p, "A.BIN": b"a"}, place={"0GDTEX.PVR": 20480}))
+        g = self.shows(files, p)
+        self.assertGreater(int(g["steps"]), 20, g)
+
+    def test_fuzz_containers(self):
+        p = fx.make_pvr("vqmip", 2, 256, seed=4)
+        q = fx.make_pvr("tw", 0, 128, seed=2)
+        sets = {"gdi": fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p, "A.BIN": b"a" * 3000}, place={"0GDTEX.PVR": 60}), ss=2352,
+                                  split=(30, 20)),
+                "cdi": {"g.cdi": fx.cdi_image(35, fx.sectors(fx.iso_fs(11702, {"0GDTEX.PVR": q})), extra_tracks=3)},
+                "cdi2": {"g.cdi": fx.cdi_image(2, fx.sectors(fx.iso_fs(450, {"0GDTEX.PVR": q})), data_lba=450, ss=2336)},
+                "cue": fx.cue_redump(fx.iso_fs(45000, {"0GDTEX.PVR": q, "A.BIN": b"a"}, place={"0GDTEX.PVR": 240}), split=(30, 200)),
+                "cuecd": fx.cue_cd(fx.sectors(fx.iso_fs(450, {"0GDTEX.PVR": fx.make_pvr("rect", 1, 64, 48)})), audio=300)}
+        iters = int(os.environ.get("NM_FUZZ_ITERS", "1500"))
+        for seed, (name, files) in enumerate(sets.items()):
+            r = run_child([EXE, "gtfuzz", self.folder(files), str(seed + 11), str(iters)], timeout=max(CHILD_TIMEOUT, 600))
+            self.assertEqual(r.returncode, 0, name + ": " + r.stdout[-2000:])
+            m = re.search(r"FUZZ OK iters=(\d+) card=(\d+) nopic=(\d+) more=(\d+) done=(\d+) maxsec=(\d+)", r.stdout)
+            self.assertTrue(m, r.stdout)
+            self.assertEqual(m.group(4), "0", r.stdout)                # every run ended
+            self.assertGreater(int(m.group(5)), 0, r.stdout)           # some mutants still show a picture
+            self.assertGreater(int(m.group(3)), 0, r.stdout)           # and some do not
+            self.assertLessEqual(int(m.group(6)), 16, r.stdout)
+
+    def test_fuzz_decoder(self):
+        r = run_child([EXE, "pvrfuzz", "5", os.environ.get("NM_FUZZ_ITERS_PVR", "20000")], timeout=max(CHILD_TIMEOUT, 600))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("PVRFUZZ OK", r.stdout)
+
+
+class TestDiscArt(UiBase):
+    """The list on a card: NETGD.ART first, then the image's 0GDTEX.PVR, else the tile; a few sectors a frame, cancelled by
+    moving, launching or the network screen (menu_host ui, FatFs on a card image with 512-byte clusters)."""
+
+    def lib(self):
+        p2, p3, p4, p5 = (fx.make_pvr("tw", 1, 256, seed=1), fx.make_pvr("vq", 0, 512, seed=2), fx.make_pvr("twmip", 2, 256, seed=3),
+                          fx.make_pvr("rect", 1, 320, 240, seed=4))
+        files = {}
+        for name, data in fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p2}), ss=2352).items():
+            files["/02/" + name] = data
+        files["/03/GAME.CDI"] = fx.cdi_image(35, fx.sectors(fx.iso_fs(11702, {"0GDTEX.PVR": p3})))
+        for name, data in fx.cue_redump(fx.iso_fs(45000, {"0GDTEX.PVR": p4})).items():
+            files["/04/" + name] = data
+        for name, data in fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p5})).items():
+            files["/05/" + name] = data
+        files["/05/NETGD.ART"] = art_file(6)                      # the user's picture wins
+        files["/06/DISC.GDI"] = GDI3                              # no track file: the tile
+        return files, {"02": p2, "03": p3, "04": p4}
+
+    def test_each_image_shows_its_picture(self):
+        files, pvrs = self.lib()
+        img = self.card(files)
+        r = self.ui(img, "scan, t:3000, dump, D, t:3000, dump, D, t:3000, dump, D, t:3000, dump, D, t:3000, dump",
+                    "--slots", "2,3,4,5,6")
+        self.assertEqual(r.rc, 0, r.text)
+        a = art_lines(r)
+        for i, k in enumerate(("02", "03", "04")):
+            self.assertEqual((a[i]["shown"], a[i]["src"], a[i]["crc"]), ("1", "2", fx.art_crc(fx.ref_decode(pvrs[k]))), k + r.text[-3000:])
+            self.assertLessEqual(int(a[i]["maxrd"]), 20, a[i])     # NM_GT_UNITS (16) card sector reads a frame, + a FAT sector
+        self.assertEqual((a[3]["shown"], a[3]["src"], a[3]["crc"]), ("1", "1", art_crc(files["/05/NETGD.ART"])))
+        self.assertEqual((a[4]["shown"], a[4]["state"]), ("0", "4"))
+        self.assertEqual(r.n("cmd_writes"), 0)
+        self.assertEqual(r.head["count"], "5")
+
+    def test_not_before_the_cursor_rests_and_moving_cancels(self):
+        files, pvrs = self.lib()
+        img = self.card(files)
+        # 200 ms: still waiting; the move at 500 ms (loading) drops it; the next game gets its own
+        r = self.ui(img, "scan, t:100, dump, t:300, dump, D, dump, t:3000, dump", "--slots", "2,3,4,5,6")
+        a = art_lines(r)
+        self.assertEqual((a[0]["shown"], a[0]["state"]), ("0", "1"), r.text)
+        self.assertEqual((a[1]["shown"], a[1]["state"]), ("0", "5"), r.text)     # NM_ART_DISC: reading the image
+        self.assertEqual((a[2]["shown"], a[2]["state"]), ("0", "1"), r.text)     # cancelled, waiting for 03
+        self.assertEqual((a[3]["shown"], a[3]["crc"]), ("1", fx.art_crc(fx.ref_decode(pvrs["03"]))), r.text)
+
+    def test_launch_and_network_while_reading(self):
+        files, _ = self.lib()
+        img = self.card(files)
+        for script in ("scan, t:450, A, t:3000", "scan, t:330, A, t:3000", "scan, t:3000, A, t:3000"):
+            r = self.ui(img, script, "--slots", "2,3,4,5,6")
+            self.assertEqual(r.handoff, ["bios"], script + "\n" + r.text[-2000:])
+            self.assertEqual((r.n("cmd_writes"), r.n("violations")), (0, 0), script)
+        r = self.ui(img, "scan, t:450, Y, t:200, dump", "--slots", "2,3,4,5,6", "--nobba")
+        self.assertEqual(art_lines(r)[-1]["shown"], "0", r.text[-2000:])
+        self.assertEqual(r.n("cmd_writes"), 0)
+
+    def test_a_big_track_is_walked_a_bit_each_frame(self):
+        # the picture after 24 MB of track 3 on a card with 512-byte clusters: the cluster chain is walked over many frames,
+        # each reading at most ~16 card sectors (FAT sectors, read twice by ngblk, included)
+        p = fx.make_pvr("tw", 1, 128, seed=8)
+        files = {"/02/" + k: v for k, v in fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": p, "A.BIN": b"a"},
+                                                                   place={"0GDTEX.PVR": 12000})).items()}
+        img = self.card(files, sectors=120000)
+        r = self.ui(img, "scan, t:6000, dump", "--slots", "2", sectors=120000)
+        a = art_lines(r)[0]
+        self.assertEqual((a["shown"], a["crc"]), ("1", fx.art_crc(fx.ref_decode(p))), r.text[-2000:])
+        self.assertLessEqual(int(a["maxrd"]), 20, a)
+        self.assertGreater(int(a["frames"]), 25, a)                 # spread over frames, not one long stall
+        print("\n  big track (512 B clusters): %s frames, picture %s ms after the cursor stopped, max %s sectors/frame"
+              % (a["frames"], a["ms"], a["maxrd"]), file=sys.stderr)
+
+    def test_read_errors_stop_quietly(self):
+        files, _ = self.lib()
+        img = self.card(files)
+        r = self.ui(img, "scan, t:350, rflipboth, t:3000, dump, rflipoff, D, U, t:3000, dump", "--slots", "2,3,4,5,6")
+        a = art_lines(r)
+        self.assertNotIn("error", r.rows[17].lower())
+        self.assertEqual(r.head["count"], "5")
+        self.assertEqual(a[1]["shown"], "1", r.text[-2000:])        # a later visit works
+
 
 if __name__ == "__main__":
     print("scratch: %s; child limit %g s" % (WORK_ROOT, CHILD_TIMEOUT), file=sys.stderr)
