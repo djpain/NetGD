@@ -28,6 +28,35 @@ void nm_ui_reset_text(unsigned reset_goto, char *out, size_t n)
     else snprintf(out, n, "Reset: goes to %u", reset_goto);
 }
 
+/* The DC TOOLBOX disc does not run from folder 01 (GDmenu is there in the current layout), so "reset_goto=1 -> back to this
+   menu" would be wrong for it.  self: this Toolbox's folder number when the scan told it (0 = not known); slot1_gdmenu:
+   folder 01 holds an image that is not a DC TOOLBOX (the "GDmenu (folder 01)" row is offered). */
+void nm_ui_reset_text_toolbox(unsigned reset_goto, unsigned self, int slot1_gdmenu, char *out, size_t n)
+{
+    if (reset_goto == 0) snprintf(out, n, "Reset: stays in the game (reset_goto off)");
+    else if (self && reset_goto == self) snprintf(out, n, "Reset: back to this menu");
+    else if (reset_goto == 1) snprintf(out, n, slot1_gdmenu ? "Reset: goes to folder 01 (GDmenu)" : "Reset: goes to folder 01");
+    else snprintf(out, n, "Reset: goes to %u", reset_goto);
+}
+
+/* GDmenu in folder 01 can be started from the Tools menu: an image there that is not (or might be) a DC TOOLBOX, and
+   this Toolbox is not folder 01 itself.  From the list only (the card read, NetGD answered 52 00 and E0 03). */
+static int slot1_gdmenu(const nm_ui_t *ui)
+{
+    const nm_scan_t *sc = &ui->scan;
+    if (!NM_IS_TOOLBOX || !sc->slot1[0] || !sc->slot1_image) return 0;
+    if (sc->slot1_flags & (NM_F_TOOLBOX | NM_F_TBUNSURE)) return 0;
+    return !(sc->self_found && sc->self_number == 1);
+}
+
+static void reset_text(const nm_ui_t *ui, char *out, size_t n)
+{
+    if (NM_IS_TOOLBOX)
+        nm_ui_reset_text_toolbox(ui->ini.reset_goto, ui->scan.self_found ? ui->scan.self_number : 0, slot1_gdmenu(ui), out, n);
+    else
+        nm_ui_reset_text(ui->ini.reset_goto, out, n);
+}
+
 void nm_ui_init(nm_ui_t *ui)
 {
     memset(ui, 0, sizeof *ui);
@@ -134,7 +163,7 @@ static void status_text(const nm_ui_t *ui, char *out, size_t n)
     if (sc->failed) { size_t l = strlen(line); snprintf(line + l, sizeof line - l, "  %d unreadable", sc->failed); warn = 1; }
     if (!warn) {
         size_t l = strlen(line);
-        nm_ui_reset_text(ui->ini.reset_goto, reset, sizeof reset);
+        reset_text(ui, reset, sizeof reset);
         snprintf(line + l, sizeof line - l, "  %s", reset);
     }
     snprintf(out, n, "%s", line);
@@ -179,7 +208,7 @@ static void draw_info(nm_ui_t *ui)
     nm_screen_printf(&ui->scr, 3, 1, NM_ATTR_NORMAL, "Protocol      OGDM %u  features 0x%02X%s%s%s%s", ui->fw.proto, ui->fw.caps,
                      (ui->fw.caps & FW_CAP_SESSION) ? " session" : "", (ui->fw.caps & FW_CAP_CHECKSUM) ? " checksum" : "",
                      (ui->fw.caps & FW_CAP_DMA) ? " dma" : "", (ui->fw.caps & FW_CAP_SDW) ? " sdw" : "");
-    nm_ui_reset_text(ui->ini.reset_goto, reset, sizeof reset);
+    reset_text(ui, reset, sizeof reset);
     nm_screen_printf(&ui->scr, 4, 1, NM_ATTR_NORMAL, "%s", reset);
     nm_screen_printf(&ui->scr, 5, 1, NM_ATTR_NORMAL, "GDEMU.INI      %s", ui->scan.have_ini ? "found" : "not found");
     snprintf(buf, sizeof buf, "open_time %u ms%s  detect_time %u ms%s", ui->ini.open_time, ui->scan.ini.open_time_set ? "" : " (default)",
@@ -260,7 +289,10 @@ static void start_scan(nm_ui_t *ui)
 {
     ui->cursor = ui->top = 0;
     nm_art_cancel(&ui->art);
-    if (nm_scan_begin(&ui->scan, &ui->list, NM_SHOW_SLOT1) != 0) { to_nosd(ui, "read error"); return; }
+    if (nm_scan_begin2(&ui->scan, &ui->list, (NM_SHOW_SLOT1 ? NM_SCAN_SLOT1 : 0) | (NM_IS_TOOLBOX ? NM_SCAN_TOOLBOX : 0)) != 0) {
+        to_nosd(ui, "read error");
+        return;
+    }
     ui->ini = ui->scan.ini;
     ui->scan_gen_seen = ui->scan.generation;
     remember_cursor(ui);
@@ -340,6 +372,8 @@ static void enter_handoff(nm_ui_t *ui, const char *msg, int target)
     ui->state = NM_S_HANDOFF;
 }
 
+static void launch_folder(nm_ui_t *ui);
+
 static void begin_launch(nm_ui_t *ui)
 {
     const nm_game_t *g;
@@ -349,16 +383,25 @@ static void begin_launch(nm_ui_t *ui)
     snprintf(ui->dlg_folder, sizeof ui->dlg_folder, "%s", g->folder);
     if (g->state == NM_ST_EMPTY) { show_dialog(ui, NM_DLG_NOIMAGE); return; }
     if (g->state == NM_ST_PARTIAL) { show_dialog(ui, NM_DLG_INCOMPLETE); return; }
+    launch_folder(ui);
+}
+
+/* The mount and the hand-off of dlg_number / dlg_folder (a game of the list, or GDmenu's folder 01 from the Tools menu):
+   the same steps for both. */
+static void launch_folder(nm_ui_t *ui)
+{
+    unsigned number = ui->dlg_number;
+    const char *folder = ui->dlg_folder;
     ui->fw_pos = 0;
     if (nm_fw_positional(ui->fw.caps)) {
         /* NetGD b4: `52 82 n` mounts the n-th folder with an image (run6h.rs), not folder n, and has no mount by name.
            The position comes from the card with the firmware's rules (nm_fwpos.h), read now while the card is mounted;
            anything it cannot place exactly is a dialog, never a guess (a wrong n boots another disc or folder 01). */
-        int r = g->number ? nm_fw_position(g->number, g->folder, &ui->fw_pos) : 0;
-        if (!g->number || r != NM_FWPOS_OK) { ui->fw_pos_err = r; ui->fw_pos = 0; show_dialog(ui, NM_DLG_NOPOS); return; }
+        int r = number ? nm_fw_position(number, folder, &ui->fw_pos) : 0;
+        if (!number || r != NM_FWPOS_OK) { ui->fw_pos_err = r; ui->fw_pos = 0; show_dialog(ui, NM_DLG_NOPOS); return; }
     }
     nm_art_cancel(&ui->art);                                        /* its file must be closed before the volume goes */
-    nm_launch_begin(&ui->launch, ui->fw_pos ? ui->fw_pos : g->number, g->folder, nm_ini_ready_limit_ms(&ui->ini));
+    nm_launch_begin(&ui->launch, ui->fw_pos ? ui->fw_pos : number, folder, nm_ini_ready_limit_ms(&ui->ini));
     ui->sd_mounted = 0;
     nm_sd_end(&ui->sd);                                             /* b4 refuses a disc switch while the SD session is armed */
     ui->state = NM_S_LAUNCH;
@@ -808,11 +851,27 @@ static void tool_card_text(const nm_tool_t *t, char *out, size_t n)
     }
 }
 
+/* a Tools row that is offered (drawn, reachable with the cursor) */
+static int tools_row_shown(const nm_ui_t *ui, int item)
+{
+    if (item == NM_TI_GDMENU) return ui->tools_from == NM_S_LIST && ui->sd_mounted && slot1_gdmenu(ui);
+    return item >= 0 && item < NM_TI_COUNT;
+}
+
+/* the next offered row from `item` in direction dir (+1 / -1); the same row when there is none */
+static int tools_row_step(const nm_ui_t *ui, int item, int dir)
+{
+    for (int i = item + dir; i >= 0 && i < NM_TI_COUNT; i += dir)
+        if (tools_row_shown(ui, i)) return i;
+    return item;
+}
+
 static void draw_tools(nm_ui_t *ui)
 {
-    static const char *const fixed[NM_TI_COUNT] = { "Information", NULL, NULL, "Back" };
-    int id = tool_of_item(ui->tools_cursor), y_ok = 0;
+    static const char *const fixed[NM_TI_COUNT] = { "Information", NULL, NULL, "GDmenu (folder 01)", "Back" };
+    int id = tool_of_item(ui->tools_cursor), y_ok = 0, row = 4;
     char hint2[NM_COLS + 1];
+    if (!tools_row_shown(ui, ui->tools_cursor)) ui->tools_cursor = NM_TI_BACK;     /* the row went (a new scan) */
     nm_screen_clear(&ui->scr);
     if (id >= 0 && !tool_blocked(ui, id))
         y_ok = ui->tools[id].builtin && nm_tool_choose(&ui->tools[id], 0) == NM_TSRC_SD;
@@ -822,15 +881,26 @@ static void draw_tools(nm_ui_t *ui)
     for (int i = 0; i < NM_TI_COUNT; i++) {
         char line[NM_COLS + 8], right[40];
         int t = tool_of_item(i), attr = i == ui->tools_cursor ? NM_ATTR_INVERT : NM_ATTR_NORMAL;
+        if (!tools_row_shown(ui, i)) continue;
         if (t >= 0) tool_summary(ui, t, right, sizeof right);
         else if (i == NM_TI_INFO && ui->tools_from != NM_S_LIST) snprintf(right, sizeof right, "needs the SD card list");
         else if (i == NM_TI_INFO) snprintf(right, sizeof right, "firmware, card, hand-off");
+        else if (i == NM_TI_GDMENU) snprintf(right, sizeof right, "start it as a game");
         else snprintf(right, sizeof right, "%s", ui->tools_from == NM_S_LIST ? "to the list" : "");
         if (i != ui->tools_cursor && ((t >= 0 && (tool_blocked(ui, t) || nm_tool_choose(&ui->tools[t], 0) == NM_TSRC_NONE)) ||
                                       (i == NM_TI_INFO && ui->tools_from != NM_S_LIST)))
             attr = NM_ATTR_DIM;
         snprintf(line, sizeof line, "%c %-16s %s", i == ui->tools_cursor ? '>' : ' ', t >= 0 ? nm_tool_name(t) : fixed[i], right);
-        nm_screen_row(&ui->scr, 4 + i, line, attr);
+        nm_screen_row(&ui->scr, row++, line, attr);
+    }
+    if (ui->tools_cursor == NM_TI_GDMENU) {                        /* rows 10..15, as a tool's (the menu has 5 rows at most) */
+        char reset[64];
+        reset_text(ui, reset, sizeof reset);
+        nm_screen_printf(&ui->scr, 10, 1, NM_ATTR_NORMAL, "Folder    %.40s", ui->scan.slot1);
+        nm_screen_printf(&ui->scr, 11, 1, NM_ATTR_NORMAL, "Hand-off  %s (Information: A switches)",
+                         ui->handoff_mode == NM_HANDOFF_REBOOT ? "restart" : "BIOS menu");
+        nm_screen_put(&ui->scr, 14, 1, "A mounts folder 01 (52 82) as a game start does.", NM_ATTR_DIM);
+        nm_screen_printf(&ui->scr, 15, 1, NM_ATTR_DIM, "%.51s", reset);
     }
     if (id >= 0) {
         const nm_tool_t *t = &ui->tools[id];
@@ -980,6 +1050,17 @@ static void tool_exec_frame(nm_ui_t *ui)
     set_msg(ui, "The console refused to start it (image too large?)", 6000);
 }
 
+/* "GDmenu (folder 01)": folder 01 is mounted and handed over exactly as a game of the list (launch_folder: b4's position,
+   the end of the SD session, 52 82, the hand-off chosen on the Information screen).  A failure is the launch dialog. */
+static void gdmenu_choose(nm_ui_t *ui)
+{
+    if (!tools_row_shown(ui, NM_TI_GDMENU)) return;
+    ui->dlg_number = 1;
+    snprintf(ui->dlg_folder, sizeof ui->dlg_folder, "%s", ui->scan.slot1);
+    ui->msg[0] = 0;
+    launch_folder(ui);
+}
+
 static void tools_frame(nm_ui_t *ui)
 {
     uint32_t ev = ui->events;
@@ -987,6 +1068,7 @@ static void tools_frame(nm_ui_t *ui)
     if ((ev & NM_BTN_B) || stuck_back(ui)) tools_back(ui);
     else if (ev & NM_BTN_A) {
         if (ui->tools_cursor == NM_TI_BACK) tools_back(ui);
+        else if (ui->tools_cursor == NM_TI_GDMENU) gdmenu_choose(ui);
         else if (ui->tools_cursor == NM_TI_INFO) {
             if (ui->tools_from != NM_S_LIST) set_msg(ui, "No information without the SD card list", 3000);
             else {
@@ -999,8 +1081,8 @@ static void tools_frame(nm_ui_t *ui)
     } else if (ev & NM_BTN_Y) {
         if (id >= 0) tool_choose(ui, 1);
     } else {
-        if ((ev & NM_BTN_UP) && ui->tools_cursor > 0) ui->tools_cursor--;
-        if ((ev & NM_BTN_DOWN) && ui->tools_cursor < NM_TI_COUNT - 1) ui->tools_cursor++;
+        if (ev & NM_BTN_UP) ui->tools_cursor = tools_row_step(ui, ui->tools_cursor, -1);
+        if (ev & NM_BTN_DOWN) ui->tools_cursor = tools_row_step(ui, ui->tools_cursor, 1);
     }
 }
 

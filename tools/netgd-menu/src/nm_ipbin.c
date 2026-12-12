@@ -86,3 +86,16 @@ int nm_ipbin_title(const uint8_t *sector, size_t n, unsigned secsize, char *out,
     nm_text_clean(out, outn, (const char *)sector + base + 0x80, 128, NM_TITLE_MAX);
     return outn && out[0] ? 1 : 0;
 }
+
+int nm_ipbin_title_any(const uint8_t *sector, size_t n, char *out, size_t outn)
+{
+    static const size_t offs[] = { 0, 16, 24, 8 };
+    if (outn) out[0] = 0;
+    for (unsigned i = 0; i < sizeof offs / sizeof offs[0]; i++) {
+        const uint8_t *p = sector + offs[i];
+        if (offs[i] + 0x100 > n || memcmp(p, "SEGA SEGAKATANA ", 16)) continue;
+        nm_text_clean(out, outn, (const char *)p + 0x80, 128, NM_TITLE_MAX);
+        return outn && out[0] ? 1 : 0;
+    }
+    return 0;
+}

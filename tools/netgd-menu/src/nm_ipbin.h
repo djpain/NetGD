@@ -13,4 +13,9 @@ int nm_gdi_track3(const char *data, size_t n, char *fname, size_t fnamen, unsign
    1 = a title was found. */
 int nm_ipbin_title(const uint8_t *sector, size_t n, unsigned secsize, char *out, size_t outn);
 
+/* The same from a sector of any stored size (a CDI track: 2048, 2336 or 2352 bytes): the user data may start at 0
+   (cooked), 16 (raw Mode 1), 24 (raw Mode 2) or 8 (Mode 2 without the header), tried in that order as netgd-mgr's
+   mgr_ipbin_parse.  1 = a title was found. */
+int nm_ipbin_title_any(const uint8_t *sector, size_t n, char *out, size_t outn);
+
 #endif

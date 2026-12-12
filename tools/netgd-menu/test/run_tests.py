@@ -97,6 +97,9 @@ EXE = os.path.join(ROOT, "build", "menu_host.exe" if os.name == "nt" else "menu_
 # the same core built with -DNM_HANDOFF_TUR=1: the menu polls TEST UNIT READY before the hand-off (R104 finding 3); EXE is the default
 # build, which hands over right after 52 82
 EXE_TUR = os.path.join(ROOT, "build", "menu_host_tur.exe" if os.name == "nt" else "menu_host_tur")
+# the same core built as the DC TOOLBOX disc (make toolsdisc: -DNM_TOOLBOX=1): its own folder hidden, "GDmenu (folder 01)" in
+# the Tools menu, the Reset text for a menu that is not in folder 01
+EXE_TB = os.path.join(ROOT, "build", "menu_host_tb.exe" if os.name == "nt" else "menu_host_tb")
 RECV_EXE = os.path.join(RECV, "build", "test_host.exe" if os.name == "nt" else "test_host")
 
 MENU_SRCS = ["src/nm_text.c", "src/nm_slot.c", "src/nm_cfgparse.c", "src/nm_ipbin.c", "src/nm_list.c", "src/nm_input.c",
@@ -119,7 +122,7 @@ def build():
         for f in os.listdir(d):
             if f.endswith(".h"):
                 newest = max(newest, os.path.getmtime(os.path.join(d, f)))
-    for exe, extra in ((EXE, []), (EXE_TUR, ["-DNM_HANDOFF_TUR=1"])):
+    for exe, extra in ((EXE, []), (EXE_TUR, ["-DNM_HANDOFF_TUR=1"]), (EXE_TB, ["-DNM_TOOLBOX=1"])):
         if os.path.exists(exe) and os.path.getmtime(exe) >= newest:
             continue
         cmd = ["gcc", "-O1", "-g", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-format-truncation", "-DNG_HOST"] + extra + [
@@ -162,7 +165,7 @@ class Base(unittest.TestCase):
 
 class TestSelftest(Base):
     def test_selftest(self):
-        for exe in (EXE, EXE_TUR):
+        for exe in (EXE, EXE_TUR, EXE_TB):
             r = run_child([exe, "selftest"])
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("SELFTEST OK", r.stdout)
@@ -2684,6 +2687,224 @@ class TestTools(UiBase):
         self.assertEqual(r.tool["src"], "2", r.text)
         self.assert_given_back(r)
         self.assertEqual(r.n("session"), 0)
+
+
+def cdi35(title, raw=False, pregap=0):
+    """A minimal DiscJuggler 3.5 image: one session, one data track whose first sector is an IP.BIN with this title (cooked
+    2048-byte sectors, or raw 2352 with the user data at 16), then the descriptor and the 8-byte tail, laid out as
+    common/discimg cdi.rs and netgd-mgr's mgr_cdi_boot read it."""
+    ss = 2352 if raw else 2048
+    sec = ipbin(title) if title is not None else bytes(2048)
+    if raw:
+        sec = bytes(16) + sec + bytes(2352 - 16 - 2048)
+    data = bytes(pregap * ss) + sec
+    name = b"track.iso"
+    head = bytearray(25)
+    head[24] = len(name)
+    td = bytearray(188)
+    struct.pack_into("<I", td, 2, pregap)
+    struct.pack_into("<I", td, 36, pregap + 1)
+    struct.pack_into("<I", td, 56, 2 if raw else 0)
+    desc = bytes([1]) + bytes([0, 1, 0, 0, 0, 0, 0]) + bytes(head) + name + bytes(31) + bytes(td)
+    flen = len(data) + len(desc) + 8
+    return data + desc + struct.pack("<II", 0x80000006, flen - len(data))
+
+
+TOOLS_CDI_BUILT = os.path.join(ROOT, "DC-Toolbox.cdi")       # make toolsdisc (not in git)
+
+
+class TestToolboxDisc(UiBase):
+    """The DC TOOLBOX build (make toolsdisc, -DNM_TOOLBOX=1), stage 2 / option 2a of LOG R257: GDEMU.ini reset_goto may point
+    at the Toolbox's own folder.  (1) its own folder is not listed when the card tells it unambiguously: exactly one folder
+    with NETGD-MGR.TAG whose image's IP.BIN title is DC TOOLBOX (netgd-mgr's "back" rule), and nothing that could hide a
+    second one; (2) Tools offers "GDmenu (folder 01)" when 01 holds an image that is not a DC TOOLBOX, started with the
+    same 52 82 hand-off as a game; (3) the Reset text says where a reset really goes."""
+    exe = EXE_TB
+    B4 = ("--caps", "48")
+    S_LIST, S_INFO, S_NOFW, S_TOOLS, S_DIALOG, S_HANDOFF = 3, 4, 1, 13, 6, 8
+    DISARM = "E0 11 4E 47 53 57 00 00 00 00 00 00"
+    TAG = b"netgd-mgr runs from this folder (DC TOOLBOX)\r\n"
+
+    def toolbox(self, cdi=None):
+        return {"/DC-Toolbox.cdi": cdi if cdi is not None else cdi35("DC TOOLBOX"), "/name.txt": b"DC TOOLBOX\r\n",
+                "/NETGD-MGR.TAG": self.TAG}
+
+    def lib(self, reset_goto=None, tb="02", extra=None, gdmenu=True):
+        files = {"/03/DISC.GDI": GDI3, "/04/GAME.CFG": b'title = "Crazy Taxi"\r\n', "/04/DISC.CDI": cdi35("CRAZY TAXI")}
+        if gdmenu:
+            files["/01/GDMENU.CDI"] = cdi35("GDMENU")
+        if tb:
+            files.update({"/%s%s" % (tb, k): v for k, v in self.toolbox().items()})
+        if reset_goto is not None:
+            files["/GDEMU.INI"] = b"reset_goto=%d\r\n" % reset_goto
+        files.update(extra or {})
+        return self.card(files)
+
+    def run_tb(self, img, script, *opts, exe=None):
+        r = run_child([exe or self.exe, "ui", img, str(self.SECTORS), "--script", script] + list(opts))
+        return UiRun(r.stdout, r.returncode)
+
+    def rows_of(self, run, i=-1):
+        return [l.rstrip() for l in run.screens[i][1]]
+
+    def assert_fits(self, run):
+        for head, rows in run.screens:
+            for l in rows:
+                self.assertLessEqual(len(l.rstrip()), 53, l)
+
+    # ---- (1) its own folder ----
+
+    def test_own_folder_is_hidden_and_reset_goto_there_is_back_here(self):
+        run = self.run_tb(self.lib(reset_goto=2), "scan dump", "--slots", "1,2,3,4")
+        self.assertEqual(run.rc, 0, run.text)
+        rows = self.rows_of(run)
+        self.assertTrue(rows[0].startswith("DC TOOLBOX 0.1.0"), rows[0])
+        self.assertEqual(run.head["count"], "2", run.text)                          # 03, 04: not 02 (itself), not 01
+        self.assertEqual(rows[2:5], [exp_row(True, 3, "03", "GDI"), exp_row(False, 4, "Crazy Taxi", "CDI"), ""], run.text)
+        self.assertEqual(rows[17], "2 games  Reset: back to this menu")
+        self.assertEqual((run.n("cmd_writes"), run.n("sector_writes")), (0, 0), run.text)
+        self.assertEqual([p[:5] for p in run.packets], ["52 00", "E0 03"], run.text)
+        self.assert_fits(run)
+
+    def test_raw_sector_cdi_and_pregap_are_read(self):
+        img = self.card({"/05/TB.CDI": cdi35("DC TOOLBOX", raw=True, pregap=150), "/05/NETGD-MGR.TAG": self.TAG,
+                         "/03/DISC.GDI": GDI3, "/GDEMU.INI": b"reset_goto=5\r\n"})
+        run = self.run_tb(img, "scan dump", "--slots", "3,5")
+        self.assertEqual(run.head["count"], "1", run.text)
+        self.assertEqual(self.rows_of(run)[17], "1 game  Reset: back to this menu")
+
+    def test_the_built_cdi_is_recognised(self):
+        if not os.path.exists(TOOLS_CDI_BUILT):
+            self.skipTest("no DC-Toolbox.cdi (make toolsdisc)")
+        with open(TOOLS_CDI_BUILT, "rb") as f:
+            cdi = f.read()
+        files = {"/01/GDMENU.CDI": cdi35("GDMENU"), "/03/DISC.GDI": GDI3, "/GDEMU.INI": b"reset_goto=2\r\n"}
+        files.update({"/02" + k: v for k, v in self.toolbox(cdi).items()})
+        run = self.run_tb(self.card(files), "scan dump", "--slots", "1,2,3")
+        self.assertEqual(run.head["count"], "1", run.text)
+        self.assertEqual(self.rows_of(run)[17], "1 game  Reset: back to this menu")
+
+    def test_reset_goto_1_goes_to_gdmenu_and_the_toolbox_row_still_hidden(self):
+        run = self.run_tb(self.lib(reset_goto=1), "scan dump X A dump", "--slots", "1,2,3,4")
+        self.assertEqual(self.rows_of(run, 0)[17], "2 games  Reset: goes to folder 01 (GDmenu)")
+        self.assertEqual(run.screens[1][0]["state"], str(self.S_INFO), run.text)
+        self.assertEqual(self.rows_of(run, 1)[4], " Reset: goes to folder 01 (GDmenu)")
+        # 01 without an image: no "(GDmenu)"; another number: as before
+        run = self.run_tb(self.lib(reset_goto=1, gdmenu=False, extra={"/01/README.TXT": b"x"}), "scan dump", "--slots", "2,3,4")
+        self.assertEqual(self.rows_of(run)[17], "2 games  Reset: goes to folder 01")
+        run = self.run_tb(self.lib(reset_goto=4), "scan dump", "--slots", "1,2,3,4")
+        self.assertEqual(self.rows_of(run)[17], "2 games  Reset: goes to 4")
+        run = self.run_tb(self.lib(), "scan dump", "--slots", "1,2,3,4")
+        self.assertEqual(self.rows_of(run)[17], "2 games  Reset: stays in the game (reset_goto off)")
+
+    def test_the_netgd_menu_build_is_unchanged(self):
+        """the same card in the folder-01 menu build: 02 listed, reset_goto=1 is still 'back to this menu', no GDmenu row"""
+        img = self.lib(reset_goto=1)
+        run = self.run_tb(img, "scan dump X D D D D dump", "--slots", "1,2,3,4", exe=EXE)
+        rows = self.rows_of(run, 0)
+        self.assertEqual(run.screens[0][0]["count"], "3", run.text)
+        self.assertEqual(rows[2], exp_row(True, 2, "DC TOOLBOX", "CDI"))
+        self.assertEqual(rows[17], "3 games  Reset: back to this menu")
+        self.assertEqual(self.rows_of(run, 1)[4:9], ["  Information      firmware, card, hand-off", "  SD / VMU Manager not available",
+                                                     "  dcload-ip        not available", "> Back             to the list", ""])
+
+    def test_ambiguous_cards_hide_nothing(self):
+        cases = {
+            "two tagged DC TOOLBOX folders": {"/06" + k: v for k, v in self.toolbox().items()},
+            "a tagged CUE folder (title not read)": {"/06/DISC.CUE": b"FILE x.bin BINARY\r\n", "/06/X.BIN": b"x",
+                                                     "/06/NETGD-MGR.TAG": self.TAG},
+            "a duplicate number (dropped from the list)": {"/002/DISC.GDI": GDI3},
+            "folder 01 is a tagged DC TOOLBOX too": {"/01/GDMENU.CDI": cdi35("DC TOOLBOX"), "/01/NETGD-MGR.TAG": self.TAG},
+        }
+        for why, extra in cases.items():
+            run = self.run_tb(self.lib(reset_goto=2, extra=extra), "scan dump", "--slots", "1,2,3,4,6")
+            rows = self.rows_of(run)
+            self.assertEqual(rows[2], exp_row(True, 2, "DC TOOLBOX", "CDI"), why + "\n" + run.text)
+            self.assertTrue(rows[17].endswith("Reset: goes to 2") or "duplicate" in rows[17], why + ": " + rows[17])
+
+    def test_not_a_toolbox_is_listed(self):
+        cases = {
+            "no tag": {"/02/NETGD-MGR.TAG": None},
+            "another title": {"/02/DC-Toolbox.cdi": cdi35("NETGD-MGR")},
+            "no IP.BIN": {"/02/DC-Toolbox.cdi": cdi35(None)},
+            "not a CDI": {"/02/DC-Toolbox.cdi": b"tools"},
+        }
+        for why, change in cases.items():
+            files = {"/01/GDMENU.CDI": cdi35("GDMENU"), "/03/DISC.GDI": GDI3, "/GDEMU.INI": b"reset_goto=2\r\n"}
+            files.update({"/02" + k: v for k, v in self.toolbox().items()})
+            for k, v in change.items():
+                if v is None:
+                    del files[k]
+                else:
+                    files[k] = v
+            run = self.run_tb(self.card(files), "scan dump", "--slots", "1,2,3")
+            rows = self.rows_of(run)
+            self.assertEqual(run.head["count"], "2", why + run.text)
+            self.assertTrue(rows[2].startswith(">0002  "), why + ": " + rows[2])
+            self.assertEqual(rows[17], "2 games  Reset: goes to 2", why)
+
+    def test_toolbox_in_folder_01_is_told_too(self):
+        """stage 3 (the Toolbox moved into 01): reset_goto=1 is back here, no GDmenu row (01 is this menu)"""
+        files = {"/03/DISC.GDI": GDI3, "/GDEMU.INI": b"reset_goto=1\r\n"}
+        files.update({"/01" + k: v for k, v in self.toolbox().items()})
+        run = self.run_tb(self.card(files), "scan dump X D D D D dump", "--slots", "1,3")
+        self.assertEqual(self.rows_of(run, 0)[17], "1 game  Reset: back to this menu")
+        self.assertEqual(self.rows_of(run, 1)[7], "> Back             to the list")
+        self.assertNotIn("GDmenu", NL.join(self.rows_of(run, 1)))
+
+    # ---- (2) "GDmenu (folder 01)" in the Tools menu ----
+
+    def test_gdmenu_row_and_b4_launch_of_folder_01(self):
+        img = self.lib(reset_goto=2)
+        run = self.run_tb(img, "scan X D D D dump D dump U A t:2000", "--fwlist", "1,2,3,4", *self.B4)
+        rows = self.rows_of(run, 0)
+        self.assertEqual(run.screens[0][0]["state"], str(self.S_TOOLS), run.text)
+        self.assertEqual(rows[4:9], ["  Information      firmware, card, hand-off", "  SD / VMU Manager not available",
+                                     "  dcload-ip        not available", "> GDmenu (folder 01) start it as a game",
+                                     "  Back             to the list"], run.text)
+        self.assertEqual(rows[10], " Folder    01")
+        self.assertEqual(rows[11], " Hand-off  BIOS menu (Information: A switches)")
+        self.assertEqual(rows[14], " A mounts folder 01 (52 82) as a game start does.")
+        self.assertEqual(rows[15], " Reset: back to this menu")
+        self.assertEqual(self.rows_of(run, 1)[8], "> Back             to the list")
+        # A: b4's position of 01 (1), after the SD session ended; the BIOS hand-off as for a game
+        mounts = [p for p in run.packets if p.startswith("52 8")]
+        self.assertEqual(mounts, ["52 82 01 00 00 00 00 00 00 00 00 00"], run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (1, ["bios"]), run.text)
+        self.assertEqual(run.packets[run.packets.index(mounts[0]) - 1], self.DISARM, run.text)
+        self.assertEqual((run.n("mount_in_session"), run.n("cmd_writes"), run.n("sector_writes")), (0, 0, 0), run.text)
+        self.assert_fits(run)
+
+    def test_gdmenu_launch_uses_the_chosen_hand_off(self):
+        run = self.run_tb(self.lib(), "scan X A A B D D D dump A t:2000", "--fwlist", "1,2,3,4", *self.B4)
+        self.assertEqual(self.rows_of(run, 0)[11], " Hand-off  restart (Information: A switches)")
+        self.assertEqual((run.n("mounted"), run.handoff), (1, ["reboot"]), run.text)
+
+    def test_gdmenu_launch_on_a_numbered_firmware(self):
+        run = self.run_tb(self.lib(), "scan X D D D A t:2000", "--slots", "1,3,4")
+        self.assertEqual([p for p in run.packets if p.startswith("52 8")], ["52 82 01 00 00 00 00 00 00 00 00 00"], run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (1, ["bios"]), run.text)
+
+    def test_gdmenu_refused_mount_is_the_launch_dialog(self):
+        # the firmware refuses 52 82 01: the launch dialog, A goes back to the list (the menu's disc is still the mounted one)
+        run = self.run_tb(self.lib(), "scan X D D D A dump A dump", "--slots", "3,4")
+        self.assertEqual(run.screens[0][0]["state"], str(self.S_DIALOG), run.text)
+        self.assertIn("folder 01", NL.join(self.rows_of(run, 0)), run.text)
+        self.assertEqual(run.screens[1][0]["state"], str(self.S_LIST), run.text)
+        self.assertEqual(run.handoff, [], run.text)
+
+    def test_gdmenu_row_hidden_when_01_has_no_image_or_no_netgd(self):
+        for why, extra, gdmenu in (("no folder 01", None, False), ("01 without an image", {"/01/README.TXT": b"x"}, False),
+                                   ("01 only partly sent", {"/01/DISC.NGP": b"x"}, False)):
+            run = self.run_tb(self.lib(extra=extra, gdmenu=gdmenu), "scan X D D D D dump", "--slots", "2,3,4")
+            rows = self.rows_of(run)
+            self.assertEqual(rows[7], "> Back             to the list", why + run.text)
+            self.assertNotIn("GDmenu", NL.join(rows), why)
+        # a stock GDEMU: only 52 00, the Tools menu without the row
+        run = self.run_tb(self.lib(), "step step X D D D D dump", "--stock")
+        self.assertEqual(run.screens[0][0]["state"], str(self.S_TOOLS), run.text)
+        self.assertNotIn("GDmenu", NL.join(self.rows_of(run)))
+        self.assertEqual([p[:5] for p in run.packets], ["52 00"], run.text)
 
 
 if __name__ == "__main__":

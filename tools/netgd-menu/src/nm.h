@@ -14,8 +14,10 @@
 /* the title row: the menu's own name, or the tools disc's (make TOOLS=1 passes -DNM_TOOLBOX=1) */
 #if defined(NM_TOOLBOX) && NM_TOOLBOX
 #define NM_APP_TITLE NM_TOOLBOX_TITLE
+#define NM_IS_TOOLBOX 1                 /* its own folder hidden, "GDmenu (folder 01)" in Tools, the Reset text (nm_ui.c) */
 #else
 #define NM_APP_TITLE "NetGD Menu"
+#define NM_IS_TOOLBOX 0
 #endif
 
 #define NM_MAX_GAMES    1024
@@ -47,6 +49,10 @@ typedef enum { NM_ST_UNSCANNED = 0, NM_ST_COMPLETE, NM_ST_PARTIAL, NM_ST_EMPTY, 
 
 #define NM_F_DEFAULT  0x01      /* the image= folder of GDEMU.CFG (protected by the receive core) */
 #define NM_F_DUPLICATE 0x02     /* another folder has the same number (the one with fewer digits is kept) */
+/* the toolbox build only (nm_scan NM_SCAN_TOOLBOX): what the scan found about the DC TOOLBOX disc in the folder */
+#define NM_F_TAGGED   0x04      /* the folder holds NETGD-MGR.TAG */
+#define NM_F_TOOLBOX  0x08      /* ... and its image's IP.BIN title is NM_TOOLBOX_TITLE */
+#define NM_F_TBUNSURE 0x10      /* ... but the title could not be told (read error, a CUE image) */
 
 typedef struct {
     uint16_t number;                    /* 0 = a named folder (mounted with MOUNT_NAME) */

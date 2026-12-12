@@ -46,8 +46,9 @@ typedef enum {
     NM_S_TOOL_EXEC                      /* "Starting ..." shown; arch_exec after a short pause */
 } nm_state_id_t;
 
-/* the rows of the Tools menu */
-enum { NM_TI_INFO = 0, NM_TI_NGMGR, NM_TI_DCLOAD, NM_TI_BACK, NM_TI_COUNT };
+/* the rows of the Tools menu; NM_TI_GDMENU ("GDmenu (folder 01)") only in the DC TOOLBOX build, from the list, when folder 01
+   holds an image that is not a DC TOOLBOX: a row that is not offered is not drawn and the cursor skips it */
+enum { NM_TI_INFO = 0, NM_TI_NGMGR, NM_TI_DCLOAD, NM_TI_GDMENU, NM_TI_BACK, NM_TI_COUNT };
 #define NM_TOOL_EXEC_PAUSE_MS 700       /* the "Starting ..." screen (size and CRC-32 of the image) stays this long */
 
 /* NM_DLG_NOPOS: NetGD b4 (positional 52 82) cannot be given this folder (fw_pos_err: the NM_FWPOS_* reason) */
@@ -139,5 +140,8 @@ uint16_t nm_ui_code_from_seed(uint32_t seed);
 
 /* the "Reset: ..." line for a reset_goto value (design 6.4) */
 void nm_ui_reset_text(unsigned reset_goto, char *out, size_t n);
+/* the same for the DC TOOLBOX build: self = its folder number when known (0: not known), slot1_gdmenu = folder 01 holds an
+   image that is not a DC TOOLBOX (nm_ui.c) */
+void nm_ui_reset_text_toolbox(unsigned reset_goto, unsigned self, int slot1_gdmenu, char *out, size_t n);
 
 #endif

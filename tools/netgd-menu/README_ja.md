@@ -141,7 +141,14 @@ make toolsdisc TOOLS_CDI_VIA=ipbin TOOLS_CDI=DC-Toolbox-ipbin.cdi   # CDI を ma
 
 ### 制限（フェーズ 1）
 
-- メニューは自分がどのフォルダから起動したかを知らない（b4 にそれを答えるコマンドが無い）。DC TOOLBOX のフォルダは一覧に「DC TOOLBOX」として出る（選ぶと `52 82` で自分をもう一度起動するだけ）。メニュー自身の取り込み（Y、NGTP）はこのフォルダを守らない（守るのは既定のイメージと `01` だけ）。
+- メニューは自分がどのフォルダから起動したかをファームから聞けない（b4 にそれを答えるコマンドが無い）。メニュー自身の取り込み（Y、NGTP）はこのフォルダを守らない（守るのは既定のイメージと `01` だけ）。
+
+### 段階 2 / 2a の準備（`reset_goto` を DC TOOLBOX のフォルダにする構成、LOG R257。`TOOLS=1` のビルドだけ、実機未確認）
+
+- **自分のフォルダを一覧に出さない**：カード全体で「`NETGD-MGR.TAG` があり、イメージ（.gdi → .cdi → .cue の順、ファームと同じ）の IP.BIN の題名が `DC TOOLBOX`」のフォルダがちょうど 1 つのときだけ（netgd-mgr の「戻る」が Toolbox を探す規則と同じ）。走査が終わってから決める（走査中は一瞬出る）。読めないフォルダ・一覧のあふれ・番号の重複・題名を読めない目印つきフォルダ（読み取りエラー、CUE）があれば分からないとして何も隠さない。フォルダ `01` も数える（`01` が Toolbox ならそれが自分）。CDI の IP.BIN は netgd-mgr の `mgr_cdi_boot` と同じ計算（`nm_scan.c`）。
+- **Tools の「GDmenu (folder 01)」**：一覧から開いたとき、`01` に .gdi/.cdi/.cue があり、`01` が DC TOOLBOX（またはその疑い）でないときだけ出る。A でゲームの起動と同じ道（b4 の位置の計算 → SD セッションの終了 → `52 82` → 情報画面で選んだ引き渡し）。失敗はゲームと同じダイアログ。純正 GDEMU（NetGD でない）には出ず、送るのは `52 00` だけのまま。
+- **「Reset: ...」の文**：`reset_goto` が自分のフォルダなら `Reset: back to this menu`、`1` なら `Reset: goes to folder 01 (GDmenu)`（`01` が上の行を出す条件のとき。そうでなければ `(GDmenu)` なし）。自分のフォルダが分からないうちは番号のまま。`make`（フォルダ 01 用のメニュー）の文は変えていない（`1` = このメニュー）。
+- 既定の引き渡し（BIOS メニューか再起動か）は変えていない（実機の測定待ち）。
 - tool からメニューに戻る道は無い（リセット）。`TOOLS=1` と `TCPFIX=1` の組み合わせは作っていない。
 
 ## スタックの最高水位を読む（ファームの機能 `stack-hw`、実機未検証）
@@ -169,7 +176,7 @@ make toolsdisc TOOLS_CDI_VIA=ipbin TOOLS_CDI=DC-Toolbox-ipbin.cdi   # CDI を ma
 ## テスト（この PC でできるもの）
 
 ```
-py -3 tools/netgd-menu/test/run_tests.py             # ホストでのメニュー中核の試験（要 gcc、144 件（2026-12-10）。取り込みは 127.0.0.1 のソケット）
+py -3 tools/netgd-menu/test/run_tests.py             # ホストでのメニュー中核の試験（要 gcc、159 件（2026-12-12。DC TOOLBOX の組み立て `-DNM_TOOLBOX=1` の試験 13 件を含む）。取り込みは 127.0.0.1 のソケット）
 py -3 tools/netgd-recv/test/run_tests.py             # 受信コアの試験（既存 + 軽いマウントとメニュー用コマンド）
 ```
 
