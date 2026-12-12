@@ -107,7 +107,7 @@ RECV_EXE = os.path.join(RECV, "build", "test_host.exe" if os.name == "nt" else "
 
 MENU_SRCS = ["src/nm_text.c", "src/nm_slot.c", "src/nm_cfgparse.c", "src/nm_ipbin.c", "src/nm_list.c", "src/nm_input.c",
              "src/nm_screen.c", "src/nm_scan.c", "src/nm_launch.c", "src/nm_disc.c", "src/nm_art.c", "src/nm_gdtex.c", "src/nm_pvr.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "src/nm_ui.c",
-             "src/nm_netup.c", "src/nm_sd.c", "src/nm_store.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
+             "src/nm_netup.c", "src/nm_sd.c", "src/nm_store.c", "src/nm_order.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
 # the new look: the shared renderer and its font atlas (tools/netgd-ui)
 UI_SRCS = ["../netgd-ui/src/ui_render.c", "../netgd-ui/src/ui_tr.c", "../netgd-ui/src/ui_font_data.c"]
 # the netgd-recv core and its test doubles (a disk image file, a packet-level firmware model); never main.c, xport_pc.c,
@@ -2517,17 +2517,18 @@ class TestTools(UiBase):
     # ---- transitions ----
 
     def test_x_opens_the_tools_menu_and_its_rows(self):
-        r = self.tools(self.lib(), "scan X dump D dump D dump D dump D dump", "--builtin", "dcload:24000")
-        self.assertEqual([self.state(r, i) for i in range(5)], [self.S_TOOLS] * 5, r.text)
+        r = self.tools(self.lib(), "scan X dump D dump D dump D dump D dump D dump", "--builtin", "dcload:24000")
+        self.assertEqual([self.state(r, i) for i in range(6)], [self.S_TOOLS] * 6, r.text)
         first = r.screens[0][1]
         self.assertEqual(first[2].rstrip(), " Tools")
         self.assertEqual(first[4].rstrip(), "> Information      firmware, card, hand-off")
         self.assertEqual(first[5].rstrip(), "  SD / VMU Manager not available")
         self.assertEqual(first[6].rstrip(), "  dcload-ip        built-in  24000 bytes")
-        self.assertEqual(first[7].rstrip(), "  Back             to the list")
+        self.assertEqual(first[7].rstrip(), "  Sort             by number")          # R278
+        self.assertEqual(first[8].rstrip(), "  Back             to the list")
         self.assertEqual(first[18].rstrip(), "A:Choose  B:Back")
-        self.assertEqual([r.screens[i][1].index(next(l for l in r.screens[i][1] if l.startswith(">"))) for i in range(5)],
-                         [4, 5, 6, 7, 7], r.text)                                    # the cursor stops at the last row
+        self.assertEqual([r.screens[i][1].index(next(l for l in r.screens[i][1] if l.startswith(">"))) for i in range(6)],
+                         [4, 5, 6, 7, 8, 8], r.text)                                    # the cursor stops at the last row
         self.assertIn("SD card   /NETGD/TOOLS/DCLOAD.BIN", self.screen(r, 2))
         self.assertIn("Built-in  24000 bytes", self.screen(r, 2))
         self.assertIn("A starts the built-in copy.", self.screen(r, 2))
@@ -2535,7 +2536,7 @@ class TestTools(UiBase):
         self.assertIn("A:Start  X:Tools  Y:Network  START:BIOS menu", self.screen(self.tools(self.lib(), "scan dump")))
 
     def test_back_row_b_and_information(self):
-        r = self.tools(self.lib(), "scan X U dump B dump X D D D A dump X A dump B dump B dump")
+        r = self.tools(self.lib(), "scan X U dump B dump X D D D D A dump X A dump B dump B dump")      # R278: Sort before Back
         self.assertEqual([self.state(r, i) for i in range(6)],
                          [self.S_TOOLS, self.S_LIST, self.S_LIST, self.S_INFO, self.S_TOOLS, self.S_LIST], r.text)
         self.assertIn("Firmware      sim-0.0", self.screen(r, 3))
@@ -2836,7 +2837,8 @@ class TestToolboxDisc(UiBase):
         self.assertEqual(rows[2], exp_row(True, 2, "DC TOOLBOX", "CDI"))
         self.assertEqual(rows[17], "3 games  Reset: back to this menu")
         self.assertEqual(self.rows_of(run, 1)[4:9], ["  Information      firmware, card, hand-off", "  SD / VMU Manager not available",
-                                                     "  dcload-ip        not available", "> Back             to the list", ""])
+                                                     "  dcload-ip        not available", "  Sort             by number",
+                                                     "> Back             to the list"])
 
     def test_ambiguous_cards_hide_nothing(self):
         cases = {
@@ -2879,7 +2881,7 @@ class TestToolboxDisc(UiBase):
         files.update({"/01" + k: v for k, v in self.toolbox().items()})
         run = self.run_tb(self.card(files), "scan dump X D D D D dump", "--slots", "1,3")
         self.assertEqual(self.rows_of(run, 0)[17], "1 game  Reset: back to this menu")
-        self.assertEqual(self.rows_of(run, 1)[7], "> Back             to the list")
+        self.assertEqual(self.rows_of(run, 1)[8], "> Back             to the list")      # after Sort (R278)
         self.assertNotIn("GDmenu", NL.join(self.rows_of(run, 1)))
 
     # ---- the hand-off ----
@@ -2948,14 +2950,14 @@ class TestToolboxDisc(UiBase):
         run = self.run_tb(img, "scan X D D D dump D dump U A t:2000", "--fwlist", "1,2,3,4", *self.B4)
         rows = self.rows_of(run, 0)
         self.assertEqual(run.screens[0][0]["state"], str(self.S_TOOLS), run.text)
-        self.assertEqual(rows[4:9], ["  Information      firmware, card, hand-off", "  SD / VMU Manager not available",
-                                     "  dcload-ip        not available", "> GDmenu (folder 01) start it as a game",
-                                     "  Back             to the list"], run.text)
+        self.assertEqual(rows[4:10], ["  Information      firmware, card, hand-off", "  SD / VMU Manager not available",
+                                      "  dcload-ip        not available", "> GDmenu (folder 01) start it as a game",
+                                      "  Sort             by number", "  Back             to the list"], run.text)
         self.assertEqual(rows[10], " Folder    01")
         self.assertEqual(rows[11], " Hand-off  restart (Information: A switches)")      # the Toolbox's default (R270)
         self.assertEqual(rows[14], " A mounts folder 01 (52 82) as a game start does.")
         self.assertEqual(rows[15], " Reset: back to this menu")
-        self.assertEqual(self.rows_of(run, 1)[8], "> Back             to the list")
+        self.assertEqual(self.rows_of(run, 1)[8], "> Sort             by number")       # R278
         # A: b4's position of 01 (1), after the SD session ended; the hand-off as for a game (the restart by default)
         mounts = [p for p in run.packets if p.startswith("52 8")]
         self.assertEqual(mounts, ["52 82 01 00 00 00 00 00 00 00 00 00"], run.text)
@@ -2987,7 +2989,7 @@ class TestToolboxDisc(UiBase):
                                    ("01 only partly sent", {"/01/DISC.NGP": b"x"}, False)):
             run = self.run_tb(self.lib(extra=extra, gdmenu=gdmenu), "scan X D D D D dump", "--slots", "2,3,4")
             rows = self.rows_of(run)
-            self.assertEqual(rows[7], "> Back             to the list", why + run.text)
+            self.assertEqual(rows[8], "> Back             to the list", why + run.text)   # after Sort (R278)
             self.assertNotIn("GDmenu", NL.join(rows), why)
         # a stock GDEMU: only 52 00, the Tools menu without the row
         run = self.run_tb(self.lib(), "step step X D D D D dump", "--stock")
@@ -3795,6 +3797,96 @@ class TestSettings(UiBase):
                 self.assertEqual(fc.errors, [], "cut %d after recovery" % k)
                 self.assertNotIn("/NETGD/MENU.TMP", fc.files)
                 self.assertEqual(self.store(self.fresh(img))["last"], "04", "cut %d after recovery" % k)
+
+
+def fav_row(sel, number, title, kind="", star=False):
+    """a favourite's row: '+' after the number (R278)"""
+    r = exp_row(sel, number, title, kind, star)
+    return r[:6] + "+" + r[7:]
+
+
+class TestOrder(UiBase):
+    """R278 (DC TOOLBOX plan stage 2): B in the list makes a favourite (pinned on top, '+' / a star), the Tools menu's
+    "Sort" switches number / name.  nm_list keeps the scan's order; the rows are nm_order's display order.  Both are kept in
+    the settings store (FW_CAP_SDW only; otherwise for this start)."""
+    B4 = ("--caps", "48", "--slots", "2,3,4", "--fwlist", "2,3,4")
+
+    def lib(self, name="card.img"):
+        return self.card({"/02/DISC.GDI": GDI3, "/02/GAME.CFG": b'title = "Zeta"\r\n', "/03/DISC.CDI": b"cdi",
+                          "/03/NAME.TXT": b"Alpha\r\n", "/04/DISC.GDI": GDI3, "/04/GAME.CFG": b'title = "Mid"\r\n',
+                          "/MYGAME/DISC.GDI": GDI3}, name=name)
+
+    store = staticmethod(TestSettings.store)
+
+    def test_favourite_is_pinned_and_kept(self):
+        img = self.lib()
+        run = self.ui(img, "scan D D B dump", *self.B4)
+        self.assertEqual(run.rows[2:6], [fav_row(True, 4, "Mid", "GDI"), exp_row(False, 2, "Zeta", "GDI"),
+                                         exp_row(False, 3, "Alpha", "CDI"), exp_row(False, 0, "MYGAME", "GDI")], "\n".join(run.rows))
+        self.assertEqual(run.head["cursor"], "0")                               # still on 04
+        self.assertEqual(run.rows[17], "Added to favourites")
+        st = self.store(run)
+        self.assertEqual((st["nfav"], st["mode"]), ("1", "2"), run.text)
+        self.assertIn("B:Favourite", run.rows[19])
+        # a new start: still pinned; B again removes it
+        run = self.ui(img, "scan dump B dump", *self.B4)
+        self.assertEqual(run.screens[0][1][2], fav_row(True, 4, "Mid", "GDI"))
+        self.assertEqual(run.screens[1][1][2:4], [exp_row(False, 2, "Zeta", "GDI"), exp_row(False, 3, "Alpha", "CDI")])
+        self.assertEqual(run.screens[1][1][4], exp_row(True, 4, "Mid", "GDI"))  # the cursor followed 04
+        self.assertEqual(self.store(run)["nfav"], "0")
+
+    def test_sort_by_name_from_the_tools_menu(self):
+        img = self.lib()
+        run = self.ui(img, "scan D X D D D dump A dump B dump", *self.B4)       # the cursor on 03, Tools, Sort, A, back
+        rows = run.screens[0][1]
+        self.assertEqual(rows[7].rstrip(), "> %-16s %s" % ("Sort", "by number"), "\n".join(rows))      # GDmenu is Toolbox only
+        self.assertEqual(run.screens[1][1][7].rstrip(), "> %-16s %s" % ("Sort", "by name"))
+        self.assertEqual(run.screens[2][1][2:6], [exp_row(True, 3, "Alpha", "CDI"), exp_row(False, 4, "Mid", "GDI"),
+                                                  exp_row(False, 0, "MYGAME", "GDI"), exp_row(False, 2, "Zeta", "GDI")],
+                         "\n".join(run.screens[2][1]))
+        self.assertEqual(self.store(run)["sort"], "1")
+        run = self.ui(img, "scan D B dump", *self.B4)                           # kept; a favourite pins on top of it
+        self.assertEqual(run.rows[2:6], [fav_row(True, 4, "Mid", "GDI"), exp_row(False, 3, "Alpha", "CDI"),
+                                         exp_row(False, 0, "MYGAME", "GDI"), exp_row(False, 2, "Zeta", "GDI")], "\n".join(run.rows))
+
+    def test_mid_scan_resort_keeps_the_cursor_on_its_folder(self):
+        files = {}
+        for n in range(2, 30):
+            files["/%02d/DISC.GDI" % n] = GDI3
+            files["/%02d/GAME.CFG" % n] = b'title = "%s"\r\n' % (b"T%03d" % (100 - n))      # reversed against the numbers
+        img = self.card(files)
+        self.ui(img, "scan X D D D A", "--caps", "48")                         # name order kept
+        run = self.ui(img, "step step D D D dump scan dump", "--caps", "48")
+        first, last = run.screens
+        self.assertEqual(first[0]["scan"], "1", run.text)                       # still scanning at the first dump
+        folder = first[1][2 + int(first[0]["cursor"]) - int(first[0]["top"])][1:5]
+        sel = [r for r in last[1][2:17] if r.startswith(">")]
+        self.assertEqual(len(sel), 1, "\n".join(last[1]))
+        self.assertEqual(sel[0][1:5], folder, run.text)                         # the same folder after every re-sort
+        self.assertEqual(int(last[0]["cursor"]), 29 - int(folder), run.text)    # T071 (folder 29) is row 0
+        lines = [l[1:5] for l in last[1][2:17]]
+        self.assertEqual(lines, sorted(lines, reverse=True))
+
+    def test_pinned_row_launch_sends_the_firmware_s_position(self):
+        img = self.lib()
+        run = self.ui(img, "scan D D B A t:2000", *self.B4)                     # 04 pinned to row 0, then started
+        self.assertEqual([p for p in run.packets if p.startswith("52 8")], ["52 82 03 00 00 00 00 00 00 00 00 00"], run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (4, ["bios"]))
+        self.assertEqual(self.store(run)["last"], "04")
+        run = self.ui(img, "scan dump", *self.B4)                               # the last game is the pinned row 0
+        self.assertEqual(run.head["cursor"], "0")
+
+    def test_firmware_that_cannot_save_keeps_them_for_this_start(self):
+        img = self.lib()
+        run = self.ui(img, "scan D D B dump X D D D A B dump", "--slots", "2,3,4")
+        self.assertEqual(run.screens[0][1][17], "Added to favourites  (this start only)")
+        self.assertEqual(run.screens[0][1][2], fav_row(True, 4, "Mid", "GDI"))
+        self.assertEqual(run.screens[1][1][3], exp_row(False, 3, "Alpha", "CDI"), "\n".join(run.screens[1][1]))
+        self.assertEqual(run.n("cmd_writes"), 0)
+        run = self.ui(img, "scan dump", "--slots", "2,3,4")
+        self.assertEqual(run.rows[2], exp_row(True, 2, "Zeta", "GDI"))         # nothing was kept
+        run = self.ui(img, "scan X D D D dump", "--slots", "2,3,4")
+        self.assertIn("For this start only (not kept).", "\n".join(run.rows))
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@
 /* the contiguous search of the first creation reads at most this many FAT sectors (each twice): about 0.6 s on the console */
 #define NM_SET_FIND_BUDGET 512u
 
-enum { NM_SORT_NUMBER = 0 };                    /* stage 1 has one order; later stages add more */
+enum { NM_SORT_NUMBER = 0, NM_SORT_NAME = 1, NM_SORT_COUNT };   /* the list order (nm_order.h, R278) */
 
 typedef struct {
     uint8_t sort;                               /* NM_SORT_* */

@@ -12,6 +12,7 @@
 #include "nm_sd.h"
 #include "nm_tools.h"
 #include "nm_store.h"
+#include "nm_order.h"
 #include "ngtp_srv.h"
 #include "fwctl.h"
 #include "ng_btnguard.h"
@@ -56,8 +57,9 @@ typedef enum {
 } nm_state_id_t;
 
 /* the rows of the Tools menu; NM_TI_GDMENU ("GDmenu (folder 01)") only in the DC TOOLBOX build, from the list, when folder 01
-   holds an image that is not a DC TOOLBOX: a row that is not offered is not drawn and the cursor skips it */
-enum { NM_TI_INFO = 0, NM_TI_NGMGR, NM_TI_DCLOAD, NM_TI_GDMENU, NM_TI_BACK, NM_TI_COUNT };
+   holds an image that is not a DC TOOLBOX; NM_TI_SORT (the list order, R278) only from the list: a row that is not offered is
+   not drawn and the cursor skips it */
+enum { NM_TI_INFO = 0, NM_TI_NGMGR, NM_TI_DCLOAD, NM_TI_GDMENU, NM_TI_SORT, NM_TI_BACK, NM_TI_COUNT };
 #define NM_TOOL_EXEC_PAUSE_MS 700       /* the "Starting ..." screen (size and CRC-32 of the image) stays this long */
 
 /* NM_DLG_NOPOS: NetGD b4 (positional 52 82) cannot be given this folder (fw_pos_err: the NM_FWPOS_* reason) */
@@ -75,7 +77,9 @@ typedef struct nm_ui {
     nm_list_t list;
     nm_scan_t scan;
     nm_ini_t ini;
-    int cursor, top;
+    int cursor, top;                    /* rows of `order` (R278: the display order), not list indexes */
+    nm_order_t order;                   /* the rows: favourites pinned, the sort mode (nm_order.h) */
+    int cursor_row0;                    /* the cursor stays on row 0 across re-sorts until it is moved or set */
     char cursor_folder[NM_FOLDER_MAX + 1];
     int scan_gen_seen;
 

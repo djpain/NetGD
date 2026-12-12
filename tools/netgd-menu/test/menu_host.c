@@ -305,9 +305,10 @@ static nm_ui_t ui;
 static void store_line(void)
 {
     const nm_store_t *st = &ui.store;
-    printf("STORE mode=%d saves=%u writes=%u fails=%u creates=%u verify=%u slot=%d seq=%u lang=%d last=%s why=%s\n", st->mode,
+    printf("STORE mode=%d saves=%u writes=%u fails=%u creates=%u verify=%u slot=%d seq=%u lang=%d sort=%d nfav=%d last=%s why=%s\n", st->mode,
            (unsigned)st->saves, (unsigned)st->writes, (unsigned)st->fails, (unsigned)st->creates, (unsigned)st->verify_calls,
-           st->slot, (unsigned)st->seq, (int)st->cur.lang, st->cur.last_folder[0] ? st->cur.last_folder : "-", st->why);
+           st->slot, (unsigned)st->seq, (int)st->cur.lang, (int)st->cur.sort, st->cur.nfav,
+           st->cur.last_folder[0] ? st->cur.last_folder : "-", st->why);
 }
 
 static void sim_summary(void)

@@ -151,6 +151,18 @@ static const ui_tr_t TR[] = {
     { "auto (English)", "自動（English）" },
     { "Japanese", "日本語" },
     { "English", "English" },
+    /* favourites and the list order (R278) */
+    { "Added to favourites", "お気に入りに入れました" },
+    { "Removed from favourites", "お気に入りから外しました" },
+    { "(this start only)", "（この起動の間だけ）" },
+    { "Favourites full (128)", "お気に入りがいっぱいです（128）" },
+    { "Sort", "並び順" },
+    { "by number", "番号順" },
+    { "by name", "名前順" },
+    { "A switches the list order: number / name.", "A で一覧の並び順を切り替えます（番号順／名前順）。" },
+    { "Favourites (B in the list) stay on top.", "お気に入り（一覧で B）はいつも上に出ます。" },
+    { "Kept on the SD card.", "SD カードに保存します。" },
+    { "For this start only (not kept).", "この起動の間だけです（保存しません）。" },
     /* the settings store (R277) */
     { "kept on the SD card", "SD カードに保存します" },
     { "not kept (firmware cannot write SD)", "保存しません（ファームが SD に書けません）" },
@@ -192,6 +204,7 @@ static const ui_tr_t HINT[] = {
     { "BIOS menu", "本体メニュー" },
     { "Select", "選択" },
     { "Page", "ページ" },
+    { "Favourite", "お気に入り" },
     { "Switch hand-off", "起動のしかたを切り替え" },
     { "Language", "言語" },
     { "Hand-off", "起動のしかた" },
@@ -414,6 +427,7 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
 {
     char right[64], fw[32], t[160];
     const nm_list_t *l = &ui->list;
+    const nm_order_t *o = &ui->order;               /* the rows in display order (R278) */
     const int x0 = UI_MX, rowh = 42, lw = 380;
     fw_text(ui, fw, sizeof fw);
     if (ui->scan.state == NM_SCAN_DONE || l->count)
@@ -427,7 +441,7 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     vs->last_cursor = ui->cursor;
     if (ui->cursor < vs->top) vs->top = ui->cursor;
     if (ui->cursor >= vs->top + NM_VIEW_ROWS) vs->top = ui->cursor - NM_VIEW_ROWS + 1;
-    if (vs->top > l->count - NM_VIEW_ROWS) vs->top = l->count - NM_VIEW_ROWS;
+    if (vs->top > o->count - NM_VIEW_ROWS) vs->top = o->count - NM_VIEW_ROWS;
     if (vs->top < 0) vs->top = 0;
     if (l->count == 0) {
         char ja[160];
@@ -441,15 +455,16 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
         const nm_game_t *g;
         char tag[32];
         uint16_t ink;
-        if (i >= l->count) break;
-        g = &l->items[i];
+        if (i >= o->count) break;
+        g = &l->items[o->item[i]];
         sel = i == ui->cursor;
         if (sel) ui_add_grad(v, x0 - 4, y, lw + 4, rowh - 2, 12, UI_C_SEL0, UI_C_SEL1);
         snprintf(t, sizeof t, "%s%s", title_of(g), g->state == NM_ST_PARTIAL ? UI_L("（未完了）", " (incomplete)") :
                                                    g->state == NM_ST_ERROR ? UI_L("（読み取りエラー）", " (read error)") : "");
         ink = sel ? UI_C_WHITE : (g->state == NM_ST_COMPLETE ? UI_C_INK : UI_C_FAINT);
         /* the folder number and the image type, small at the right: what the old rows showed in their columns */
-        if (g->number) snprintf(tag, sizeof tag, "%02u", g->number); else tag[0] = 0;
+        snprintf(tag, sizeof tag, "%s", o->fav[i] ? "★" : "");                  /* a favourite (R278) */
+        if (g->number) snprintf(tag + strlen(tag), sizeof tag - strlen(tag), "%s%02u", tag[0] ? " " : "", g->number);
         if (g->state == NM_ST_COMPLETE && kind_text(g->kind)[0])
             snprintf(tag + strlen(tag), sizeof tag - strlen(tag), "%s%s", tag[0] ? " · " : "", kind_text(g->kind));
         if (g->flags & NM_F_DEFAULT) snprintf(tag + strlen(tag), sizeof tag - strlen(tag), " *");
@@ -460,16 +475,16 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
         }
     }
     /* where the window is in a longer list */
-    if (l->count > NM_VIEW_ROWS) {
-        int track = NM_VIEW_ROWS * rowh - 8, th = track * NM_VIEW_ROWS / l->count, ty;
+    if (o->count > NM_VIEW_ROWS) {
+        int track = NM_VIEW_ROWS * rowh - 8, th = track * NM_VIEW_ROWS / o->count, ty;
         if (th < 16) th = 16;
-        ty = UI_BODY_Y + 2 + (track - th) * vs->top / (l->count - NM_VIEW_ROWS);
+        ty = UI_BODY_Y + 2 + (track - th) * vs->top / (o->count - NM_VIEW_ROWS);
         ui_add_rect(v, x0 + lw + 6, UI_BODY_Y + 2, 4, track, 2, UI_C_PANEL);
         ui_add_rect(v, x0 + lw + 6, ty, 4, th, 2, UI_C_DIM);
     }
     /* the detail panel: box art (NETGD.ART) or a generated tile, the title, folder, type, reset */
-    if (l->count > 0 && ui->cursor >= 0 && ui->cursor < l->count) {
-        const nm_game_t *g = &l->items[ui->cursor];
+    if (ui->cursor >= 0 && ui->cursor < o->count) {
+        const nm_game_t *g = &l->items[o->item[ui->cursor]];
         const uint16_t *px = nm_art_pixels(&ui->art);
         const int px0 = 428, pw = 640 - UI_MX - 428, ax = px0 + (pw - NM_ART_PW) / 2, ay = UI_BODY_Y + 12;
         char val[64];
@@ -663,7 +678,7 @@ static void page_view(const nm_ui_t *ui, ui_view_t *v, const char *screen, int r
     hints(v, ui);
 }
 
-/* the Tools menu: its rows (4..8, '>' marks the cursor) as a menu, the details below them */
+/* the Tools menu: its rows (4..9, '>' marks the cursor) as a menu, the details below them */
 static void tools_view(const nm_ui_t *ui, ui_view_t *v)
 {
     char fw[32];
@@ -672,7 +687,7 @@ static void tools_view(const nm_ui_t *ui, ui_view_t *v)
     const int rowh = 34;
     fw_text(ui, fw, sizeof fw);
     header(v, ui, UI_L("ツール", "Tools"), fw);
-    for (r = 4; r <= 8; r++) {
+    for (r = 4; r <= 9; r++) {                      /* up to 6 rows (R278: Sort) */
         char t[NM_COLS + 1], name[32], right[64], ja[96], jr[160];
         int sel, at = row_attr(ui, r);
         row_text(ui, r, t);
@@ -680,7 +695,7 @@ static void tools_view(const nm_ui_t *ui, ui_view_t *v)
         sel = t[0] == '>';
         /* "> Name             summary": a name is %-16s, but "GDmenu (folder 01)" is longer and pushes the summary */
         {
-            static const char *const names[] = { "Information", "SD / VMU Manager", "dcload-ip", "GDmenu (folder 01)", "Back" };
+            static const char *const names[] = { "Information", "SD / VMU Manager", "dcload-ip", "GDmenu (folder 01)", "Sort", "Back" };
             const char *p = strlen(t) > 2 ? t + 2 : "";
             size_t k, nl = 16;
             for (k = 0; k < sizeof names / sizeof names[0]; k++)
@@ -787,7 +802,8 @@ int nm_view_update(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
 {
     if (vs->valid && nm_screen_equal(&vs->scr, &ui->scr) && vs->state == ui->state && vs->cursor == ui->cursor &&
         vs->art_state == ui->art.state && vs->net_starting == ui->net_starting && vs->scan_next == ui->scan.next &&
-        vs->count == ui->list.count && !strcmp(vs->art_folder, ui->art.folder) && vs->english == nm_ui_english(ui))
+        vs->count == ui->list.count && !strcmp(vs->art_folder, ui->art.folder) && vs->english == nm_ui_english(ui) &&
+        vs->order_gen == ui->order.gen)
         return 0;
     nm_view_build(vs, ui, v);
     vs->scr = ui->scr;
@@ -797,6 +813,7 @@ int nm_view_update(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     vs->net_starting = ui->net_starting;
     vs->scan_next = ui->scan.next;
     vs->count = ui->list.count;
+    vs->order_gen = ui->order.gen;
     vs->english = nm_ui_english(ui);
     snprintf(vs->art_folder, sizeof vs->art_folder, "%s", ui->art.folder);
     vs->valid = 1;

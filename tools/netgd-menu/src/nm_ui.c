@@ -145,7 +145,14 @@ static void draw_frame(nm_ui_t *ui, const char *hint1, const char *hint2)
     nm_screen_row(&ui->scr, HINT_ROW + 1, hint2, NM_ATTR_DIM);
 }
 
-static void game_row(const nm_game_t *g, int selected, int tcols, char *out, int *attr)
+/* the list index under the cursor (the rows are nm_order's display order, R278), -1 none */
+static int cur_item(const nm_ui_t *ui)
+{
+    return ui->cursor >= 0 && ui->cursor < ui->order.count ? ui->order.item[ui->cursor] : -1;
+}
+
+/* fav: a favourite (R278): '+' after the number */
+static void game_row(const nm_game_t *g, int selected, int fav, int tcols, char *out, int *attr)
 {
     char t[NM_TITLE_MAX + 24], fit[TITLE_COLS + 1], num[8];
     const char *kind = g->kind == NM_KIND_GDI ? "GDI" : g->kind == NM_KIND_CDI ? "CDI" : g->kind == NM_KIND_CUE ? "CUE" : "   ";
@@ -156,7 +163,7 @@ static void game_row(const nm_game_t *g, int selected, int tcols, char *out, int
     else snprintf(t, sizeof t, "%s", g->title);
     if (!selected && (g->state == NM_ST_PARTIAL || g->state == NM_ST_EMPTY || g->state == NM_ST_ERROR)) *attr = NM_ATTR_DIM;
     nm_text_fit(fit, sizeof fit, t, tcols);
-    snprintf(out, NM_COLS + 1, "%c%s  %-*s %s %c", selected ? '>' : ' ', num, tcols, fit,
+    snprintf(out, NM_COLS + 1, "%c%s %c%-*s %s %c", selected ? '>' : ' ', num, fav ? '+' : ' ', tcols, fit,
              g->state == NM_ST_COMPLETE ? kind : "   ", (g->flags & NM_F_DEFAULT) ? '*' : ' ');
 }
 
@@ -204,8 +211,9 @@ static void draw_list(nm_ui_t *ui)
         int i = ui->top + r;
         char line[NM_COLS + 8];
         int attr;
-        if (i >= ui->list.count) break;
-        game_row(&ui->list.items[i], i == ui->cursor, ui->art_layout ? TITLE_COLS_ART : TITLE_COLS, line, &attr);
+        if (i >= ui->order.count) break;
+        game_row(&ui->list.items[ui->order.item[i]], i == ui->cursor, ui->order.fav[i], ui->art_layout ? TITLE_COLS_ART : TITLE_COLS,
+                 line, &attr);
         nm_screen_row(&ui->scr, LIST_ROW0 + r, line, attr);
         if (ui->art_layout)                                         /* the art block stays blank (the platform draws the picture there) */
             for (int c = NM_ART_COL; c < NM_COLS; c++) { ui->scr.ch[LIST_ROW0 + r][c] = ' '; ui->scr.attr[LIST_ROW0 + r][c] = NM_ATTR_NORMAL; }
@@ -214,7 +222,7 @@ static void draw_list(nm_ui_t *ui)
         nm_screen_put(&ui->scr, LIST_ROW0 + 1, 2, "No game folders on the card.", NM_ATTR_NORMAL);
     /* no Y when the network failed for good (KOS: no second net_init, nm_net.h) */
     draw_frame(ui, nm_net_final() ? "A:Start  X:Tools  START:BIOS menu" : "A:Start  X:Tools  Y:Network  START:BIOS menu",
-               "Up/Down:Select  Left/Right, L/R:Page");
+               ui->list.count ? "Up/Down:Select  Left/Right, L/R:Page  B:Favourite" : "Up/Down:Select  Left/Right, L/R:Page");
     draw_status(ui, NM_ATTR_NORMAL);
 }
 
@@ -265,15 +273,16 @@ static void draw_text_screen(nm_ui_t *ui, const char *l1, const char *l2, const 
 
 static void remember_cursor(nm_ui_t *ui)
 {
-    if (ui->cursor >= 0 && ui->cursor < ui->list.count)
-        snprintf(ui->cursor_folder, sizeof ui->cursor_folder, "%s", ui->list.items[ui->cursor].folder);
+    int i = cur_item(ui);
+    if (i >= 0)
+        snprintf(ui->cursor_folder, sizeof ui->cursor_folder, "%s", ui->list.items[i].folder);
     else
         ui->cursor_folder[0] = 0;
 }
 
 static void fix_view(nm_ui_t *ui)
 {
-    int n = ui->list.count;
+    int n = ui->order.count;
     if (ui->cursor >= n) ui->cursor = n - 1;
     if (ui->cursor < 0) ui->cursor = 0;
     if (ui->cursor < ui->top) ui->top = ui->cursor;
@@ -284,8 +293,9 @@ static void fix_view(nm_ui_t *ui)
 
 static void move_cursor(nm_ui_t *ui, int delta, int page)
 {
-    int n = ui->list.count;
+    int n = ui->order.count;
     if (!n) return;
+    ui->cursor_row0 = 0;
     ui->cursor += delta;
     if (page) ui->top += delta;
     if (ui->cursor < 0) ui->cursor = 0;
@@ -294,13 +304,23 @@ static void move_cursor(nm_ui_t *ui, int delta, int page)
     remember_cursor(ui);
 }
 
-/* the scan removed items: find the item the cursor was on again */
+/* the rows changed (a scan step, a removal, a favourite, the sort mode): the cursor goes back to the folder it was on */
 static void relocate_cursor(nm_ui_t *ui)
 {
     int i = ui->cursor_folder[0] ? nm_list_find_folder(&ui->list, ui->cursor_folder) : -1;
-    if (i >= 0) ui->cursor = i;
+    int r = nm_order_row_of(&ui->order, i);
+    if (ui->cursor_row0) ui->cursor = 0;                            /* nobody chose a game yet: the first row, whatever it is */
+    else if (r >= 0) ui->cursor = r;
     fix_view(ui);
     remember_cursor(ui);
+}
+
+/* R278: the display order again (favourites pinned, the sort mode), the cursor on the same folder */
+static void reorder(nm_ui_t *ui)
+{
+    int sort = ui->store.cur.sort < NM_SORT_COUNT ? ui->store.cur.sort : NM_SORT_NUMBER;
+    nm_order_build(&ui->order, &ui->list, sort, &ui->store.cur);
+    relocate_cursor(ui);
 }
 
 /* ---- the states ---- */
@@ -321,7 +341,9 @@ static void start_scan(nm_ui_t *ui)
     }
     ui->ini = ui->scan.ini;
     ui->scan_gen_seen = ui->scan.generation;
-    remember_cursor(ui);
+    ui->cursor_folder[0] = 0;
+    ui->cursor_row0 = 1;                                            /* row 0 until the cursor is moved (or set) */
+    reorder(ui);                                                    /* row 0 (favourites first) */
     ui->state = NM_S_LIST;
 }
 
@@ -354,9 +376,10 @@ static void boot_work(nm_ui_t *ui)
     /* the cursor on the last game started (by its folder name; gone: row 0).  The scan's later removals keep it there
        through cursor_folder (relocate_cursor). */
     if (ui->state == NM_S_LIST && ui->store.cur.last_folder[0]) {
-        int i = nm_list_find_folder(&ui->list, ui->store.cur.last_folder);
-        if (i >= 0) {
-            ui->cursor = i;
+        int r = nm_order_row_of(&ui->order, nm_list_find_folder(&ui->list, ui->store.cur.last_folder));
+        if (r >= 0) {
+            ui->cursor_row0 = 0;
+            ui->cursor = r;
             fix_view(ui);
             remember_cursor(ui);
         }
@@ -427,8 +450,8 @@ static void launch_folder(nm_ui_t *ui, int remember);
 static void begin_launch(nm_ui_t *ui)
 {
     const nm_game_t *g;
-    if (ui->list.count == 0) return;
-    g = &ui->list.items[ui->cursor];
+    if (cur_item(ui) < 0) return;
+    g = &ui->list.items[cur_item(ui)];
     ui->dlg_number = g->number;
     snprintf(ui->dlg_folder, sizeof ui->dlg_folder, "%s", g->folder);
     if (g->state == NM_ST_EMPTY) { show_dialog(ui, NM_DLG_NOIMAGE); return; }
@@ -866,21 +889,41 @@ static void net_frame(nm_ui_t *ui)
 /* The box art of the game under the cursor: choose, load a piece per frame (design step 11).  Only in the list. */
 static void art_frame(nm_ui_t *ui)
 {
-    const char *want = (ui->sd_mounted && ui->list.count > 0 && ui->cursor < ui->list.count) ? ui->list.items[ui->cursor].folder : NULL;
+    const char *want = (ui->sd_mounted && cur_item(ui) >= 0) ? ui->list.items[cur_item(ui)].folder : NULL;
     nm_art_select(&ui->art, want, ui->now);
     nm_art_step(&ui->art, ui->now);
     if (nm_art_pixels(&ui->art)) ui->art_layout = 1;
 }
 
+/* One folder of the scan.  A step can change a title or a state (the name order) or remove an item (indexes move): the
+   rows are built again and the cursor stays on its folder (R278). */
 static void scan_frame(nm_ui_t *ui)
 {
+    int running = ui->scan.state == NM_SCAN_RUNNING;
     nm_scan_step(&ui->scan);
-    if (ui->scan.generation != ui->scan_gen_seen) {
+    if (running || ui->scan.generation != ui->scan_gen_seen) {
         ui->scan_gen_seen = ui->scan.generation;
-        relocate_cursor(ui);
+        reorder(ui);
     } else {
         fix_view(ui);
     }
+}
+
+/* B in the list (R278): the game under the cursor becomes a favourite (pinned on top) or stops being one.  Kept in the
+   settings store at once (only a firmware with FW_CAP_SDW writes it; otherwise for this start only). */
+static void toggle_favourite(nm_ui_t *ui)
+{
+    int i = cur_item(ui), r;
+    char m[NM_COLS + 1];
+    if (i < 0) return;
+    ui->cursor_row0 = 0;                                            /* the cursor follows this game to its new row */
+    r = nm_fav_toggle(&ui->store.cur, ui->list.items[i].folder);
+    if (r < 0) { set_msg(ui, "Favourites full (128)", 3000); return; }
+    reorder(ui);
+    settings_save(ui);
+    snprintf(m, sizeof m, "%s%s", r ? "Added to favourites" : "Removed from favourites",
+             ui->store.mode == NM_STORE_READY ? "" : "  (this start only)");
+    set_msg(ui, m, 3000);
 }
 
 /* ---- the Tools menu (X): information, SD / VMU Manager (netgd-mgr), dcload-ip, back (nm_tools.h) ---- */
@@ -919,6 +962,7 @@ static void tool_card_text(const nm_tool_t *t, char *out, size_t n)
 static int tools_row_shown(const nm_ui_t *ui, int item)
 {
     if (item == NM_TI_GDMENU) return ui->tools_from == NM_S_LIST && ui->sd_mounted && slot1_gdmenu(ui);
+    if (item == NM_TI_SORT) return ui->tools_from == NM_S_LIST;     /* the list order needs the list */
     return item >= 0 && item < NM_TI_COUNT;
 }
 
@@ -932,7 +976,7 @@ static int tools_row_step(const nm_ui_t *ui, int item, int dir)
 
 static void draw_tools(nm_ui_t *ui)
 {
-    static const char *const fixed[NM_TI_COUNT] = { "Information", NULL, NULL, "GDmenu (folder 01)", "Back" };
+    static const char *const fixed[NM_TI_COUNT] = { "Information", NULL, NULL, "GDmenu (folder 01)", "Sort", "Back" };
     int id = tool_of_item(ui->tools_cursor), y_ok = 0, row = 4;
     char hint2[NM_COLS + 1];
     if (!tools_row_shown(ui, ui->tools_cursor)) ui->tools_cursor = NM_TI_BACK;     /* the row went (a new scan) */
@@ -950,6 +994,7 @@ static void draw_tools(nm_ui_t *ui)
         else if (i == NM_TI_INFO && ui->tools_from != NM_S_LIST) snprintf(right, sizeof right, "needs the SD card list");
         else if (i == NM_TI_INFO) snprintf(right, sizeof right, "firmware, card, hand-off");
         else if (i == NM_TI_GDMENU) snprintf(right, sizeof right, "start it as a game");
+        else if (i == NM_TI_SORT) snprintf(right, sizeof right, "%s", ui->store.cur.sort == NM_SORT_NAME ? "by name" : "by number");
         else snprintf(right, sizeof right, "%s", ui->tools_from == NM_S_LIST ? "to the list" : "");
         if (i != ui->tools_cursor && ((t >= 0 && (tool_blocked(ui, t) || nm_tool_choose(&ui->tools[t], 0) == NM_TSRC_NONE)) ||
                                       (i == NM_TI_INFO && ui->tools_from != NM_S_LIST)))
@@ -965,6 +1010,12 @@ static void draw_tools(nm_ui_t *ui)
                          ui->handoff_mode == NM_HANDOFF_REBOOT ? "restart" : "BIOS menu");
         nm_screen_put(&ui->scr, 14, 1, "A mounts folder 01 (52 82) as a game start does.", NM_ATTR_DIM);
         nm_screen_printf(&ui->scr, 15, 1, NM_ATTR_DIM, "%.51s", reset);
+    }
+    if (ui->tools_cursor == NM_TI_SORT) {                          /* rows 10..15 (R278) */
+        nm_screen_put(&ui->scr, 10, 1, "A switches the list order: number / name.", NM_ATTR_NORMAL);
+        nm_screen_put(&ui->scr, 11, 1, "Favourites (B in the list) stay on top.", NM_ATTR_NORMAL);
+        nm_screen_put(&ui->scr, 14, 1, ui->store.mode == NM_STORE_READY || ui->store.mode == NM_STORE_NEW
+                                       ? "Kept on the SD card." : "For this start only (not kept).", NM_ATTR_DIM);
     }
     if (id >= 0) {
         const nm_tool_t *t = &ui->tools[id];
@@ -1133,6 +1184,11 @@ static void tools_frame(nm_ui_t *ui)
     else if (ev & NM_BTN_A) {
         if (ui->tools_cursor == NM_TI_BACK) tools_back(ui);
         else if (ui->tools_cursor == NM_TI_GDMENU) gdmenu_choose(ui);
+        else if (ui->tools_cursor == NM_TI_SORT) {                 /* R278: number <-> name, kept at once */
+            ui->store.cur.sort = ui->store.cur.sort == NM_SORT_NAME ? NM_SORT_NUMBER : NM_SORT_NAME;
+            reorder(ui);
+            settings_save(ui);
+        }
         else if (ui->tools_cursor == NM_TI_INFO) {
             if (ui->tools_from != NM_S_LIST) set_msg(ui, "No information without the SD card list", 3000);
             else {
@@ -1192,6 +1248,7 @@ void nm_ui_step(nm_ui_t *ui)
         else if (ui->events & NM_BTN_Y) net_start(ui);
         else if (ui->events & NM_BTN_X) tools_open(ui, NM_S_LIST);    /* the Tools menu; its first row is the info screen */
         else if (ui->events & NM_BTN_START) ui->state = NM_S_CONFIRM_BIOS;
+        else if (ui->events & NM_BTN_B) toggle_favourite(ui);
         else {
             if (ui->events & NM_BTN_UP) move_cursor(ui, -1, 0);
             if (ui->events & NM_BTN_DOWN) move_cursor(ui, 1, 0);
