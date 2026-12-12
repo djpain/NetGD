@@ -459,7 +459,9 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
         g = &l->items[o->item[i]];
         sel = i == ui->cursor;
         if (sel) ui_add_grad(v, x0 - 4, y, lw + 4, rowh - 2, 12, UI_C_SEL0, UI_C_SEL1);
-        snprintf(t, sizeof t, "%s%s", title_of(g), g->state == NM_ST_PARTIAL ? UI_L("（未完了）", " (incomplete)") :
+        if (o->group[i] >= 0)                                       /* R279: one row for the discs of a game */
+            snprintf(t, sizeof t, UI_L("%s（%u 枚）", "%s (%u discs)"), o->grp[o->group[i]].base, (unsigned)o->grp[o->group[i]].n);
+        else snprintf(t, sizeof t, "%s%s", title_of(g), g->state == NM_ST_PARTIAL ? UI_L("（未完了）", " (incomplete)") :
                                                    g->state == NM_ST_ERROR ? UI_L("（読み取りエラー）", " (read error)") : "");
         ink = sel ? UI_C_WHITE : (g->state == NM_ST_COMPLETE ? UI_C_INK : UI_C_FAINT);
         /* the folder number and the image type, small at the right: what the old rows showed in their columns */
@@ -485,16 +487,18 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     /* the detail panel: box art (NETGD.ART) or a generated tile, the title, folder, type, reset */
     if (ui->cursor >= 0 && ui->cursor < o->count) {
         const nm_game_t *g = &l->items[o->item[ui->cursor]];
+        const nm_group_t *G = o->group[ui->cursor] >= 0 ? &o->grp[o->group[ui->cursor]] : NULL;
         const uint16_t *px = nm_art_pixels(&ui->art);
         const int px0 = 428, pw = 640 - UI_MX - 428, ax = px0 + (pw - NM_ART_PW) / 2, ay = UI_BODY_Y + 12;
         char val[64];
         int ry = ay + NM_ART_PH + 58;
         ui_add_rect(v, px0, UI_BODY_Y, pw, UI_BODY_END - UI_BODY_Y, 16, UI_C_PANEL);
         if (px && !strcmp(ui->art.folder, g->folder)) ui_add_image(v, ax, ay, NM_ART_PW, NM_ART_PH, 10, px, ui_hash(g->folder));
-        else ui_add_tile(v, ax, ay, NM_ART_PW, NM_ART_PH, title_of(g));
-        ui_add_wrap(v, UI_F_LISTB, px0 + 14, ay + NM_ART_PH + 6, pw - 28, 44, 22, UI_C_WHITE, title_of(g));
-        if (g->number) snprintf(val, sizeof val, "%02u", g->number); else snprintf(val, sizeof val, "%s", g->folder);
-        ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, UI_L("フォルダ", "Folder"));
+        else ui_add_tile(v, ax, ay, NM_ART_PW, NM_ART_PH, G ? G->base : title_of(g));
+        ui_add_wrap(v, UI_F_LISTB, px0 + 14, ay + NM_ART_PH + 6, pw - 28, 44, 22, UI_C_WHITE, G ? G->base : title_of(g));
+        if (G) snprintf(val, sizeof val, UI_L("%u 枚（A で選ぶ）", "%u discs (A: choose)"), (unsigned)G->n);
+        else if (g->number) snprintf(val, sizeof val, "%02u", g->number); else snprintf(val, sizeof val, "%s", g->folder);
+        ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, G ? UI_L("ディスク", "Discs") : UI_L("フォルダ", "Folder"));
         ui_add_text(v, UI_F_BODY, px0 + 70, ry, pw - 84, 24, UI_C_INK, UI_AL_RIGHT, val);
         ry += 24;
         if (g->state == NM_ST_COMPLETE) {
@@ -718,6 +722,32 @@ static void tools_view(const nm_ui_t *ui, ui_view_t *v)
     hints(v, ui);
 }
 
+/* R279: the disc chooser: the game's base title, one row per disc (number, folder, its own title), the tile of the disc */
+static void discs_view(const nm_ui_t *ui, ui_view_t *v)
+{
+    const nm_group_t *G = &ui->order.grp[ui->disc_group];
+    char fw[32], t[160], tag[32];
+    const int rowh = 40;
+    int y = UI_BODY_Y + 40;
+    fw_text(ui, fw, sizeof fw);
+    header(v, ui, UI_L("ディスクを選ぶ", "Choose a disc"), fw);
+    ui_add_text(v, UI_F_LISTB, UI_MX + 14, UI_BODY_Y, 640 - 2 * UI_MX - 28, 32, UI_C_WARN, UI_AL_LEFT, G->base);
+    for (int k = 0; k < G->n; k++) {
+        const nm_game_t *g = &ui->list.items[G->mem[k]];
+        int sel = k == ui->disc_cursor;
+        if (sel) ui_add_grad(v, UI_MX - 4, y, 640 - 2 * UI_MX + 8, rowh - 2, 12, UI_C_SEL0, UI_C_SEL1);
+        snprintf(t, sizeof t, UI_L("ディスク %u", "Disc %u"), (unsigned)G->disc[k]);
+        ui_add_text(v, sel ? UI_F_LISTB : UI_F_LIST, UI_MX + 14, y, 130, rowh - 2, sel ? UI_C_WHITE : UI_C_INK, UI_AL_LEFT, t);
+        ui_add_text(v, UI_F_BODY, UI_MX + 150, y, 640 - 2 * UI_MX - 260, rowh - 2, sel ? UI_C_WHITE : UI_C_DIM, UI_AL_LEFT, title_of(g));
+        if (g->number) snprintf(tag, sizeof tag, "%02u%s%s", g->number, kind_text(g->kind)[0] ? " · " : "", kind_text(g->kind));
+        else snprintf(tag, sizeof tag, "%s", g->folder);
+        ui_add_text(v, UI_F_SMALL, 640 - UI_MX - 110, y, 96, rowh - 2, sel ? UI_C_WHITE : UI_C_DIM, UI_AL_RIGHT, tag);
+        y += rowh;
+    }
+    status(v, ui, 1);
+    hints(v, ui);
+}
+
 /* the transfer screen: the address to type on the PC big, the progress as a bar, the log small */
 static void net_view(const nm_ui_t *ui, ui_view_t *v)
 {
@@ -830,6 +860,7 @@ void nm_view_build(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     case NM_S_TOOLS: tools_view(ui, v); break;
     case NM_S_NET_IDLE: case NM_S_NET_BUSY: net_view(ui, v); break;
     case NM_S_NET_CONFIRM: confirm_view(ui, v); break;
+    case NM_S_DISCS: discs_view(ui, v); break;
     default: page_view(ui, v, screen_name(ui), 16); break;
     }
 }

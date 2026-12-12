@@ -77,8 +77,8 @@ static int list_folder(const char *dir, folder_t *f)
     return 0;
 }
 
-/* the IP.BIN title of a GDI's high-density track: 1 found, 0 none, -1 read error */
-static int gdi_title(const char *dir, const char *gdi, char *out, size_t outn)
+/* the IP.BIN title of a GDI's high-density track: 1 found, 0 none, -1 read error.  info (may be NULL): its disc fields */
+static int gdi_title(const char *dir, const char *gdi, char *out, size_t outn, nm_ipinfo_t *info)
 {
     static uint8_t buf[SMALL_MAX];
     char path[NG_PATH_BUF + NG_FNAME_BUF + 2], track[NM_FOLDER_MAX + 1];
@@ -90,6 +90,7 @@ static int gdi_title(const char *dir, const char *gdi, char *out, size_t outn)
     if (!nm_gdi_track3((const char *)buf, got, track, sizeof track, &ss)) return 0;
     snprintf(path, sizeof path, "%s/%s", dir, track);
     if (read_small(path, buf, ss, &got) != 0) return -1;
+    if (info) nm_ipbin_info(buf, got, ss, info);
     return nm_ipbin_title(buf, got, ss, out, outn);
 }
 
@@ -192,7 +193,7 @@ static int tb_flags(const char *dir, const folder_t *f)
     char title[NM_TITLE_MAX + 1];
     int r;
     if (!f->has_tag) return 0;
-    if (f->has_gdi) r = gdi_title(dir, f->gdi, title, sizeof title);
+    if (f->has_gdi) r = gdi_title(dir, f->gdi, title, sizeof title, NULL);
     else if (f->has_cdi) r = cdi_title(dir, f->cdi, title, sizeof title);
     else if (f->has_cue) return NM_F_TAGGED | NM_F_TBUNSURE;
     else return NM_F_TAGGED;                                    /* no image: not the Toolbox (netgd-mgr: no IP.BIN) */
@@ -332,7 +333,15 @@ static int scan_folder(nm_scan_t *sc, nm_game_t *g)
         snprintf(path, sizeof path, "%s/NAME.TXT", dir);
         if (read_small(path, buf, sizeof buf, &got) == 0) nm_nametxt_title((const char *)buf, got, title, sizeof title);
     }
-    if (!title[0] && f.has_gdi) gdi_title(dir, f.gdi, title, sizeof title);
+    if (!title[0] && f.has_gdi) {
+        nm_ipinfo_t ip;
+        memset(&ip, 0, sizeof ip);
+        if (gdi_title(dir, f.gdi, title, sizeof title, &ip) > 0) {          /* R279: the disc fields of that IP.BIN */
+            g->disc = ip.disc;
+            g->discs = ip.discs;
+            snprintf(g->product, sizeof g->product, "%s", ip.product);
+        }
+    }
     if (title[0]) snprintf(g->title, sizeof g->title, "%s", title);
     return 0;
 }

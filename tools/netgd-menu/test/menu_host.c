@@ -25,6 +25,7 @@
 #include "nm_input.h"
 #include "ngtp.h"
 #include "nm_ui.h"
+#include "nm_order.h"
 #include "nm_disc.h"
 #include "nm_art.h"
 #include "nm_netup.h"
@@ -1136,9 +1137,76 @@ static void u13_store(void)
     CHECK(nm_settings_pick(file, &t, &seq, &newer) == 0 && newer && !strcmp(t.last_folder, "BEFORE"));
 }
 
+/* U14 (R279): the disc part of a title, and the grouping rules */
+static void u14_discs(void)
+{
+    static const struct { const char *t, *base; int d, m; } ok[] = {
+        { "Shenmue (Disc 1)", "Shenmue", 1, 0 }, { "Shenmue II [Disc 3]", "Shenmue II", 3, 0 },
+        { "Skies of Arcadia (Disc 2 of 2)", "Skies of Arcadia", 2, 2 }, { "Grandia II (disc 1/3)", "Grandia II", 1, 3 },
+        { "D2 Disc 4 of 4", "D2", 4, 4 }, { "Phantasy Star - Disc 2", "Phantasy Star", 2, 0 },
+        { "Resident Evil CV (CD 2)", "Resident Evil CV", 2, 0 }, { "Lunar CD 1", "Lunar", 1, 0 },
+        { "Lunar  -  CD-2  ", "Lunar", 2, 0 },
+    };
+    static const char *const no[] = { "Disc Jockey", "Shenmue Disc 1", "Disc 1", "CD", "Crazy Taxi 2", "Discworld",
+                                      "Space Channel 5 (Disc 0)", "X (Disc 3 of 2)", "Abc (Disc 21)", "ABCD1", "Rez (Edition)",
+                                      "PCD 2", "Game (Disc 1 of)" };
+    char b[80];
+    int d, m;
+    for (unsigned i = 0; i < sizeof ok / sizeof ok[0]; i++) {
+        int r = nm_order_disc(ok[i].t, b, sizeof b, &d, &m);
+        if (!r || strcmp(b, ok[i].base) || d != ok[i].d || m != ok[i].m) { printf("FAIL disc '%s' -> %d '%s' %d %d\n", ok[i].t, r, b, d, m); bad++; }
+    }
+    for (unsigned i = 0; i < sizeof no / sizeof no[0]; i++)
+        if (nm_order_disc(no[i], b, sizeof b, &d, &m)) { printf("FAIL disc '%s' taken (%s %d)\n", no[i], b, d); bad++; }
+    {
+        static nm_list_t l;
+        static nm_order_t o;
+        static nm_settings_t s;
+        char t[96];
+        nm_settings_defaults(&s);
+        nm_list_init(&l);
+        #define ADD(f, n, ti, st) do { int k_ = nm_list_add(&l, f, n); snprintf(l.items[k_].title, sizeof l.items[k_].title, "%s", ti); l.items[k_].state = st; } while (0)
+        ADD("02", 2, "Shenmue (Disc 2)", NM_ST_COMPLETE);
+        ADD("03", 3, "Crazy Taxi", NM_ST_COMPLETE);
+        ADD("04", 4, "shenmue (disc 1)", NM_ST_COMPLETE);
+        ADD("05", 5, "Shenmue (Disc 3)", NM_ST_COMPLETE);
+        ADD("06", 6, "Grandia II (Disc 1)", NM_ST_COMPLETE);       /* disc 1 twice: not grouped */
+        ADD("07", 7, "Grandia II (Disc 1)", NM_ST_COMPLETE);
+        ADD("08", 8, "Lone (Disc 1)", NM_ST_COMPLETE);             /* alone: a single row */
+        ADD("09", 9, "SKIES", NM_ST_COMPLETE);                     /* IP.BIN: GD-ROM1/2 and 2/2, product numbers of a set */
+        ADD("10", 10, "SKIES", NM_ST_COMPLETE);
+        ADD("11", 11, "D2 (Disc 1 of 4)", NM_ST_COMPLETE);         /* the counts disagree: not grouped */
+        ADD("12", 12, "D2 (Disc 2 of 3)", NM_ST_COMPLETE);
+        ADD("13", 13, "OTHER", NM_ST_COMPLETE);                    /* IP.BIN 1/2 and 2/2 but unrelated product numbers */
+        ADD("14", 14, "OTHER", NM_ST_COMPLETE);
+        l.items[7].disc = 1; l.items[7].discs = 2; snprintf(l.items[7].product, 11, "MK-51052");
+        l.items[8].disc = 2; l.items[8].discs = 2; snprintf(l.items[8].product, 11, "MK-51053");
+        l.items[11].disc = 1; l.items[11].discs = 2; snprintf(l.items[11].product, 11, "T-1201M");
+        l.items[12].disc = 2; l.items[12].discs = 2; snprintf(l.items[12].product, 11, "HDR-0099");
+        nm_order_build(&o, &l, NM_SORT_NUMBER, &s);
+        CHECK(o.ngroups == 2 && o.count == 13 - 2 - 1);
+        CHECK(o.group[0] >= 0 && o.grp[o.group[0]].n == 3 && o.item[0] == 2);                  /* row 0: Shenmue, disc 1 = 04 */
+        CHECK(o.grp[o.group[0]].disc[0] == 1 && o.grp[o.group[0]].mem[2] == 3);
+        nm_order_row_title(&o, &l, 0, t, sizeof t); CHECK_STR(t, "shenmue (3 discs)");
+        CHECK(o.row[0] == 0 && o.row[2] == 0 && o.row[3] == 0 && o.row[1] == 1);
+        CHECK(o.group[o.row[7]] >= 0 && o.row[7] == o.row[8]);                               /* SKIES by the IP.BIN */
+        CHECK(o.group[o.row[4]] < 0 && o.group[o.row[5]] < 0 && o.row[4] != o.row[5]);
+        CHECK(o.group[o.row[6]] < 0 && o.group[o.row[9]] < 0 && o.group[o.row[10]] < 0 && o.group[o.row[11]] < 0 && o.row[11] != o.row[12]);
+        /* a favourite on any member pins the whole group; name order uses the base title */
+        nm_fav_toggle(&s, "05");
+        nm_order_build(&o, &l, NM_SORT_NAME, &s);
+        CHECK(o.pinned == 1 && o.group[0] >= 0 && o.fav[0] && o.item[0] == 2);
+        nm_order_row_title(&o, &l, 1, t, sizeof t); CHECK_STR(t, "Crazy Taxi");
+        nm_order_build2(&o, &l, NM_SORT_NUMBER, &s, 0);
+        CHECK(o.ngroups == 0 && o.count == 13 && o.item[0] == 3);                              /* 05 pinned alone */
+        #undef ADD
+    }
+}
+
 static int selftest(void)
 {
     u13_store();
+    u14_discs();
     u1_slot();
     u2_ini();
     u3_titles();

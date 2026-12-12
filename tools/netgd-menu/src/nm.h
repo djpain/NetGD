@@ -62,6 +62,10 @@ typedef struct {
     uint8_t kind, state, flags;
     char folder[NM_FOLDER_MAX + 1];
     char title[NM_TITLE_MAX + 1];
+    /* R279: from the IP.BIN when the scan read it for the title (a GDI without GAME.CFG / NAME.TXT): disc n of m
+       (0 = unknown) and the product number ("" = unknown) */
+    uint8_t disc, discs;
+    char product[11];
 } nm_game_t;
 
 #endif

@@ -151,16 +151,17 @@ static int cur_item(const nm_ui_t *ui)
     return ui->cursor >= 0 && ui->cursor < ui->order.count ? ui->order.item[ui->cursor] : -1;
 }
 
-/* fav: a favourite (R278): '+' after the number */
-static void game_row(const nm_game_t *g, int selected, int fav, int tcols, char *out, int *attr)
+/* fav: a favourite (R278): '+' after the number.  title: the row's text (R279: a group's), NULL = the game's */
+static void game_row(const nm_game_t *g, const char *title, int selected, int fav, int tcols, char *out, int *attr)
 {
+    const char *tt = title ? title : g->title;
     char t[NM_TITLE_MAX + 24], fit[TITLE_COLS + 1], num[8];
     const char *kind = g->kind == NM_KIND_GDI ? "GDI" : g->kind == NM_KIND_CDI ? "CDI" : g->kind == NM_KIND_CUE ? "CUE" : "   ";
     *attr = selected ? NM_ATTR_INVERT : NM_ATTR_NORMAL;
     if (g->number) snprintf(num, sizeof num, "%04u", g->number); else snprintf(num, sizeof num, "    ");
-    if (g->state == NM_ST_PARTIAL) snprintf(t, sizeof t, "%s (incomplete)", g->title);
-    else if (g->state == NM_ST_ERROR) snprintf(t, sizeof t, "%s (read error)", g->title);
-    else snprintf(t, sizeof t, "%s", g->title);
+    if (g->state == NM_ST_PARTIAL) snprintf(t, sizeof t, "%s (incomplete)", tt);
+    else if (g->state == NM_ST_ERROR) snprintf(t, sizeof t, "%s (read error)", tt);
+    else snprintf(t, sizeof t, "%s", tt);
     if (!selected && (g->state == NM_ST_PARTIAL || g->state == NM_ST_EMPTY || g->state == NM_ST_ERROR)) *attr = NM_ATTR_DIM;
     nm_text_fit(fit, sizeof fit, t, tcols);
     snprintf(out, NM_COLS + 1, "%c%s %c%-*s %s %c", selected ? '>' : ' ', num, fav ? '+' : ' ', tcols, fit,
@@ -212,8 +213,10 @@ static void draw_list(nm_ui_t *ui)
         char line[NM_COLS + 8];
         int attr;
         if (i >= ui->order.count) break;
-        game_row(&ui->list.items[ui->order.item[i]], i == ui->cursor, ui->order.fav[i], ui->art_layout ? TITLE_COLS_ART : TITLE_COLS,
-                 line, &attr);
+        char gt[NM_TITLE_MAX + 24];
+        nm_order_row_title(&ui->order, &ui->list, i, gt, sizeof gt);
+        game_row(&ui->list.items[ui->order.item[i]], ui->order.group[i] >= 0 ? gt : NULL, i == ui->cursor, ui->order.fav[i],
+                 ui->art_layout ? TITLE_COLS_ART : TITLE_COLS, line, &attr);
         nm_screen_row(&ui->scr, LIST_ROW0 + r, line, attr);
         if (ui->art_layout)                                         /* the art block stays blank (the platform draws the picture there) */
             for (int c = NM_ART_COL; c < NM_COLS; c++) { ui->scr.ch[LIST_ROW0 + r][c] = ' '; ui->scr.attr[LIST_ROW0 + r][c] = NM_ATTR_NORMAL; }
@@ -447,16 +450,67 @@ static void enter_handoff(nm_ui_t *ui, const char *msg, int target)
 
 static void launch_folder(nm_ui_t *ui, int remember);
 
-static void begin_launch(nm_ui_t *ui)
+/* start list item i (a single game, or the disc chosen from a group) */
+static void launch_item(nm_ui_t *ui, int i)
 {
-    const nm_game_t *g;
-    if (cur_item(ui) < 0) return;
-    g = &ui->list.items[cur_item(ui)];
+    const nm_game_t *g = &ui->list.items[i];
     ui->dlg_number = g->number;
     snprintf(ui->dlg_folder, sizeof ui->dlg_folder, "%s", g->folder);
     if (g->state == NM_ST_EMPTY) { show_dialog(ui, NM_DLG_NOIMAGE); return; }
     if (g->state == NM_ST_PARTIAL) { show_dialog(ui, NM_DLG_INCOMPLETE); return; }
     launch_folder(ui, 1);
+}
+
+/* A in the list: a single game starts; a multi-disc row opens the disc chooser (R279), its cursor on the disc played last */
+static void begin_launch(nm_ui_t *ui)
+{
+    int g;
+    if (cur_item(ui) < 0) return;
+    g = ui->order.group[ui->cursor];
+    if (g < 0) { launch_item(ui, cur_item(ui)); return; }
+    ui->disc_group = g;
+    ui->disc_cursor = 0;
+    for (int k = 0; k < ui->order.grp[g].n; k++) {
+        const char *f = ui->list.items[ui->order.grp[g].mem[k]].folder;
+        if (!strcmp(f, ui->store.cur.last_disc)) { ui->disc_cursor = k; break; }
+        if (!strcmp(f, ui->store.cur.last_folder)) ui->disc_cursor = k;
+    }
+    nm_art_cancel(&ui->art);
+    ui->msg[0] = 0;
+    ui->state = NM_S_DISCS;
+}
+
+/* NM_S_DISCS: Up / Down, A starts the disc (the same positional path as any game; it becomes the last disc too), B back */
+static void discs_frame(nm_ui_t *ui)
+{
+    const nm_group_t *G = &ui->order.grp[ui->disc_group];
+    if ((ui->events & NM_BTN_B) || stuck_back(ui)) { ui->state = NM_S_LIST; return; }
+    if (ui->events & NM_BTN_A) {
+        int i = G->mem[ui->disc_cursor];
+        snprintf(ui->store.cur.last_disc, sizeof ui->store.cur.last_disc, "%s", ui->list.items[i].folder);
+        launch_item(ui, i);
+        return;
+    }
+    if ((ui->events & NM_BTN_UP) && ui->disc_cursor > 0) ui->disc_cursor--;
+    if ((ui->events & NM_BTN_DOWN) && ui->disc_cursor + 1 < G->n) ui->disc_cursor++;
+}
+
+static void draw_discs(nm_ui_t *ui)
+{
+    const nm_group_t *G = &ui->order.grp[ui->disc_group];
+    nm_screen_clear(&ui->scr);
+    draw_frame(ui, ng_btnguard_stuck(&ui->bguard) ? "A:Start  START:Back (B is stuck)" : "A:Start  B:Back", "Up/Down:Select");
+    nm_screen_printf(&ui->scr, 2, 1, NM_ATTR_WARN, "%.51s", G->base);
+    for (int k = 0; k < G->n; k++) {
+        const nm_game_t *g = &ui->list.items[G->mem[k]];
+        char num[8], fit[TITLE_COLS + 1];
+        if (g->number) snprintf(num, sizeof num, "%04u", g->number); else snprintf(num, sizeof num, "    ");
+        nm_text_fit(fit, sizeof fit, g->title, 33);
+        nm_screen_printf(&ui->scr, 4 + k, 0, k == ui->disc_cursor ? NM_ATTR_INVERT : NM_ATTR_NORMAL, "%c Disc %u  %s  %s",
+                         k == ui->disc_cursor ? '>' : ' ', (unsigned)G->disc[k], num, fit);
+    }
+    nm_screen_put(&ui->scr, 14, 1, "A starts this disc. B goes back to the list.", NM_ATTR_DIM);
+    draw_status(ui, NM_ATTR_NORMAL);
 }
 
 /* The mount and the hand-off of dlg_number / dlg_folder (a game of the list, or GDmenu's folder 01 from the Tools menu):
@@ -650,6 +704,7 @@ static void draw_state(nm_ui_t *ui)
     case NM_S_TOOLS: draw_tools(ui); break;
     case NM_S_TOOL_LOAD:
     case NM_S_TOOL_EXEC: draw_tool_run(ui); break;
+    case NM_S_DISCS: draw_discs(ui); break;
     case NM_S_FATAL:
         draw_text_screen(ui, ui->fatal, "The console is left as it is.", "Reset it: the firmware brings the card back.", NULL, NULL);
         break;
@@ -917,7 +972,13 @@ static void toggle_favourite(nm_ui_t *ui)
     char m[NM_COLS + 1];
     if (i < 0) return;
     ui->cursor_row0 = 0;                                            /* the cursor follows this game to its new row */
-    r = nm_fav_toggle(&ui->store.cur, ui->list.items[i].folder);
+    if (ui->order.group[ui->cursor] >= 0 && ui->order.fav[ui->cursor]) {
+        /* R279: a pinned group (any member a favourite): every member is taken off */
+        const nm_group_t *G = &ui->order.grp[ui->order.group[ui->cursor]];
+        for (int k = 0; k < G->n; k++) nm_fav_remove(&ui->store.cur, ui->list.items[G->mem[k]].folder);
+        r = 0;
+    } else
+        r = nm_fav_toggle(&ui->store.cur, ui->list.items[i].folder);
     if (r < 0) { set_msg(ui, "Favourites full (128)", 3000); return; }
     reorder(ui);
     settings_save(ui);
@@ -1318,6 +1379,10 @@ void nm_ui_step(nm_ui_t *ui)
 
     case NM_S_TOOL_EXEC:
         tool_exec_frame(ui);
+        break;
+
+    case NM_S_DISCS:
+        discs_frame(ui);
         break;
 
     default:

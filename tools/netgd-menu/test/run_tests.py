@@ -3889,6 +3889,100 @@ class TestOrder(UiBase):
         self.assertIn("For this start only (not kept).", "\n".join(run.rows))
 
 
+def ipbin_disc(title, dev, product):
+    """ipbin() with the device information (0x20) and the product number (0x40) set (R279)"""
+    b = bytearray(ipbin(title))
+    b[0x20:0x30] = dev.encode("ascii").ljust(16)
+    b[0x40:0x4A] = product.encode("ascii").ljust(10)
+    return bytes(b)
+
+
+class TestDiscs(UiBase):
+    """R279 (DC TOOLBOX plan stage 3): the discs of one game are one row ("Shenmue (3 discs)"); A opens a chooser (cursor on
+    the disc played last), A starts the disc through the unchanged positional path, B goes back.  Grouped by a disc part at
+    the end of the title with the same base, or by the IP.BIN's device information when the scan read it."""
+    B4 = ("--caps", "48", "--slots", "2,3,4,5", "--fwlist", "2,3,4,5")
+    S_DISCS = 16
+
+    store = staticmethod(TestSettings.store)
+
+    def shenmue(self, name="card.img"):
+        return self.card({"/02/DISC.GDI": GDI3, "/02/GAME.CFG": b'title = "Shenmue (Disc 1)"\r\n',
+                          "/03/DISC.GDI": GDI3, "/03/GAME.CFG": b'title = "Crazy Taxi"\r\n',
+                          "/04/DISC.GDI": GDI3, "/04/GAME.CFG": b'title = "Shenmue (Disc 2)"\r\n',
+                          "/05/DISC.GDI": GDI3, "/05/GAME.CFG": b'title = "Shenmue (Disc 3)"\r\n'}, name=name)
+
+    def test_one_row_for_the_discs(self):
+        run = self.ui(self.shenmue(), "scan dump", *self.B4)
+        self.assertEqual(run.rows[2:5], [exp_row(True, 2, "Shenmue (3 discs)", "GDI"), exp_row(False, 3, "Crazy Taxi", "GDI"), ""],
+                         "\n".join(run.rows))
+        self.assertEqual(run.rows[17], "4 games  Reset: stays in the game (reset_goto off)")      # still counts folders
+
+    def test_chooser_starts_the_chosen_disc_and_remembers_it(self):
+        img = self.shenmue()
+        run = self.ui(img, "scan A dump D A t:2000", *self.B4)
+        head, rows = run.screens[0]
+        self.assertEqual(head["state"], str(self.S_DISCS), run.text)
+        self.assertEqual(rows[2].rstrip(), " Shenmue")
+        self.assertEqual([r.rstrip() for r in rows[4:7]], ["> Disc 1  0002  Shenmue (Disc 1)", "  Disc 2  0004  Shenmue (Disc 2)",
+                                                           "  Disc 3  0005  Shenmue (Disc 3)"], run.text)
+        self.assertEqual(rows[18], "A:Start  B:Back")
+        # disc 2 = folder 04 = the firmware's 3rd image
+        self.assertEqual([p for p in run.packets if p.startswith("52 8")], ["52 82 03 00 00 00 00 00 00 00 00 00"], run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (4, ["bios"]))
+        lines = run.text.splitlines()
+        devw = [i for i, l in enumerate(lines) if l.startswith("DEVW ")]
+        self.assertTrue(devw and devw[-1] < lines.index("FW E0 11 4E 47 53 57 00 00 00 00 00 00"), run.text)
+        self.assertEqual(self.store(run)["last"], "04")
+        # a new start: the cursor on the group, the chooser on disc 2
+        run = self.ui(img, "scan dump A dump", *self.B4)
+        self.assertEqual(run.screens[0][0]["cursor"], "0")
+        self.assertTrue(run.screens[1][1][5].startswith("> Disc 2"), "\n".join(run.screens[1][1]))
+
+    def test_b_goes_back_and_a_favourite_pins_the_group(self):
+        img = self.card({"/02/DISC.GDI": GDI3, "/02/GAME.CFG": b'title = "Crazy Taxi"\r\n',
+                         "/03/DISC.GDI": GDI3, "/03/GAME.CFG": b'title = "Grandia II - Disc 1"\r\n',
+                         "/04/DISC.GDI": GDI3, "/04/GAME.CFG": b'title = "Grandia II - Disc 2"\r\n'})
+        run = self.ui(img, "scan D A B dump B dump B dump", *self.B4)
+        self.assertEqual(run.screens[0][0]["state"], "3", run.text)
+        self.assertEqual(run.screens[1][1][2:4], [fav_row(True, 3, "Grandia II (2 discs)", "GDI"), exp_row(False, 2, "Crazy Taxi", "GDI")],
+                         "\n".join(run.screens[1][1]))
+        self.assertEqual(self.store(run)["nfav"], "0")                          # B twice: pinned, then taken off again
+        self.assertEqual(run.screens[2][1][2:4], [exp_row(False, 2, "Crazy Taxi", "GDI"), exp_row(True, 3, "Grandia II (2 discs)", "GDI")])
+        # a favourite on disc 2 alone (an older menu's) pins the group too; B on it takes every member off
+        run = self.ui(img, "scan D B dump", *self.B4)
+        self.assertEqual(self.store(run)["nfav"], "1")
+
+    def test_group_forms_during_the_scan_and_the_cursor_follows(self):
+        files = {}
+        for n in range(2, 24):
+            t = {21: "Saga (Disc 1)", 23: "Saga (Disc 2)"}.get(n, "Game %02d" % n)
+            files["/%02d/DISC.GDI" % n] = GDI3
+            files["/%02d/GAME.CFG" % n] = b'title = "%s"\r\n' % t.encode()
+        img = self.card(files)
+        run = self.ui(img, "step step RT RT RT dump scan dump", "--caps", "48")    # onto 23 before its title is read
+        first, last = run.screens
+        self.assertEqual(first[0]["scan"], "1", run.text)
+        self.assertEqual(first[0]["cursor"], "21", run.text)
+        self.assertEqual(last[0]["cursor"], "19", run.text)                    # the group's row, where disc 1 (21) is
+        sel = [r for r in last[1][2:17] if r.startswith(">")]
+        self.assertEqual(sel, [exp_row(True, 21, "Saga (2 discs)", "GDI")], "\n".join(last[1]))
+        self.assertEqual(last[0]["count"], "22")
+
+    def test_grouped_by_the_ip_bin(self):
+        files = {"/02/DISC.GDI": GDI3, "/02/TRACK03.BIN": ipbin_disc("SKIES OF ARCADIA", "C97D GD-ROM1/2", "MK-51052"),
+                 "/03/DISC.GDI": GDI3, "/03/TRACK03.BIN": ipbin_disc("SKIES OF ARCADIA", "8A1B GD-ROM2/2", "MK-51053"),
+                 "/04/DISC.GDI": GDI3, "/04/TRACK03.BIN": ipbin_disc("OTHER GAME", "1234 GD-ROM1/1", "T-0001")}
+        run = self.ui(self.card(files), "scan dump A dump", *self.B4)
+        self.assertEqual(run.screens[0][1][2:4], [exp_row(True, 2, "SKIES OF ARCADIA (2 discs)", "GDI"),
+                                                  exp_row(False, 4, "OTHER GAME", "GDI")], "\n".join(run.screens[0][1]))
+        self.assertEqual(run.screens[1][1][5].rstrip(), "  Disc 2  0003  SKIES OF ARCADIA")
+        # the same title with the counts of different sets, or two "disc 1": separate rows
+        files["/03/TRACK03.BIN"] = ipbin_disc("SKIES OF ARCADIA", "8A1B GD-ROM1/2", "MK-51053")
+        run = self.ui(self.card(files, name="b.img"), "scan dump", *self.B4)
+        self.assertEqual(run.rows[2:4], [exp_row(True, 2, "SKIES OF ARCADIA", "GDI"), exp_row(False, 3, "SKIES OF ARCADIA", "GDI")])
+
+
 if __name__ == "__main__":
     print("scratch: %s; child limit %g s" % (WORK_ROOT, CHILD_TIMEOUT), file=sys.stderr)
     unittest.main(verbosity=2)

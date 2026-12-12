@@ -87,6 +87,28 @@ int nm_ipbin_title(const uint8_t *sector, size_t n, unsigned secsize, char *out,
     return outn && out[0] ? 1 : 0;
 }
 
+int nm_ipbin_info(const uint8_t *sector, size_t n, unsigned secsize, nm_ipinfo_t *out)
+{
+    size_t base = secsize == 2352 ? 16 : 0;
+    const uint8_t *p, *d;
+    memset(out, 0, sizeof *out);
+    if ((secsize != 2048 && secsize != 2352) || n < base + 0x100) return 0;
+    p = sector + base;
+    if (memcmp(p, "SEGA SEGAKATANA ", 16)) return 0;
+    nm_text_clean(out->product, sizeof out->product, (const char *)p + 0x40, 10, 10);
+    /* "GD-ROM" then digit '/' digit, inside the 16 bytes */
+    for (d = p + 0x20; d + 9 <= p + 0x30; d++) {
+        if (memcmp(d, "GD-ROM", 6)) continue;
+        if (d[6] >= '1' && d[6] <= '9' && d[7] == '/' && d[8] >= '1' && d[8] <= '9' && d[6] <= d[8] &&
+            (d + 9 == p + 0x30 || d[9] == ' ' || d[9] == 0)) {
+            out->disc = (uint8_t)(d[6] - '0');
+            out->discs = (uint8_t)(d[8] - '0');
+        }
+        break;
+    }
+    return 1;
+}
+
 int nm_ipbin_title_any(const uint8_t *sector, size_t n, char *out, size_t outn)
 {
     static const size_t offs[] = { 0, 16, 24, 8 };

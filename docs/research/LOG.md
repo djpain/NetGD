@@ -4181,6 +4181,26 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 信頼度：ホスト試験で確認。実機は未確認。Opus による検証：自分の実装。独立のレビューはまだ。
 - 関連：`tools/netgd-menu/src/{nm_order.h,nm_order.c,nm_ui.c,nm_ui.h,nm_view.c,nm_view.h,nm_store.h}`、`Makefile`・`Makefile.host`・`README_ja.md`、`test/{menu_host.c,run_tests.py}`、`tools/netgd-ui/src/ui_font_data.c`、`docs/design/menu-app.md` §19。
 
+### R279 DC TOOLBOX 段階 3：複数枚のゲームを 1 行にまとめる（Opus）
+
+- 日付：2026-12-13。担当：Opus（実装・ホスト試験・ビルド・文書）。ブランチ feat/ui-a（push しない）。実機には触れていない。
+- 問い：同じゲームのディスクを一覧の 1 行（枚数つき）にまとめる。IP.BIN をすでに読んでいるところでは IP.BIN の欄（0x20 の装置情報、品番、題名）、ほかは題名の型（「(Disc N)」「Disc N of M」「- Disc N」「CD N」など）。誤ってまとめないよう控えめに（同じ元の題名が必須）。A でディスクの選択（カーソルは最後に遊んだディスク）、A で今までどおりの位置の道で起動、B で戻る。どれかのメンバーがお気に入りならグループごと上に。最後に遊んだゲームはグループの行に戻る。
+- 結論（実装）：
+  - `nm_ipbin_info`（`nm_ipbin.c`）：IP.BIN の 0x20 から「GD-ROMn/m」（1 ≤ n ≤ m ≤ 9）、0x40 の品番 10 字。`nm_scan.c` は GDI の題名のために IP.BIN を読んだとき（GAME.CFG・NAME.TXT が無いとき）だけ `nm_game_t.disc`／`discs`／`product` に入れる。新しく読むものは無い。
+  - `nm_order_disc`（`nm_order.c`）：題名の**末尾**の「(Disc N)」「[Disc N]」「(Disc N of M)」「(Disc N/M)」「Disc N of M」「- Disc N」「(CD N)」「CD N」（大文字小文字を区別しない、N は 1〜20、M ≥ N）。元の題名は 2 字以上。ただの「Disc N」（区切りの「-」なし）は取らない。
+  - `find_groups`：候補（題名の型、または IP.BIN の m > 1）を元の題名（大文字小文字を区別しない）で並べ、同じものを 1 グループに。まとめないのは：1 枚だけ・9 枚以上・番号の重なり（「disc 1」が 2 つ）・枚数の食い違い・番号が枚数を超える・品番が両方あって「同じ長さで最後の 2 字のほかが同じ」でない・IP.BIN と題名の番号の食い違い・空や読み取りエラーのフォルダ。グループは 256 まで。
+  - 行：グループは 1 行で、一覧の順ではいちばん前のメンバーの位置、名前順では元の題名。行が指す項目はディスク番号がいちばん小さいメンバー（絵・`cursor_folder`）。どのメンバーの行も同じ行に写す（最後のゲームの復元・走査中のカーソル）。マス目は「Shenmue (3 discs)」、新しい画面は「Shenmue（3 枚）」、詳細パネルは「ディスク 3 枚（A で選ぶ）」。
+  - 一覧の A：1 枚ならそのまま、グループならディスクの選択画面 `NM_S_DISCS`（走査はその間止まる）。カーソルは `last_disc`、無ければ `last_folder`。A で `launch_item`（今までの起動と同じ道。b4 は位置の `52 82`、書き込みは DISARM の前）、`last_disc` と `last_folder` に書く。B で一覧へ。新しい画面は専用のビュー（ディスク番号・題名・番号と形式）。
+  - お気に入り：グループの行の B は、どれかがお気に入りなら全員を外し、そうでなければ disc 1 を入れる。グループのどれかがお気に入りなら上に。
+- 試験（ホスト）：netgd-menu 210 件 OK（+1 の selftest U14：型の 9 例と、取らない 13 例（「Disc Jockey」「Shenmue Disc 1」「Discworld」「(Disc 0)」「(Disc 3 of 2)」「(Disc 21)」など）、グループの規則（大文字小文字違いはまとめる、disc 1 が 2 つ・枚数の食い違い・品番の食い違いはまとめない、IP.BIN の装置情報でまとめる、1 枚だけは 1 行、お気に入りでグループごと上、名前順は元の題名、まとめないビルド）。+5 `TestDiscs`：1 行と枚数、選択画面の行と A で disc 2（フォルダ 04）が b4 の位置の `52 82 03`・書き込みは DISARM の前・最後のゲーム、新しい起動でカーソルはグループ、選択画面は disc 2／B で戻る、グループのお気に入り／走査の途中でカーソルをまだ題名の分からないメンバーに置いても走査の後はグループの行／IP.BIN（GD-ROM1/2・2/2、MK-51052／MK-51053）でまとまり、両方 1/2 ならまとまらない）。netgd-recv 67 件、netgd-t2 46 件、netgd-mgr unit 552・store 27・fuzz・HTTP 54 件 OK（skip 1）。`gen_font.py --check` OK。警告 0。
+- 画面写真（ホストで実機と同じ描画）：`H:\DC\netgd-design\shots\` の `menu_60_list_groups.png`（まとめた一覧）、`menu_61_list_favourite.png`（★ と上にまとめた行）、`menu_62_discs.png`（ディスクの選択）、`menu_63_tools_sort.png`（Tools の並び順）、`menu_64_list_by_name.png`（名前順）、`menu_65_info_settings.png`、`menu_66_favourite_not_kept.png`・`menu_67_info_not_kept.png`（保存できないファーム）、`menu_en_61/62/63_*.png`（英語）。
+- ビルド（DreamSDK、R277 と同じ手順、R278 と R279 の両方とレビューの修正が入った版）：警告 0。
+  - `DC-Toolbox.cdi`（5,742,857 B）sha256 `dba513528fda26fada44b4b40c044edc5eed3d32ae33479280425bca873a61f8`（`build/sd/dc-toolbox/` も同じ）。SD には入れていない。
+  - `netgd-menu.elf` `9ce11cbe…`、`netgd-tools.elf` `c055f1e8…`、`NGMGR.BIN` 754,100 B `6383a2f7…`（フォントの字が増えたため）、`netgd-mgr.elf` `492aed24…`、`netgd-t2.elf` `987452b7…`。
+- 確かめていないこと：実機（本物の複数枚のイメージの題名・IP.BIN での判定、選択画面の使いやすさ）。GAME.CFG・NAME.TXT があるフォルダや CDI では IP.BIN を読まないので、題名の型だけで判定する。
+- 信頼度：ホスト試験で確認。実機は未確認。Opus による検証：自分の実装。独立のレビューはまだ。
+- 関連：`tools/netgd-menu/src/{nm_order.h,nm_order.c,nm_ipbin.h,nm_ipbin.c,nm_scan.c,nm.h,nm_ui.c,nm_ui.h,nm_view.c}`、`README_ja.md`、`test/{menu_host.c,run_tests.py}`、`tools/netgd-ui/src/ui_font_data.c`、`docs/design/menu-app.md` §20。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4292,3 +4312,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-13 | 新しい画面の言語：既定は本体の言語の設定に従う自動（日本語のときだけ日本語、読めなければ英語）、DC TOOLBOX の情報画面の X で 自動／日本語／English（覚えない）、Manager は本体の設定だけ（R275） | 利用者の指示。英語は中核の文そのままなので必ず全部ある。覚えるには SD か VMU へ書くことになり、書かない方針を守る | 利用者（指示）、Opus（実装。実機未確認） |
 | 2026-12-13 | メニューの設定（最後に遊んだゲーム・言語、後の段階の並べ方・お気に入り・最後のディスク）を SD の `/NETGD/MENU.DAT`（8 KiB、連続 1 本、4 KiB の枠 2 つ、名前で覚える）に置く。普段は古い枠の 8 セクタだけを直接書き、読み戻しと VERIFY で確かめる。作成は 1 回だけ `MENU.TMP` → 1 セクタで改名。`FW_CAP_SDW` の ARM 中だけ、`52 82` の前。R275 の「言語は覚えない」を改める（R277） | DC TOOLBOX の計画の段階 1（利用者の指示）。FAT・ディレクトリを普段は変えないので電源断でも前の値が残り、ファームの見方も変わらない。`f_rename` は間の電源断で交差が起きうるので使わない。VMU は使わない | 利用者（指示・設計）、Opus（実装。実機未確認） |
 | 2026-12-13 | お気に入り（一覧の B、上にまとめる）と並び順（Tools の Sort：番号順／名前順）。一覧は走査の順のまま、表示の順は別の配列 `nm_order`。フォルダ名で設定ファイルに覚え、変えたらすぐ書く（R278） | DC TOOLBOX の計画の段階 2（利用者の指示）。走査は添え字に頼るので一覧を並べ替えない。すぐ書くのは電源を切られても残すため（8 セクタ 1 回） | 利用者（指示）、Opus（実装。実機未確認） |
+| 2026-12-13 | 複数枚のゲームを 1 行にまとめる：題名の末尾のディスクの型か、走査が読んだ IP.BIN の装置情報。同じ元の題名が必須で、番号の重なり・枚数・品番などが食い違えばまとめない。A でディスクの選択、起動の道は変えない（R279） | DC TOOLBOX の計画の段階 3（利用者の指示）。偽のまとめは別のゲームを隠すので、迷えばまとめない。IP.BIN を新しく読まないので一覧の速さは変わらない | 利用者（指示）、Opus（実装。実機未確認） |

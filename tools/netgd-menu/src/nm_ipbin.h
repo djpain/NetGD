@@ -18,4 +18,13 @@ int nm_ipbin_title(const uint8_t *sector, size_t n, unsigned secsize, char *out,
    mgr_ipbin_parse.  1 = a title was found. */
 int nm_ipbin_title_any(const uint8_t *sector, size_t n, char *out, size_t outn);
 
+/* R279: the disc fields of the same header (2048 or 2352-byte sector as nm_ipbin_title): the device information at 0x20
+   ("XXXX GD-ROMn/m", disc n of m, 1 <= n <= m <= 9) and the product number at 0x40 (10 bytes, cleaned).  1 = an IP.BIN
+   (disc / discs are 0 when the device information has no n/m). */
+typedef struct {
+    uint8_t disc, discs;
+    char product[11];
+} nm_ipinfo_t;
+int nm_ipbin_info(const uint8_t *sector, size_t n, unsigned secsize, nm_ipinfo_t *out);
+
 #endif

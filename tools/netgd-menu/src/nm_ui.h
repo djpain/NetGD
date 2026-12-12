@@ -53,7 +53,8 @@ typedef enum {
     NM_S_FATAL,                         /* a terminal message (the write session could not be closed) */
     NM_S_TOOLS,                         /* X: the Tools menu (information, SD / VMU Manager, dcload-ip, back) */
     NM_S_TOOL_LOAD,                     /* "Loading ..." presented; the next frame reads the tool and gives everything back */
-    NM_S_TOOL_EXEC                      /* "Starting ..." shown; arch_exec after a short pause */
+    NM_S_TOOL_EXEC,                     /* "Starting ..." shown; arch_exec after a short pause */
+    NM_S_DISCS                          /* R279: A on a multi-disc row: choose the disc (A starts it, B back) */
 } nm_state_id_t;
 
 /* the rows of the Tools menu; NM_TI_GDMENU ("GDmenu (folder 01)") only in the DC TOOLBOX build, from the list, when folder 01
@@ -80,6 +81,8 @@ typedef struct nm_ui {
     int cursor, top;                    /* rows of `order` (R278: the display order), not list indexes */
     nm_order_t order;                   /* the rows: favourites pinned, the sort mode (nm_order.h) */
     int cursor_row0;                    /* the cursor stays on row 0 across re-sorts until it is moved or set */
+    int disc_group;                     /* NM_S_DISCS: the group (order.grp index; the scan waits meanwhile) ... */
+    int disc_cursor;                    /* ... and the disc under the cursor (0 .. n-1) */
     char cursor_folder[NM_FOLDER_MAX + 1];
     int scan_gen_seen;
 
