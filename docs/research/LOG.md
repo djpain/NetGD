@@ -4085,6 +4085,16 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 確かめていないこと：実機（TV での見え方・オーバースキャン・字の太さ・PAL、描画の速さ、転送の速さへの影響、ハートビートのスレッドと UI スレッドが同時に描くときの見え方）。NetGD のある画面（一覧・情報・転送など）の KOS での描画は Flycast では見られない（ホストの写真だけ）。利用者の手引き `docs/manual` の画面写真は古い見た目のまま（作り直していない）。
 - 信頼度：コード・ホスト試験・ビルド・ホストの画面写真は確認済み。KOS が描くことは Flycast で確認（NetGD の無い画面だけ）。実機は未確認。
 - Opus による検証：自分の実装。独立のレビューは受けていない。
+- 追記（同じ日、Sonnet のレビュー「先に直す」6 件の直し、`048be0b5e`。上の CDI `9c0cd8b5…` はこれで古くなった）：
+  1. （高）承認の質問：50 桁の 2 行を空白でつないで折り返し直していたため、名前に空白が入る・末尾が消えることがあった。直し：`mgr_plat_prompt` で質問の全文をビューに渡し（`MGR_PROMPT_LEN` = 100 を `mgr_core.c` と共有）、字ごとに折り返し（`ui_add_wrap_chars`）、最長の質問（99 バイト）を最も幅の広い ASCII 字（`ui_max_advance`）で書いても入る高さの箱にし、「...」で切らない。試験 `BackTest.test_0_long_question_shown_whole`：空白の無い長い名前 3 通りで、画面の要素が A が承認する質問とまったく同じで切れていない（`/api/test/shot` の `cut`）。`prompt=` で与えた 99 バイトの `W`／`M` の質問も切れない。中核の質問そのものが名前を `%.40s` などで切るのは以前のまま（変えていない）。
+  2. （高）一覧のページ送り：画面は 7 行なのに中核は 15 件ずつ動き、7〜14 番目などがページ送りでは出なかった。直し：左右・L/R は `NM_PAGE_ROWS`（7 = `NM_VIEW_ROWS`）件、ビューの窓も 1 ページ動く。マス目の一覧は 15 行のまま。試験：L11 の期待を 7 件に、`TestView.test_paging_shows_every_game`（30 本を R 5 回・L 5 回で全部が一度は行に出る）。
+  3. （中）最後の要求の行が約 20 字で切れていた：カードの全幅の行にした（`PUT /api/vmu/a1/file/NEWLOOK 202` などが切れないことを `test_99b_new_look` で確認）。
+  4. （低）質問とメモ 3 行が全部あると記録の行が状態の行に重なり得た：質問があるときはカードを低く（見出しの行なし）し、網と VMU の行を 1 行にまとめた。
+  5. （低）「PC: x  (hold X 2 s: release)」が訳されなかった（2 つの空白で分かれる）：2 つの項目に分けた。
+  6. （低）OFL：`kos.yaml` の成果物に `tools/netgd-ui/fonts/OFL.txt`、`DC-Toolbox.cdi`・`netgd-menu.cdi`（`make cdi`）・`netgd-mgr.cdi` のディスクの中に `OFL.txt`（SD のフォルダの `FONT-OFL.txt` は前から）。
+  - 試験：netgd-menu 169 件 OK、netgd-mgr unit 552・store 27・fuzz 200,000・HTTP 53 件 OK（skip 1）、netgd-t2 46 件 OK。警告 0。
+  - ビルド（同じ手順、`048be0b5e` のきれいな木）：警告 0。`DC-Toolbox.cdi`（5,376,105 B、中に OFL）sha256 `cd515222c803134990003959b92900774be11e4e1bf0f428e9b251f9ff2f1228`（`build/sd/dc-toolbox/` も同じ、SD には入れていない）。`NGMGR.BIN` 744,276 B `debb39f9…`（`netgd-tools.elf` `45b88eee…` の中にそのまま入っている）、`netgd-menu.elf` `aba33d4b…`、`netgd-mgr.elf` `3e18c879…`、`netgd-t2.elf` `4c98e30f…`（変わらず）。
+  - 画面写真を作り直した（`H:\DC\netgd-design\shots\`）：直しの確認は `mgr_12_long_question.png`・`mgr_13_question_dashes.png`・`mgr_14_longest_question.png`（1）、`menu_07_list_page1.png`・`menu_08_list_page2.png`（2）、`mgr_02_armed.png` など（3：要求の行が全幅）。Flycast での再確認はしていない（描画のコードは同じ。質問の画面は Flycast では出せない）。実機は未確認。
 
 ## 判断の記録（Decisions）
 
