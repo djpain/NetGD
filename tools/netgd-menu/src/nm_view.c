@@ -158,6 +158,7 @@ static const ui_tr_t TR[] = {
     { "not kept (SD card write failed)", "保存しません（SD への書き込みに失敗）" },
     { "not kept (SD card read error)", "保存しません（SD の読み取りエラー）" },
     { "not kept (no SD card)", "保存しません（SD カードなし）" },
+    { "not kept (MENU.DAT unusable)", "保存しません（MENU.DAT が使えません）" },
 };
 
 /* the labels of "label  value" rows (Information, the Tools details) */

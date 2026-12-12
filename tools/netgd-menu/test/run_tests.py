@@ -717,9 +717,11 @@ class TestSdwArm(UiBase):
         run = self.ui(self.games(), "scan D A t:2000", "--slots", "2,3", "--fwlist", "2,3", *self.B4)
         self.assertEqual(run.handoff, ["bios"], run.text)
         sdw = self.sdw(run)
-        # R277: the settings file's VERIFY (E0 12) comes before the DISARM; then 52 82 (03 is the 2nd image, positional)
+        # R277: the settings file's INFO (armed?) and VERIFY (E0 13, E0 12) come before the DISARM; then 52 82 (03 is the 2nd
+        # image, positional)
         self.assertEqual([sdw[0], sdw[1]] + sdw[-2:], [self.ARM, self.INFO, self.DISARM, "52 82 02 00 00 00 00 00 00 00 00 00"], run.text)
-        self.assertTrue(sdw[2:-2] and all(p.startswith("E0 12") for p in sdw[2:-2]), run.text)
+        self.assertTrue(sdw[2:-2] and all(p[:5] in ("E0 12", "E0 13") for p in sdw[2:-2]), run.text)
+        self.assertIn("E0 12", [p[:5] for p in sdw[2:-2]], run.text)
         self.assertEqual((run.n("gdemu_mounts"), run.n("mounted"), run.n("mount_in_session"), run.n("session")), (1, 3, 0, 0))
         self.assertEqual(run.n("dev1_refused"), 0)
 
@@ -3683,6 +3685,64 @@ class TestSettings(UiBase):
         self.assertEqual(self.store(self.fresh(img))["last"], "03")
         run = self.ui(img, "scan X A X B A dump", *self.B4, "--wrefuse")       # a new language, its save refused
         self.assertIn("Settings      not kept (SD card write failed)", NL.join(run.rows), run.text)
+
+    def test_an_unusable_menu_dat_is_never_written_or_deleted(self):
+        """review of R277 (M1, M2): a MENU.DAT of the wrong size, with contents that are not ours, or read-only is left as it
+        is: no write, no delete, the launch goes on, the Information screen says not kept"""
+        junk = bytes((i * 7 + 3) & 0xFF for i in range(8192))
+        cases = {"short": b"NGMS" + bytes(96), "long": b"NGMS" + bytes(16384 - 4), "foreign": junk}
+        for name, data in cases.items():
+            img = self.lib({"/NETGD/MENU.DAT": data}, name=name + ".img")
+            before = open(img, "rb").read()
+            run = self.launch(img, 1)
+            self.assertEqual(run.handoff, ["bios"], name + run.text)
+            self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], [], name + run.text)
+            self.assertEqual(self.store(run)["mode"], "6", name + run.text)                     # NM_STORE_BAD
+            self.assertEqual(open(img, "rb").read(), before, name)
+            run = self.ui(img, "scan X A X B A dump", *self.B4)                                 # a language change too
+            self.assertIn("Settings      not kept (MENU.DAT unusable)", NL.join(run.rows), name)
+            self.assertEqual(open(img, "rb").read(), before, name)
+        # read-only (the attribute in its directory entry)
+        img = self.lib({"/NETGD/MENU.DAT": bytes(8192)}, name="ro.img")
+        with open(img, "r+b") as f:
+            data = f.read()
+            at = data.index(b"MENU    DAT")
+            f.seek(at + 11)
+            f.write(bytes([data[at + 11] | 0x01]))
+        before = open(img, "rb").read()
+        run = self.launch(img, 1)
+        self.assertEqual((run.handoff, self.store(run)["mode"]), (["bios"], "6"), run.text)
+        self.assertEqual(open(img, "rb").read(), before)
+
+    def test_a_zero_filled_menu_dat_is_taken(self):
+        img = self.lib({"/NETGD/MENU.DAT": bytes(8192)})
+        run = self.launch(img, 1)
+        st = self.store(run)
+        self.assertEqual((st["mode"], st["creates"], st["slot"], st["last"]), ("2", "0", "0", "03"), run.text)
+        self.assertEqual(self.store(self.fresh(img))["last"], "03")
+
+    def test_no_save_once_the_session_has_ended(self):
+        """review of R277: INFO must say armed right before the write (KOS g1ata never times out on device 1)"""
+        img = self.lib()
+        self.launch(img, 1)
+        run = self.ui(img, "scan X A X sdwtimeout B dump store", *self.B4)
+        self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], [], run.text)
+        self.assertEqual(run.n("dev1_refused"), 0, run.text)
+
+    def test_creation_keeps_fsinfo_s_hint_when_its_free_count_is_unknown(self):
+        img = self.lib()
+        fc = fatcheck.Fat32(img)
+        fsi = (fc.pstart + struct.unpack_from("<H", fc.data, fc.pstart * 512 + 48)[0]) * 512
+        hint = ((max(fc.used) + 256) // 128 + 1) * 128        # a FAT sector boundary well past every used cluster
+        with open(img, "r+b") as f:
+            f.seek(fsi + 488)
+            f.write(struct.pack("<II", 0xFFFFFFFF, hint))
+        self.launch(img, 1)
+        fc = fatcheck.Fat32(img)
+        self.assertEqual(fc.errors, [])
+        f = fc.files["/NETGD/MENU.DAT"]
+        self.assertGreaterEqual(f["first"], hint, f)
+        self.assertLess(f["first"], hint + 64, f)
 
     def test_power_cut_at_every_sector_of_a_save(self):
         img0 = self.lib()

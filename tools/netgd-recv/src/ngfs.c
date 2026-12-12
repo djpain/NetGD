@@ -333,6 +333,20 @@ ng_err_t ngfs_mount_light(char *why, size_t whyn)
     return NG_OK;
 }
 
+static int find_run(uint32_t need, uint32_t *at);
+static int g_tmp_made;                  /* light_create_steps made `tmp` (a failure deletes it again) */
+
+/* FSInfo's next-free hint alone (its free count may say "unknown": the hint is still good), else 2 */
+static uint32_t fsinfo_hint(void)
+{
+    uint32_t nx;
+    if (g_fs.fsi_flag & 0x80) return 2;
+    if (ngblk_read((uint32_t)g_fs.volbase + 1, 1, g_sec)) return 2;
+    if (get32(g_sec) != 0x41615252u || get32(g_sec + 484) != 0x61417272u || get32(g_sec + 508) != 0xAA550000u) return 2;
+    nx = get32(g_sec + 492);
+    return nx >= 2 && nx < (uint32_t)g_fs.n_fatent ? nx : 2;
+}
+
 static ng_err_t light_create_steps(const char *tmp, const char *final, const void *data, uint32_t size, uint32_t *lba)
 {
     char dir[NG_PATH_BUF];
@@ -343,15 +357,26 @@ static ng_err_t light_create_steps(const char *tmp, const char *final, const voi
     FIL fp;
     FRESULT r;
     ng_err_t e;
-    int frag = 0;
-    uint32_t done;
+    int frag = 0, f;
+    uint32_t done, at = 0, cb = (uint32_t)g_fs.csize * 512, need = (size + cb - 1) / cb;
+    FILINFO fi;
     if (!slash || (size_t)(slash - tmp) >= sizeof dir || !size) return NG_E_STATE;
     memcpy(dir, tmp, (size_t)(slash - tmp));
     dir[slash - tmp] = 0;
+    /* never replaces: an existing `final` (whatever it is) is left alone */
+    r = f_stat(final, &fi);
+    if (r == FR_OK) return NG_E_EXIST;
+    if (r != FR_NO_FILE && r != FR_NO_PATH) return ngfs_map(r);
+    /* is there a run at all?  Asked before anything is written, so a card without one is not written on every try */
+    f = find_run(need, &at);
+    if (f < 0 && f != -2) return ng_diskio_bus_error ? NG_E_BUS : NG_E_IO;
+    if (f != 1) return NG_E_FRAG;
+    runs_add(at, need);                                         /* given back: ngfs_alloc_file claims it */
     if (strlen(dir) > 3 && (r = (FRESULT)ngfs_mkdir_p(dir)) != FR_OK) return ngfs_map(r);
     r = ngfs_unlink(tmp);
     if (r != FR_OK && r != FR_NO_FILE) return ngfs_map(r);
     phase("create-alloc");
+    g_tmp_made = 1;
     if ((e = ngfs_alloc_file(tmp, size, 0, &frag)) != NG_OK) return e;
     w = &wf;
     if ((e = ngfs_wfile_open(w, tmp, size, 1)) != NG_OK) return e;
@@ -370,11 +395,9 @@ static ng_err_t light_create_steps(const char *tmp, const char *final, const voi
         done += got;
     }
     f_close(&fp);
-    phase("create-old");
-    r = ngfs_unlink(final);
-    if (r != FR_OK && r != FR_NO_FILE) return ngfs_map(r);
     phase("create-commit");
     if ((e = ngfs_commit_ext(tmp, ext_of(tmp), ext_of(final))) != NG_OK) return e;
+    g_tmp_made = 0;                                             /* it is `final` now */
     *lba = w->base_lba;
     return NG_OK;
 }
@@ -383,13 +406,16 @@ ng_err_t ngfs_light_create(const char *tmp, const char *final, const void *data,
                            uint32_t *lba)
 {
     ng_err_t e;
-    uint32_t fr = 0, nx = 2, old_budget = ngfs_find_budget;
+    uint32_t nx, old_budget = ngfs_find_budget;
     if (!g_mounted || !ngblk_readonly) return NG_E_STATE;          /* the light mount only */
     ngblk_readonly = 0;
-    if (fsinfo_read(&fr, &nx) != 0) nx = 2;
+    nx = fsinfo_hint();
     lazy_begin(nx);                                                 /* the run table, lazily from the hint (as the fast mount) */
     ngfs_find_budget = budget;
+    g_tmp_made = 0;
     e = light_create_steps(tmp, final, data, size, lba);
+    if (e != NG_OK && g_tmp_made && !g_fs.wflag) ngfs_unlink(tmp);   /* no empty or torn MENU.TMP left for the next try */
+    g_tmp_made = 0;
     ngfs_find_budget = old_budget;
     if (g_fs.wflag) {                   /* a failed step left a dirty window: drop it (as a power cut would) - read-only again */
         g_fs.wflag = 0;

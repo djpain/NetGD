@@ -161,6 +161,29 @@ static void remember_saved(nm_store_t *st, const uint8_t *slot)
     st->have_saved = 1;
 }
 
+/* a MENU.DAT this menu must not write: kept as it is (RAM only) */
+static void bad(nm_store_t *st, int can_write, const char *why)
+{
+    snprintf(st->why, sizeof st->why, "%s", why);
+    st->mode = can_write ? NM_STORE_BAD : NM_STORE_RAM;
+}
+
+/* our file (a slot starts "NGMS") or a file of zeros: anything else is not overwritten */
+static int ours_or_zero(const uint8_t *f)
+{
+    if (!memcmp(f, "NGMS", 4) || !memcmp(f + NM_SET_SLOT, "NGMS", 4)) return 1;
+    for (uint32_t i = 0; i < NM_SET_SIZE; i++)
+        if (f[i]) return 0;
+    return 1;
+}
+
+/* the firmware's SD session is still armed (KOS g1ata has no time limits: never touch device 1 after it ended) */
+static int still_armed(void)
+{
+    ng_sdwinfo_t in;
+    return fw_sdw_info(&in) == 0 && (in.flags & FW_SDW_INFO_ARMED);
+}
+
 void nm_store_load(nm_store_t *st, int can_write, int keep_cur)
 {
     FIL fp;
@@ -169,8 +192,8 @@ void nm_store_load(nm_store_t *st, int can_write, int keep_cur)
     uint32_t lba = 0, size = 0;
     int newer = 0, ext, pick;
     nm_settings_t s;
+    FILINFO fi;
     if (st->mode == NM_STORE_FAILED && keep_cur) return;            /* nothing more this start */
-    st->replace = 0;
     st->slot = -1;
     st->have_saved = 0;
     r = f_open(&fp, NM_SET_PATH, FA_READ);
@@ -182,20 +205,22 @@ void nm_store_load(nm_store_t *st, int can_write, int keep_cur)
     size = (uint32_t)f_size(&fp);
     if (size == NM_SET_SIZE) r = f_read(&fp, g_file, NM_SET_SIZE, &got);
     f_close(&fp);
-    if (size == NM_SET_SIZE && (r != FR_OK || got != NM_SET_SIZE)) { fail(st, "read failed"); return; }
-    ext = size == NM_SET_SIZE ? ngfs_file_extent(NM_SET_PATH, &lba, &size) : 1;
-    if (ext < 0) { fail(st, "extent read failed"); return; }
-    if (size == NM_SET_SIZE) {
-        pick = nm_settings_pick(g_file, &s, &st->seq, &newer);
-        if (!keep_cur) st->cur = s;
-        if (pick >= 0) { st->slot = pick; remember_saved(st, g_file + pick * NM_SET_SLOT); }
-        else st->seq = newer ? st->seq : 0;
-    }
+    if (size != NM_SET_SIZE) { bad(st, can_write, "wrong size"); return; }
+    if (r != FR_OK || got != NM_SET_SIZE) { fail(st, "read failed"); return; }
+    if (!ours_or_zero(g_file)) { bad(st, can_write, "not a settings file"); return; }
+    pick = nm_settings_pick(g_file, &s, &st->seq, &newer);
+    if (!keep_cur) st->cur = s;
+    if (pick >= 0) { st->slot = pick; remember_saved(st, g_file + pick * NM_SET_SLOT); }
+    else st->seq = newer ? st->seq : 0;
     if (!can_write) { st->mode = NM_STORE_RAM; return; }
     if (newer) { st->mode = NM_STORE_NEWER; return; }
-    if (ext == 0 && size == NM_SET_SIZE && lba) { st->mode = NM_STORE_READY; st->lba = lba; return; }
-    st->mode = NM_STORE_NEW;                    /* there, but the wrong size or in pieces: the first save replaces it */
-    st->replace = 1;
+    if (f_stat(NM_SET_PATH, &fi) != FR_OK) { fail(st, "stat failed"); return; }
+    if (fi.fattrib & AM_RDO) { bad(st, can_write, "read-only"); return; }
+    ext = ngfs_file_extent(NM_SET_PATH, &lba, &size);
+    if (ext < 0) { fail(st, "extent read failed"); return; }
+    if (ext != 0 || size != NM_SET_SIZE || !lba) { bad(st, can_write, "not one run"); return; }
+    st->mode = NM_STORE_READY;
+    st->lba = lba;
 }
 
 /* THE one place the menu lifts the block layer's read-only for a save: 8 sectors of the settings file, in place */
@@ -235,9 +260,12 @@ int nm_store_save(nm_store_t *st)
         nm_settings_encode(&d, seq, ds);
         if (!memcmp(ds, slot, NM_SET_SLOT)) return 0;
     }
+    if (!still_armed()) { snprintf(st->why, sizeof st->why, "session not armed"); return 1; }   /* this save only */
     if (st->mode == NM_STORE_READY) {
         int target = st->slot == 0 ? 1 : 0;     /* the older slot (or the invalid one) */
-        uint32_t lba = st->lba + (uint32_t)target * (NM_SET_SLOT / 512);
+        uint32_t lba = st->lba + (uint32_t)target * (NM_SET_SLOT / 512), l2 = 0, sz = 0;
+        /* the file is still where it was read (the PC may have changed the card in between: a transfer screen) */
+        if (ngfs_file_extent(NM_SET_PATH, &l2, &sz) != 0 || l2 != st->lba || sz != NM_SET_SIZE) { fail(st, "file moved"); return -1; }
         st->writes += NM_SET_SLOT / 512;
         if (write_slot(lba, slot) != 0) { fail(st, "write failed"); return -1; }
         if (verify(st, lba, slot, NM_SET_SLOT) != 0) { fail(st, "read-back differs"); return -1; }
@@ -256,8 +284,11 @@ int nm_store_save(nm_store_t *st)
             return -1;
         }
         if (verify(st, lba, g_file, NM_SET_SIZE) != 0) { fail(st, "read-back differs"); return -1; }
+        {                                       /* MENU.DAT is that file now */
+            uint32_t l2 = 0, sz = 0;
+            if (ngfs_file_extent(NM_SET_PATH, &l2, &sz) != 0 || l2 != lba || sz != NM_SET_SIZE) { fail(st, "new file not found"); return -1; }
+        }
         st->mode = NM_STORE_READY;
-        st->replace = 0;
         st->lba = lba;
         st->slot = 0;
     }
@@ -273,6 +304,7 @@ const char *nm_store_status(const nm_store_t *st)
     case NM_STORE_READY: case NM_STORE_NEW: return "kept on the SD card";
     case NM_STORE_RAM: return "not kept (firmware cannot write SD)";
     case NM_STORE_NEWER: return "not kept (file of a newer menu)";
+    case NM_STORE_BAD: return "not kept (MENU.DAT unusable)";
     case NM_STORE_FAILED: return st->saves || st->writes || st->creates ? "not kept (SD card write failed)" : "not kept (SD card read error)";
     default: return "not kept (no SD card)";
     }

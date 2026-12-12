@@ -70,10 +70,11 @@ ng_err_t ngfs_mount_light(char *why, size_t whyn);
    ngblk_readonly is lifted inside and set again before it returns, whatever happens.  Steps: the folder of `tmp` made if
    missing; an old `tmp` deleted; `tmp` allocated as ONE run of `size` bytes (the contiguous search starts at FSInfo's
    next-free hint and reads at most `budget` FAT sectors beyond what it needs, ngfs_find_budget: never a whole-FAT scan);
-   `data` written straight to its sectors and read back; an old `final` deleted; then `tmp` gets `final`'s extension in ONE
+   `data` written straight to its sectors and read back; then `tmp` gets `final`'s extension in ONE
    directory-sector write (ngfs_commit_ext), so `final` only ever appears whole.  `tmp` and `final` must differ only in the
    extension (8.3 names).  *lba: the file's first sector.  A power cut anywhere leaves no `final` or the whole one (lost
-   clusters at worst).  NG_E_FRAG: no contiguous run within the budget (nothing visible changed except an empty `tmp` gone). */
+   clusters at worst).  An existing `final` is never touched: NG_E_EXIST.  NG_E_FRAG: no contiguous run within the budget,
+   found before anything is written.  A failure after `tmp` was made deletes it again. */
 ng_err_t ngfs_light_create(const char *tmp, const char *final, const void *data, uint32_t size, uint32_t budget,
                            uint32_t *lba);
 void ngfs_unmount(void);

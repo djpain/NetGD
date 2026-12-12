@@ -20,6 +20,9 @@
        of them must match too.  A power cut leaves the other slot - the previous value - valid.
      - first creation (once): ngfs_light_create (MENU.TMP, contiguous, then renamed to MENU.DAT in one sector write).
        If it cannot be done, the settings are just not saved.
+   A MENU.DAT that is there but not usable (the wrong size, not one run, read-only, contents neither ours nor zero) is
+   never written and never deleted (review of R277: an unlink of a damaged entry could free another file's clusters, and a
+   later, larger format must survive): the settings are just not kept.
    Older firmware, a firmware without FW_CAP_SDW: read only (the settings live in RAM; the Information screen says so).
    A failure never stops anything: the menu goes on (a launch goes on) without the save. */
 #ifndef NM_STORE_H
@@ -68,13 +71,14 @@ enum {
     NM_STORE_READY,                             /* the file is there, one extent: saves go to it */
     NM_STORE_NEW,                               /* no usable file: the first save makes it */
     NM_STORE_FAILED,                            /* a read error, or a save failed: no more writes until the next start */
-    NM_STORE_NEWER                              /* made by a newer menu: read, never overwritten */
+    NM_STORE_NEWER,                             /* made by a newer menu: read, never overwritten */
+    NM_STORE_BAD                                /* a MENU.DAT that is not ours to write (wrong size, not one run of clusters,
+                                                   read-only, neither slot "NGMS" nor all zero): never written or deleted */
 };
 
 typedef struct {
     nm_settings_t cur;                          /* the settings in use (RAM) */
     int mode;                                   /* NM_STORE_* */
-    int replace;                                /* NEW: a MENU.DAT is there but unusable (size, fragments): replaced */
     uint32_t lba;                               /* READY: the file's first sector */
     int slot;                                   /* READY: the slot holding the card's value (-1: neither is valid) */
     uint32_t seq;                               /* its seq */
