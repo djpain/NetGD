@@ -11,6 +11,7 @@
 #include "nm_art.h"
 #include "nm_sd.h"
 #include "nm_tools.h"
+#include "nm_store.h"
 #include "ngtp_srv.h"
 #include "fwctl.h"
 #include "ng_btnguard.h"
@@ -83,7 +84,8 @@ typedef struct nm_ui {
     ng_fwstack_t stack;                 /* E0 09, read on entering the info screen (FW_CAP_STACK only) ... */
     int stack_ok;                       /* ... 1 when it answered */
     int handoff_mode;
-    int lang_mode;                      /* NM_LANG_*: the Information screen's X (not kept: every start is NM_LANG_AUTO) */
+    int lang_mode;                      /* NM_LANG_*: the Information screen's X; kept in the settings store (R277: store.cur.lang,
+                                           saved on leaving the Information screen; RAM only on a firmware without FW_CAP_SDW) */
     int console_lang;                   /* nm_plat_console_lang() at the start: 1 Japanese, 0 other, -1 unreadable */
     char why[96];                       /* NOSD / NOFW: the reason */
 
@@ -116,6 +118,7 @@ typedef struct nm_ui {
 
     int sd_mounted;                     /* the light mount is active */
     nm_sd_t sd;                         /* how the card is opened for reading (b4: the keyed ARM, nm_sd.h) */
+    nm_store_t store;                   /* the settings on the card (/NETGD/MENU.DAT, nm_store.h, R277) */
     nm_art_t art;                       /* the box art of the game under the cursor (step 11) */
     int art_layout;                     /* a picture has been shown: the list rows keep clear of the art block from now on */
     nm_launch_t launch;

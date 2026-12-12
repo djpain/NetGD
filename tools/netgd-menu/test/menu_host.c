@@ -299,8 +299,20 @@ static void u7_input(void)
 
 /* ---- menu_host ui: the UI core on a virtual clock, driven by a script ---- */
 
+static nm_ui_t ui;
+
+/* the settings store (R277): one line; why= is the rest of the line */
+static void store_line(void)
+{
+    const nm_store_t *st = &ui.store;
+    printf("STORE mode=%d saves=%u writes=%u fails=%u creates=%u verify=%u slot=%d seq=%u lang=%d last=%s why=%s\n", st->mode,
+           (unsigned)st->saves, (unsigned)st->writes, (unsigned)st->fails, (unsigned)st->creates, (unsigned)st->verify_calls,
+           st->slot, (unsigned)st->seq, (int)st->cur.lang, st->cur.last_folder[0] ? st->cur.last_folder : "-", st->why);
+}
+
 static void sim_summary(void)
 {
+    store_line();
     printf("SIM cmd_writes=%llu sector_writes=%llu begin=%d end=%d unsess=%d violations=%llu rcmds=%llu rsecs=%llu "
            "mounted=%d gdemu_mounts=%d named_mounts=%d mount_in_session=%d packets=%d endmode=%d endname=%s session=%d "
            "arm=%d disarm=%d info=%d dev1_refused=%d status=%d\n",
@@ -310,8 +322,6 @@ static void sim_summary(void)
            sim_end_name[0] ? sim_end_name : "-", sim_session, sim_arm_calls, sim_disarm_calls, sim_info_calls, sim_dev1_refused,
            sim_status_calls);
 }
-
-static nm_ui_t ui;
 
 #define FRAME_MS 16
 
@@ -396,6 +406,7 @@ static void run_event(char *ev)
     if (!strcmp(ev, "view")) { nm_host_view_dump(); return; }             /* the new look's texts (view_host.c) */
     if (!strncmp(ev, "shot:", 5)) { nm_host_shot(ev + 5); return; }      /* NM_SHOT_DIR/NAME.ppm of the last frame */
     if (!strcmp(ev, "step")) { frame(); return; }
+    if (!strcmp(ev, "store")) { store_line(); return; }
     if (!strcmp(ev, "scan")) {
         for (int i = 0; i < 200000 && (ui.state == NM_S_BOOT || ui.scan.state == NM_SCAN_RUNNING || ui.scan.state == NM_SCAN_IDLE); i++) {
             frame();
@@ -493,9 +504,12 @@ static int ui_cmd(int argc, char **argv)
         }
         else if (!strcmp(argv[i], "--nomem")) nm_host_alloc_fail = 1;
         else if (!strcmp(argv[i], "--exec-refuse")) nm_host_exec_refuse = 1;
+        else if (!strcmp(argv[i], "--cut") && i + 1 < argc) sim_cut_after = atoll(argv[++i]);    /* power cut after N sector writes */
+        else if (!strcmp(argv[i], "--wrefuse")) sim_wrefuse = 1;                                 /* every write command fails */
     }
     if (!noimg && sim_open(img, sectors)) { printf("cannot open image\n"); return 2; }
     sim_trace = 1;
+    sim_wtrace = 1;
     atexit(sim_summary);
     nm_ui_init(&ui);
     nm_host_exec_hook = exec_hook;
@@ -1042,8 +1056,88 @@ static void u11_netup(void)
     }
 }
 
+/* U13 (R277): the settings file's slots: encode / decode round trip, every kind of damage, the slot choice */
+static void u13_store(void)
+{
+    static nm_settings_t s, t;
+    static uint8_t a[NM_SET_SLOT], file[NM_SET_SIZE];
+    uint32_t seq = 0;
+    int newer = 0;
+    nm_settings_defaults(&s);
+    s.lang = 2;
+    snprintf(s.last_folder, sizeof s.last_folder, "0123");
+    snprintf(s.last_disc, sizeof s.last_disc, "My Game (Disc 2)");
+    s.nfav = 3;
+    snprintf(s.fav[0], sizeof s.fav[0], "02"); snprintf(s.fav[1], sizeof s.fav[1], "MYGAME"); snprintf(s.fav[2], sizeof s.fav[2], "0150");
+    CHECK(nm_settings_encode(&s, 7, a) == 0);
+    CHECK(!memcmp(a, "NGMS", 4) && a[4] == 1 && a[5] == 0 && a[6] == 20 && a[8] == 7);
+    CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_OK && seq == 7);
+    CHECK(t.lang == 2 && !strcmp(t.last_folder, "0123") && !strcmp(t.last_disc, "My Game (Disc 2)") && t.nfav == 3);
+    CHECK(!strcmp(t.fav[1], "MYGAME") && t.extra_len == 0);
+    /* every single bit flip of the header and payload is caught (CRC), and so is a byte in the zero tail */
+    {
+        uint32_t len = (uint32_t)a[12] | (uint32_t)a[13] << 8;
+        int missed = 0;
+        for (uint32_t i = 0; i < NM_SET_HDR + len + 8; i++) {
+            nm_settings_t u;
+            a[i] ^= 0x10;
+            if (nm_settings_decode(a, &u, &seq) == NM_SLOT_OK) missed++;
+            a[i] ^= 0x10;
+        }
+        CHECK(missed == 0);
+        a[NM_SET_SLOT - 1] = 1;
+        CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_BAD);
+        a[NM_SET_SLOT - 1] = 0;
+    }
+    memset(a, 0, sizeof a);
+    CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_BAD);                          /* an empty slot */
+    memset(a, 0xFF, sizeof a);
+    CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_BAD);
+    /* a name of NM_FOLDER_MAX characters round-trips */
+    memset(s.last_folder, 'x', NM_FOLDER_MAX); s.last_folder[NM_FOLDER_MAX] = 0;
+    CHECK(nm_settings_encode(&s, 1, a) == 0);
+    CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_OK && strlen(t.last_folder) == NM_FOLDER_MAX);
+    /* 128 favourites of 30 characters fit in a slot (about 100 asked for); a longer list is refused, never cut */
+    s.nfav = NM_SET_FAV_MAX;
+    for (int i = 0; i < NM_SET_FAV_MAX; i++) { memset(s.fav[i], 'a' + i % 26, 25); snprintf(s.fav[i] + 25, 6, "%05d", i); }
+    s.last_folder[0] = 0;
+    CHECK(nm_settings_encode(&s, 1, a) == 0);
+    CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_OK && t.nfav == NM_SET_FAV_MAX && !strcmp(t.fav[127], s.fav[127]));
+    for (int i = 0; i < NM_SET_FAV_MAX; i++) memset(s.fav[i], 'z', NM_FOLDER_MAX);
+    CHECK(nm_settings_encode(&s, 1, a) == -1);
+    /* a later stage's fields after the known ones are kept through a decode / encode */
+    nm_settings_defaults(&s);
+    snprintf(s.last_folder, sizeof s.last_folder, "05");
+    s.extra_len = 3; s.extra[0] = 9; s.extra[1] = 8; s.extra[2] = 7;
+    CHECK(nm_settings_encode(&s, 2, a) == 0);
+    CHECK(nm_settings_decode(a, &t, &seq) == NM_SLOT_OK && t.extra_len == 3 && t.extra[2] == 7);
+    /* the slot choice: the highest seq of the valid ones, serial (wraps) */
+    memset(file, 0, sizeof file);
+    CHECK(nm_settings_pick(file, &t, &seq, &newer) == -1 && !t.last_folder[0] && !newer);   /* none: defaults */
+    nm_settings_defaults(&s);
+    snprintf(s.last_folder, sizeof s.last_folder, "OLD"); nm_settings_encode(&s, 5, file);
+    snprintf(s.last_folder, sizeof s.last_folder, "NEW"); nm_settings_encode(&s, 6, file + NM_SET_SLOT);
+    CHECK(nm_settings_pick(file, &t, &seq, &newer) == 1 && !strcmp(t.last_folder, "NEW") && seq == 6);
+    file[NM_SET_SLOT + 30] ^= 1;                                                    /* the newer torn: the older wins */
+    CHECK(nm_settings_pick(file, &t, &seq, &newer) == 0 && !strcmp(t.last_folder, "OLD") && seq == 5);
+    snprintf(s.last_folder, sizeof s.last_folder, "WRAP"); nm_settings_encode(&s, 0, file + NM_SET_SLOT);
+    snprintf(s.last_folder, sizeof s.last_folder, "BEFORE"); nm_settings_encode(&s, 0xFFFFFFFFu, file);
+    CHECK(nm_settings_pick(file, &t, &seq, &newer) == 1 && !strcmp(t.last_folder, "WRAP"));
+    /* a later version: never written; its settings are not read, an older readable slot is */
+    nm_settings_encode(&s, 9, file + NM_SET_SLOT);
+    file[NM_SET_SLOT + 4] = 2;
+    {
+        uint32_t len = (uint32_t)file[NM_SET_SLOT + 12] | (uint32_t)file[NM_SET_SLOT + 13] << 8;
+        uint32_t c = ng_crc32(ng_crc32(0, file + NM_SET_SLOT, 16), file + NM_SET_SLOT + NM_SET_HDR, len);
+        for (int i = 0; i < 4; i++) file[NM_SET_SLOT + 16 + i] = (uint8_t)(c >> (8 * i));
+    }
+    CHECK(nm_settings_decode(file + NM_SET_SLOT, &t, &seq) == NM_SLOT_NEWER && seq == 9);
+    CHECK(nm_settings_pick(file, &t, &seq, &newer) == 0 && newer && !strcmp(t.last_folder, "BEFORE"));
+}
+
 static int selftest(void)
 {
+    u13_store();
     u1_slot();
     u2_ini();
     u3_titles();

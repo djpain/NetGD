@@ -8,7 +8,10 @@
        NM_SD_ARM_TIMEOUT_S without traffic) and ARMs again when the firmware ended it -- nm_sd_keepalive;
      - DISARMs before every launch (52 82 / mount by name), before the BIOS hand-off and before the network screen
        (netgd-recv's write session ARMs by itself) -- nm_sd_end.
-   The menu never writes to the card (ngfs_mount_light: ngblk_readonly), so the end needs no Dreamcast reset.
+   The menu reads the card (ngfs_mount_light: ngblk_readonly) and writes only its settings file /NETGD/MENU.DAT
+   (nm_store.h, R277): a normal save rewrites 8 sectors of that file in place (no FAT or directory change), so the end needs
+   no Dreamcast reset; the first creation changes a directory once (the firmware forgets its maps at DISARM, b4_card.rs
+   sdw_after).  Writes only on FW_CAP_SDW, inside this armed session.
    Every step has a time limit: a failure is an error string for the "SD card not available" screen, never a hang. */
 #ifndef NM_SD_H
 #define NM_SD_H

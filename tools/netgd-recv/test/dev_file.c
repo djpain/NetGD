@@ -109,11 +109,16 @@ int ngdev_read(uint32_t lba, uint32_t n, void *buf)
     return 0;
 }
 
+int sim_wtrace;                     /* print "DEVW lba=<lba> n=<n>" for every write command (netgd-menu tests) */
+int sim_wrefuse;                    /* every write command fails (the device refuses it; reads still work) */
+
 int ngdev_write(uint32_t lba, uint32_t n, const void *buf)
 {
     static uint8_t tmp[256 * 512];
     uint32_t i;
     if (sim_dead || !img || n > 256 || (uint64_t)lba + sim_part_off + n > nsec || dev1_off()) return -1;
+    if (sim_wtrace) printf("DEVW lba=%u n=%u%s\n", (unsigned)lba, (unsigned)n, sim_wrefuse ? " refused" : "");
+    if (sim_wrefuse) return -1;
     if (!sim_session && !sim_part_off) sim_unsessioned_writes++;
     if (sim_session && sim_protect_lba &&
         (lba < sim_protect_lba ||                                           /* firmware F7 */

@@ -29,6 +29,8 @@ extern int sim_unsessioned_writes;  /* writes while no session was active */
 int sim_raw_read(uint32_t lba, uint32_t n, void *buf);  /* the card as it is (no flips, no counting); 0 ok */
 extern int sim_dev1_refused;        /* R215: device-1 I/O while NetGD b4 was not armed (refused) */
 extern int sim_dev1_silent;         /* ngdev_probe_slave fails even while armed */
+extern int sim_wtrace;              /* print DEVW for every write command */
+extern int sim_wrefuse;             /* every write command fails */
 
 /* firmware (fwctl_sim.c) */
 extern uint8_t sim_caps;            /* VERSION feature byte; default 7 */

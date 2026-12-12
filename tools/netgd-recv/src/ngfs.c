@@ -333,6 +333,77 @@ ng_err_t ngfs_mount_light(char *why, size_t whyn)
     return NG_OK;
 }
 
+static ng_err_t light_create_steps(const char *tmp, const char *final, const void *data, uint32_t size, uint32_t *lba)
+{
+    char dir[NG_PATH_BUF];
+    const char *slash = strrchr(tmp, '/');
+    ng_wfile_t *w;
+    static ng_wfile_t wf;
+    static uint8_t rb[512] __attribute__((aligned(32)));
+    FIL fp;
+    FRESULT r;
+    ng_err_t e;
+    int frag = 0;
+    uint32_t done;
+    if (!slash || (size_t)(slash - tmp) >= sizeof dir || !size) return NG_E_STATE;
+    memcpy(dir, tmp, (size_t)(slash - tmp));
+    dir[slash - tmp] = 0;
+    if (strlen(dir) > 3 && (r = (FRESULT)ngfs_mkdir_p(dir)) != FR_OK) return ngfs_map(r);
+    r = ngfs_unlink(tmp);
+    if (r != FR_OK && r != FR_NO_FILE) return ngfs_map(r);
+    phase("create-alloc");
+    if ((e = ngfs_alloc_file(tmp, size, 0, &frag)) != NG_OK) return e;
+    w = &wf;
+    if ((e = ngfs_wfile_open(w, tmp, size, 1)) != NG_OK) return e;
+    if (!w->contig) { ngfs_wfile_close(w); return NG_E_FRAG; }
+    phase("create-data");
+    e = ngfs_wfile_write(w, 0, data, size);
+    ngfs_wfile_close(w);
+    if (e != NG_OK) return e;
+    if (ngdev_flush()) return NG_E_IO;
+    /* read back through FatFs, the way the menu will read it */
+    if ((r = f_open(&fp, tmp, FA_READ)) != FR_OK) return ngfs_map(r);
+    for (done = 0; done < size;) {
+        UINT got = 0, want = size - done > 512 ? 512 : size - done;
+        r = f_read(&fp, rb, want, &got);
+        if (r != FR_OK || got != want || memcmp(rb, (const uint8_t *)data + done, want)) { f_close(&fp); return r != FR_OK ? ngfs_map(r) : NG_E_CRC; }
+        done += got;
+    }
+    f_close(&fp);
+    phase("create-old");
+    r = ngfs_unlink(final);
+    if (r != FR_OK && r != FR_NO_FILE) return ngfs_map(r);
+    phase("create-commit");
+    if ((e = ngfs_commit_ext(tmp, ext_of(tmp), ext_of(final))) != NG_OK) return e;
+    *lba = w->base_lba;
+    return NG_OK;
+}
+
+ng_err_t ngfs_light_create(const char *tmp, const char *final, const void *data, uint32_t size, uint32_t budget,
+                           uint32_t *lba)
+{
+    ng_err_t e;
+    uint32_t fr = 0, nx = 2, old_budget = ngfs_find_budget;
+    if (!g_mounted || !ngblk_readonly) return NG_E_STATE;          /* the light mount only */
+    ngblk_readonly = 0;
+    if (fsinfo_read(&fr, &nx) != 0) nx = 2;
+    lazy_begin(nx);                                                 /* the run table, lazily from the hint (as the fast mount) */
+    ngfs_find_budget = budget;
+    e = light_create_steps(tmp, final, data, size, lba);
+    ngfs_find_budget = old_budget;
+    if (g_fs.wflag) {                   /* a failed step left a dirty window: drop it (as a power cut would) - read-only again */
+        g_fs.wflag = 0;
+        e = e == NG_OK ? NG_E_IO : e;
+    }
+    g_fs.winsect = (LBA_t)0 - 1;
+    ngdev_flush();
+    runs_reset();
+    g_lazy = 0;
+    g_free_est = 0;
+    ngblk_readonly = 1;
+    return e;
+}
+
 void ngfs_unmount(void)
 {
     if (g_mounted) f_mount(NULL, "0:", 0);

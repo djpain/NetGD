@@ -107,7 +107,7 @@ RECV_EXE = os.path.join(RECV, "build", "test_host.exe" if os.name == "nt" else "
 
 MENU_SRCS = ["src/nm_text.c", "src/nm_slot.c", "src/nm_cfgparse.c", "src/nm_ipbin.c", "src/nm_list.c", "src/nm_input.c",
              "src/nm_screen.c", "src/nm_scan.c", "src/nm_launch.c", "src/nm_disc.c", "src/nm_art.c", "src/nm_gdtex.c", "src/nm_pvr.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "src/nm_ui.c",
-             "src/nm_netup.c", "src/nm_sd.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
+             "src/nm_netup.c", "src/nm_sd.c", "src/nm_store.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
 # the new look: the shared renderer and its font atlas (tools/netgd-ui)
 UI_SRCS = ["../netgd-ui/src/ui_render.c", "../netgd-ui/src/ui_tr.c", "../netgd-ui/src/ui_font_data.c"]
 # the netgd-recv core and its test doubles (a disk image file, a packet-level firmware model); never main.c, xport_pc.c,
@@ -716,9 +716,12 @@ class TestSdwArm(UiBase):
     def test_session_is_ended_before_the_launch(self):
         run = self.ui(self.games(), "scan D A t:2000", "--slots", "2,3", "--fwlist", "2,3", *self.B4)
         self.assertEqual(run.handoff, ["bios"], run.text)
-        self.assertEqual(self.sdw(run), [self.ARM, self.INFO, self.DISARM, "52 82 02 00 00 00 00 00 00 00 00 00"], run.text)   # 03 is the 2nd image (positional)
+        sdw = self.sdw(run)
+        # R277: the settings file's VERIFY (E0 12) comes before the DISARM; then 52 82 (03 is the 2nd image, positional)
+        self.assertEqual([sdw[0], sdw[1]] + sdw[-2:], [self.ARM, self.INFO, self.DISARM, "52 82 02 00 00 00 00 00 00 00 00 00"], run.text)
+        self.assertTrue(sdw[2:-2] and all(p.startswith("E0 12") for p in sdw[2:-2]), run.text)
         self.assertEqual((run.n("gdemu_mounts"), run.n("mounted"), run.n("mount_in_session"), run.n("session")), (1, 3, 0, 0))
-        self.assertEqual((run.n("dev1_refused"), run.n("cmd_writes")), (0, 0))
+        self.assertEqual(run.n("dev1_refused"), 0)
 
     def test_bios_hand_off_ends_the_session(self):
         run = self.ui(self.games(), "scan S A t:500", "--slots", "2,3", *self.B4)
@@ -791,14 +794,19 @@ class TestB4Positional(UiBase):
         self.assertIn("CRAZY TAXI", run.rows[2 + 13], run.text)
         self.assertEqual(self.mounts(run), ["52 82 0E 00 00 00 00 00 00 00 00 00"], run.text)
         self.assertEqual((run.n("mounted"), run.handoff), (15, ["bios"]))
-        self.assertEqual((run.n("mount_in_session"), run.n("dev1_refused"), run.n("cmd_writes")), (0, 0, 0))
+        # R277: the only writes are the settings file's, before the DISARM (TestSettings checks them)
+        self.assertEqual((run.n("mount_in_session"), run.n("dev1_refused")), (0, 0))
+        lines = run.text.splitlines()
+        devw = [i for i, l in enumerate(lines) if l.startswith("DEVW ")]
+        self.assertTrue(devw and devw[-1] < lines.index("FW E0 11 4E 47 53 57 00 00 00 00 00 00"), run.text)
 
     def test_four_digit_folder_and_cue_folder(self):
         img = self.users_card()
         run = self.launch(img, 17)                                                # 0151
         self.assertEqual(self.mounts(run), ["52 82 12 00 00 00 00 00 00 00 00 00"], run.text)
         self.assertEqual(run.n("mounted"), 151)
-        run = self.launch(img, 19)                                                # 174: a cue/bin folder
+        run = self.launch(self.users_card(), 19)                                  # 174: a cue/bin folder (a new card: the
+                                                                                  # first one keeps 0151 as the last game, R277)
         self.assertEqual(self.mounts(run), ["52 82 14 00 00 00 00 00 00 00 00 00"], run.text)
         self.assertEqual(run.n("mounted"), 174)
 
@@ -3259,6 +3267,7 @@ class TestDiscArtCore(Base):
         for name, files in cases.items():
             self.nopic(files, name)
 
+
     def test_steps_stay_small_on_a_big_track(self):
         # 40 MB before the picture: the memory io charges 1 unit per MiB walked; every step stays within NM_GT_UNITS
         p = self.pvr()
@@ -3485,6 +3494,236 @@ class TestEnglish(NetBase):
         self.push(srv, gdi2, "--slot", "1", "--mode", "overwrite", "--force")
         srv.finish(check=False)
         self.assertNotIn("NONASCII", srv.text, "\n".join(l for l in srv.text.splitlines() if l.startswith("NONASCII")))
+
+
+class TestSettings(UiBase):
+    """R277 (DC TOOLBOX plan stage 1): the settings on the card, /NETGD/MENU.DAT (nm_store.h).  8 KiB, one extent, two 4 KiB
+    slots.  A launch from the list keeps the folder; the next start puts the cursor on it.  Only a firmware with FW_CAP_SDW
+    writes, inside its armed session: ARM ... write, read back, VERIFY ... DISARM, then 52 82.  The first save creates the
+    file (MENU.TMP, renamed in one sector write); later saves write only the older slot's 8 sectors in place."""
+    B4 = ("--caps", "48", "--slots", "2,3,4", "--fwlist", "2,3,4")
+    ARM = "E0 10 4E 47 53 57 2C 01 00 00 00 00"
+    DISARM = "E0 11 4E 47 53 57 00 00 00 00 00 00"
+
+    def lib(self, extra=None, name="card.img", cluster=512):
+        files = {"/02/DISC.GDI": GDI3, "/03/DISC.CDI": b"cdi", "/03/NAME.TXT": b"Third\r\n", "/04/DISC.GDI": GDI3}
+        files.update(extra or {})
+        return self.card(files, name=name, cluster=cluster)
+
+    @staticmethod
+    def store(run):
+        m = re.findall(r"^STORE (.*)$", run.text, re.M)
+        if not m:
+            return {}
+        line = m[-1]
+        head, _, why = line.partition(" why=")
+        d = dict(re.findall(r"(\w+)=(\S*)", head))
+        d["why"] = why
+        return d
+
+    def launch(self, img, downs, *opts, caps=None):
+        script = " ".join(["scan"] + ["D"] * downs + ["A", "t:2000"])
+        return self.ui(img, script, *(caps or self.B4), *opts)
+
+    def menu_file(self, img):
+        fc = fatcheck.Fat32(img)
+        f = fc.files.get("/NETGD/MENU.DAT")
+        return fc, f
+
+    def fresh(self, img, *opts):
+        """a new start on the same card: the list, the store's view of the file"""
+        return self.ui(img, "scan dump store", *(opts or self.B4))
+
+    def copy(self, img, name):
+        dst = os.path.join(self.work, name)
+        shutil.copyfile(img, dst)
+        return dst
+
+    def test_first_launch_creates_the_file_in_order(self):
+        img = self.lib()
+        run = self.launch(img, 1)                                               # 03
+        self.assertEqual(run.handoff, ["bios"], run.text)
+        st = self.store(run)
+        self.assertEqual((st["mode"], st["creates"], st["fails"], st["last"]), ("2", "1", "0", "03"), run.text)
+        # the order on the wire: ARM (boot), every write and the VERIFY of the new file, DISARM, then 52 82
+        lines = run.text.splitlines()
+        idx = lambda pred: [i for i, l in enumerate(lines) if pred(l)]
+        arm, devw = idx(lambda l: l == "FW " + self.ARM), idx(lambda l: l.startswith("DEVW "))
+        ver, dis = idx(lambda l: l.startswith("FW E0 12")), idx(lambda l: l == "FW " + self.DISARM)
+        mnt = idx(lambda l: l.startswith("FW 52 82"))
+        self.assertTrue(arm and devw and ver and dis and mnt, run.text)
+        self.assertTrue(arm[0] < devw[0] and devw[-1] < ver[0] < dis[0] < mnt[0], run.text)
+        self.assertEqual(len(dis), 1)
+        self.assertEqual((run.n("mounted"), run.n("mount_in_session"), run.n("dev1_refused")), (3, 0, 0))
+        fc, f = self.menu_file(img)
+        self.assertEqual(fc.errors, [])
+        self.assertEqual(fc.lost_clusters(), 0)
+        self.assertIsNotNone(f, sorted(fc.files))
+        self.assertEqual((f["size"], fc.runs("/NETGD/MENU.DAT")), (8192, 1))
+        self.assertNotIn("/NETGD/MENU.TMP", fc.files)
+        data = fc.read_file("/NETGD/MENU.DAT")
+        self.assertEqual(data[:4], b"NGMS")
+        self.assertEqual(data[4096:], bytes(4096))                              # slot 1 empty until the next save
+        self.assertIn(b"03\0", data[20:40])
+
+    def test_cursor_on_the_last_game_after_a_restart(self):
+        img = self.lib()
+        self.launch(img, 2)                                                     # 04
+        run = self.fresh(img)
+        self.assertEqual(run.head["cursor"], "2", run.text)
+        self.assertTrue(run.rows[2 + 2].startswith(">0004"), "\n".join(run.rows))
+        self.assertEqual(self.store(run)["last"], "04")
+        self.assertEqual(run.n("cmd_writes"), 0, run.text)                      # a start reads only
+        # an older firmware (no FW_CAP_SDW) reads it too
+        run = self.fresh(img, "--slots", "2,3,4")
+        self.assertEqual(run.head["cursor"], "2", run.text)
+        self.assertEqual(self.store(run)["mode"], "1")                          # RAM only
+        # the folder is gone: row 0 (the same file on a card without 04)
+        fc, f = self.menu_file(img)
+        img2 = self.card({"/02/DISC.GDI": GDI3, "/03/DISC.CDI": b"cdi", "/NETGD/MENU.DAT": fc.read_file("/NETGD/MENU.DAT")},
+                         name="gone.img")
+        run = self.fresh(img2)
+        self.assertEqual(run.head["cursor"], "0", run.text)
+        self.assertEqual(self.store(run)["mode"], "2", run.text)                # the file is still usable
+
+    def test_later_saves_write_one_slot_in_place_and_nothing_else(self):
+        img = self.lib()
+        self.launch(img, 1)                                                     # creates: slot 0 = 03
+        fc, f = self.menu_file(img)
+        lba = fc.data_lba + (f["first"] - 2) * fc.spc
+        before = open(img, "rb").read()
+        run = self.launch(img, 1)                                               # the cursor is on 03: D = 04
+        self.assertEqual(self.store(run)["last"], "04", run.text)
+        devw = [l for l in run.text.splitlines() if l.startswith("DEVW ")]
+        self.assertEqual(devw, ["DEVW lba=%d n=8" % (lba + 8)], run.text)       # slot 1, one command
+        after = open(img, "rb").read()
+        diff = [i // 512 for i in range(0, len(before), 512) if before[i:i + 512] != after[i:i + 512]]
+        self.assertTrue(diff and all(lba + 8 <= d < lba + 16 for d in diff), diff)   # no FAT, no directory sector
+        self.assertEqual(self.fresh(img).head["cursor"], "2")
+        run = self.launch(img, 0, )                                             # 04 again: nothing changes, nothing written
+        self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], [], run.text)
+        self.assertEqual(run.handoff, ["bios"])
+        run = self.ui(img, "scan U U A t:2000", *self.B4)                       # 02: back to slot 0
+        self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], ["DEVW lba=%d n=8" % lba], run.text)
+        st = self.store(self.fresh(img))
+        self.assertEqual((st["last"], st["slot"], st["seq"]), ("02", "0", "3"))
+        fc, f = self.menu_file(img)
+        self.assertEqual((fc.errors, fc.lost_clusters()), ([], 0))
+
+    def test_language_is_kept(self):
+        img = self.lib()
+        run = self.ui(img, "scan X A X X dump B dump", *self.B4)                # auto -> Japanese -> English, B leaves
+        self.assertIn("Language      English", NL.join(run.screens[0][1]))
+        self.assertIn("Settings      kept on the SD card", NL.join(run.screens[0][1]))
+        st = self.store(run)
+        self.assertEqual((st["lang"], st["creates"], st["mode"]), ("2", "1", "2"), run.text)
+        run = self.ui(img, "scan X A dump", *self.B4)
+        self.assertIn("Language      English", NL.join(run.rows))
+        self.assertEqual(run.n("cmd_writes"), 0)
+        # the Information screen of an older firmware says it is not kept
+        run = self.ui(img, "scan X A dump", "--slots", "2,3,4")
+        self.assertIn("Settings      not kept (firmware cannot write SD)", NL.join(run.rows))
+        self.assertIn("Language      English", NL.join(run.rows))           # read, though
+
+    def test_gdmenu_from_the_toolbox_does_not_change_the_last_game(self):
+        files = {"/01/GDMENU.CDI": cdi35("GDMENU"), "/02/DC-Toolbox.cdi": cdi35("DC TOOLBOX"), "/02/name.txt": b"DC TOOLBOX\r\n",
+                 "/02/NETGD-MGR.TAG": TestToolboxDisc.TAG, "/03/DISC.GDI": GDI3, "/04/DISC.GDI": GDI3}
+        img = self.card(files)
+        old = self.exe
+        self.exe = EXE_TB
+        try:
+            run = self.ui(img, "scan D A t:2000", "--caps", "48", "--slots", "1,2,3,4", "--fwlist", "1,2,3,4")
+            self.assertEqual(self.store(run)["last"], "04", run.text)
+            run = self.ui(img, "scan X D D D A t:2000", "--caps", "48", "--slots", "1,2,3,4", "--fwlist", "1,2,3,4")
+            self.assertIn("FW 52 82 01 00", run.text)                           # GDmenu started
+            self.assertEqual([l for l in run.text.splitlines() if l.startswith("DEVW ")], [], run.text)
+            run = self.ui(img, "scan dump store", "--caps", "48", "--slots", "1,2,3,4", "--fwlist", "1,2,3,4")
+            self.assertEqual(self.store(run)["last"], "04", run.text)
+        finally:
+            self.exe = old
+
+    def test_old_firmware_writes_nothing_and_still_launches(self):
+        img = self.lib()
+        run = self.launch(img, 1, caps=("--slots", "2,3,4"))
+        self.assertEqual(run.handoff, ["bios"], run.text)
+        self.assertEqual((run.n("cmd_writes"), run.n("gdemu_mounts")), (0, 1))
+        self.assertEqual(self.store(run)["mode"], "1")
+        self.assertNotIn("/NETGD/MENU.DAT", fatcheck.Fat32(img).files)
+        # NetGD b4 without SDW never gets here (no SD), a stock GDEMU sends nothing but 52 00
+        run = self.launch(img, 0, caps=("--stock",))
+        self.assertEqual(run.n("cmd_writes"), 0)
+
+    def test_write_refused_still_launches(self):
+        img = self.lib()
+        run = self.launch(img, 1, "--wrefuse")                                  # creation refused
+        self.assertEqual(run.handoff, ["bios"], run.text)
+        st = self.store(run)
+        self.assertEqual((st["mode"], st["fails"]), ("4", "1"), run.text)
+        self.assertEqual(run.n("mounted"), 3)
+        lines = run.text.splitlines()
+        self.assertLess(lines.index("FW " + self.DISARM), [i for i, l in enumerate(lines) if l.startswith("FW 52 82")][0])
+        fc, f = self.menu_file(img)
+        self.assertEqual((fc.errors, f), ([], None))
+        # with the file there: the in-place write refused, the old value stays, the launch goes on
+        self.launch(img, 1)                                                     # 03 saved
+        run = self.launch(img, 1, "--wrefuse")                                  # 04 refused
+        self.assertEqual(run.handoff, ["bios"], run.text)
+        self.assertEqual(run.n("mounted"), 4)
+        self.assertEqual(self.store(self.fresh(img))["last"], "03")
+        run = self.ui(img, "scan X A X B A dump", *self.B4, "--wrefuse")       # a new language, its save refused
+        self.assertIn("Settings      not kept (SD card write failed)", NL.join(run.rows), run.text)
+
+    def test_power_cut_at_every_sector_of_a_save(self):
+        img0 = self.lib()
+        self.launch(img0, 1)                                                    # the file holds 03
+        ref = self.launch(self.copy(img0, "ref.img"), 1)                        # 04: how many sectors a save writes
+        total = ref.n("sector_writes")
+        self.assertEqual(total, 8, ref.text)
+        for k in range(total + 1):
+            img = self.copy(img0, "cut.img")
+            run = self.launch(img, 1, "--cut", str(k))
+            self.assertEqual(run.handoff, ["bios"], "cut %d: the launch must go on\n%s" % (k, run.text))
+            fc = fatcheck.Fat32(img)
+            self.assertEqual((fc.errors, fc.lost_clusters()), ([], 0), "cut %d" % k)
+            st = self.store(self.fresh(img))
+            self.assertIn(st["last"], ("03", "04"), "cut %d: %s" % (k, st))
+            if k == total:
+                self.assertEqual(st["last"], "04")
+            self.assertEqual(st["mode"], "2", "cut %d" % k)
+
+    def test_power_cut_at_every_sector_of_the_creation(self):
+        for cluster in (512,):                  # 16 clusters a file (FAT32 needs 65525 clusters: no 32 KiB card this small)
+            img0 = self.lib(name="c%d.img" % cluster, cluster=cluster)
+            ref = self.launch(self.copy(img0, "ref.img"), 1)
+            total = ref.n("sector_writes")
+            self.assertGreater(total, 16, ref.text)
+            others = {p: v["size"] for p, v in fatcheck.Fat32(img0).files.items()}
+            maxlost = 8192 // cluster + 1                                       # the file's clusters and /NETGD's
+            for k in range(total + 1):
+                img = self.copy(img0, "cut.img")
+                run = self.launch(img, 1, "--cut", str(k))
+                self.assertEqual(run.handoff, ["bios"], "cut %d: the launch must go on\n%s" % (k, run.text))
+                fc = fatcheck.Fat32(img)
+                self.assertEqual(fc.errors, [], "cluster %d cut %d" % (cluster, k))
+                self.assertLessEqual(fc.lost_clusters(), maxlost, "cluster %d cut %d" % (cluster, k))
+                for p, size in others.items():
+                    self.assertEqual(fc.files.get(p, {}).get("size"), size, "cut %d: %s" % (k, p))
+                f = fc.files.get("/NETGD/MENU.DAT")
+                st = self.store(self.fresh(img))
+                if f is None:
+                    self.assertEqual((st["mode"], st["last"]), ("3", "-"), "cut %d: %s" % (k, st))
+                else:                                                           # visible = whole and valid
+                    self.assertEqual((f["size"], fc.runs("/NETGD/MENU.DAT")), (8192, 1), "cut %d" % k)
+                    self.assertEqual((st["mode"], st["last"]), ("2", "03"), "cut %d: %s" % (k, st))
+                if k == total:
+                    self.assertIsNotNone(f)
+                # the next start saves normally on what the cut left (an old MENU.TMP is replaced)
+                run = self.launch(img, 2)
+                self.assertEqual(self.store(run)["fails"], "0", "cut %d: %s" % (k, run.text))
+                fc = fatcheck.Fat32(img)
+                self.assertEqual(fc.errors, [], "cut %d after recovery" % k)
+                self.assertNotIn("/NETGD/MENU.TMP", fc.files)
+                self.assertEqual(self.store(self.fresh(img))["last"], "04", "cut %d after recovery" % k)
 
 
 if __name__ == "__main__":

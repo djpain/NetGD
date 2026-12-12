@@ -4139,6 +4139,32 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 信頼度：KOS のソース・ホスト試験・ビルドは確認済み。実機は未確認。
 - Opus による検証：自分の実装。独立のレビューは受けていない。
 
+### R277 DC TOOLBOX 段階 1：SD カードの設定ファイルと「最後に遊んだゲーム」（Opus）
+
+- 日付：2026-12-13。担当：Opus（設計の詰め・実装・ホスト試験・ビルド・文書）。ブランチ feat/ui-a（0649f2a31 から、push しない）。実機・SD カード・E: には触れていない。R276 は VMU のブランチが使う。
+- 問い：DC TOOLBOX の計画の段階 1。SD に小さな設定の置き場を作り、一覧から起動したゲームを覚えて、電源を入れ直したらカーソルをそこに置く。言語の選択（R275）も同じ所に覚える。メニューは今まで SD に一切書かなかった（R237）ので、安全の決まりを崩さずに書く範囲を最小にする。
+- 調べたこと（コード）：
+  - ファームの SD 書き込みセッション（`mcu/netgd/src/b4_sdw.rs`・`b4_card.rs`・`b4_srv.rs`、R215／R216／R218）：ARM の間デバイス 1 はカード全体、許可リストは MBR と隙間・VBR と控え・ボリュームの外・`NETGD.BIT`・`NETGD.OGF`・マウント中のイメージ（`sdw_prot`）。`/NETGD/MENU.DAT` はどれにも当たらない。DISARM・タイムアウト・DC リセットで `sdw_after`（窓・音声・地図を捨てる）なので、書いた後の `52 82` はカードを読み直す。ARM 中は `52 82`／`52 81` を断る（R237）→ 書き込みは DISARM の前、`52 82` の前に済ませる。
+  - 受信コア（`tools/netgd-recv`）：軽いマウント（`ngfs_mount_light`、`ngblk_readonly`）、直接書き（`ngfs_wfile_*`、連続の確認 `check_contiguous`）、1 セクタの確定（`ngfs_commit_ext`）、連続領域の遅延走査と上限（`lazy_begin`・`ngfs_find_budget`、R217／R231）。FatFs の `f_rename` は新しい項目を書いてから古い項目を消すので、2 つが別のセクタにあると間の電源断で 2 つの名前が同じクラスタを指す（交差）→ 使わない。
+- 結論（実装）：
+  - 新しい `tools/netgd-menu/src/nm_store.{h,c}`。ファイル `/NETGD/MENU.DAT`：8 KiB 固定、1 つの連続領域、4 KiB の枠 2 つ（0・4096）。枠：`"NGMS"`、版 u16 = 1、ヘッダ長 u16 = 20、seq u32、長さ u32、CRC-32（ヘッダ 16 B＋中身）。中身（版 1）：並べ方 u8・言語 u8・お気に入りの数 u16・最後のフォルダ名・最後のディスクのフォルダ名・お気に入りのフォルダ名×n（NUL 終わり、名前だけ。番号の位置や一覧の位置は書かない）、その後ろは後の段階の欄（版 1 のメニューも書き直すときに残す）、枠の残りは 0。読み：正しい枠のうち seq が大きい方（直列比較）、無ければ既定。最新の枠が新しい版なら書かない（`NM_STORE_NEWER`）。お気に入りは 128 件まで（30 字なら 128 件入る。入らなければ切らずに保存しない）。
+  - 普段の保存（`nm_store_save`）：FAT もディレクトリも変えない。古い方の枠の 8 セクタだけをファイルの場所へ直接（`write_slot`：メニューが `ngblk_readonly` を外す唯一の所）、`ngdev_flush`、読み戻して比較、さらにファームの VERIFY（`E0 12`）の CRC-32 を比較。値が変わっていなければ何も書かない（カードに値が無く既定のままなら、ファイルも作らない）。
+  - 最初の 1 回（`ngfs_light_create`、`ngfs.c` に追加）：`/NETGD` が無ければ作る → 古い `MENU.TMP` を消す → `MENU.TMP` を FSInfo の次の空きから連続に確保（`lazy_begin` と `ngfs_find_budget` = 512 FAT セクタ、全走査はしない）→ 直接書く → FatFs で読み戻して比較 → 古い `MENU.DAT`（大きさ違い・断片）を消す → `ngfs_commit_ext` の 1 セクタの書き換えで拡張子を `DAT` に。中で `ngblk_readonly` を外し、どの出口でも戻す（汚れた窓は捨てる）。できなければ保存しないだけ（その起動の間は書かない）。
+  - 書くのは `FW_CAP_SDW` のファームだけ（nm_sd の ARM 方式）。順番：ARM（起動時）→ 書き込み・読み戻し・VERIFY → DISARM → `52 82`。`52 82` の後（rstgrace の 8 s の窓）には何も足していない。古いファーム（F6 など、SDW なし）は読むだけ（カーソルと言語は戻るが RAM だけ）、純正 GDEMU は SD に触らない。失敗・拒否は覚えるだけで起動はそのまま進む（普段は 8 セクタの書き込み 1 回・読み 1 回・VERIFY 1 回）。
+  - 画面：起動時に読み、言語を戻し、一覧の最初の走査の後でカーソルを最後のフォルダに（無ければ 0 行目。後の走査で項目が消えても `cursor_folder` で追う）。一覧からの起動で最後のフォルダを書く（`launch_folder(ui, 1)`、位置の確認が通った後・`nm_launch_begin` の前）。Tools の「GDmenu」は `launch_folder(ui, 0)` で最後のゲームを変えない。情報画面を B で出るとき言語を保存。情報画面の 12 行目 `Settings      kept on the SD card` ／ `not kept (firmware cannot write SD)` ／ `not kept (SD card write failed)` ／ `not kept (SD card read error)` ／ `not kept (file of a newer menu)`（日本語の訳は `nm_view.c`。フォントに「存」「設」を足した：`gen_font.py`）。転送画面の後はファイルの場所だけ読み直す。
+  - R275 の「覚えない」を改めた：`nm_ui.h` の注釈、`README_ja.md`、設計 `menu-app.md` §18（新設）、`nm_sd.h`・`ngfs.h` の「書かない」の注釈。
+- 試験（ホスト）：
+  - netgd-menu 196 件 OK（+10）。`selftest` に U13（枠の往復、ヘッダと中身の 1 ビット化けはすべて検出、0 の残りの化け、空・0xFF の枠、128 件のお気に入り、入らないときは -1、後の段階の欄を保つ、seq の選択と一周、新しい版は書かず古い枠を読む）。`TestSettings` 9 件：最初の起動でファイルができ、順番が ARM → `DEVW`（書き込み）→ VERIFY → DISARM → `52 82`、FAT の検査に誤りなし・失われたクラスタ 0・`MENU.TMP` が残らない・連続 1 本・8192 B／新しい起動でカーソルが最後のゲーム（古いファームでも読む）、フォルダが無ければ 0 行目／2 回目からの保存は 8 セクタの書き込みコマンド 1 つだけで、イメージの差分はその 8 セクタだけ（FAT・ディレクトリは不変）、同じゲームなら書かない、枠が交互／言語が残る、古いファームの情報画面は not kept／Toolbox の「GDmenu」は最後のゲームを変えない／古いファーム・純正 GDEMU は書かずに起動／書き込みの拒否（作成時・普段）でも起動し、値は前のまま、情報画面は write failed／**電源断の総当たり**：保存の 8 セクタの全位置（0〜8）で起動は続き、FAT の誤りなし・失われたクラスタ 0、新しい起動の値は前か新しいか、最後まで書けば新しい値。作成の全位置（クラスタ 512 B、27 セクタ、0〜27）で、FAT の誤りなし、失われたクラスタはファイルと `/NETGD` の分まで、他のファイルは不変、見える `MENU.DAT` は必ず 8192 B・1 本・正しい値、続く普通の起動で必ず保存でき（残った `MENU.TMP` は作り直す）、FAT の誤りなし。32 KiB クラスタはこの大きさのカードでは FAT32 にならないので試していない（ファイルは 1 クラスタになり、512 B の場合の一部）。
+  - 既存の試験の期待を直した：`TestSdwArm.test_session_is_ended_before_the_launch`（ARM・INFO の後に VERIFY、DISARM、`52 82`）、`TestB4Positional`（書き込みは DISARM の前だけ、2 回目の起動は新しいカードで）。
+  - netgd-recv 67 件 OK、netgd-t2 46 件 OK、netgd-mgr unit 552・store 27・fuzz・HTTP 54 件 OK（skip 1）。netgd-mgr の長い電源断の試験（約 40 分、`make powercut`）は回していない（`ngfs.c` は関数の追加だけ、`dev_file.c` は既定で働かない印の追加だけ）。`gen_font.py --check` OK。警告 0（ホストは `-Werror`）。
+- ビルド（DreamSDK、`tools/netgd-menu` で `make -C ../netgd-mgr clean && make -C ../netgd-mgr`、`make tools-bins`、`make clean && make`、`make toolsdisc`、`make -C ../netgd-t2 clean && make -C ../netgd-t2`）：警告 0。
+  - `DC-Toolbox.cdi`（5,539,625 B）sha256 `6e503b7a5a432bec6dc33c642951fd2199e718996ab30ba408048e41fe62ec06`（`build/sd/dc-toolbox/` の写しも同じ）。SD には入れていない。後のコミット（下の追記、`nm_gdtex.c` の修正）の前のソースで作ったもの。
+  - `netgd-menu.elf` `4cc7c46a…`、`netgd-tools.elf` `8f96e583…`、`NGMGR.BIN` 747,636 B `f310107c…`、`netgd-mgr.elf` `2616ef92…`、`netgd-t2.elf` `a8b3f424…`。
+- 確かめていないこと（推測のまま）：実機での書き込み（b4 の ARM 中の 8 セクタの書き込みと VERIFY、最初の作成の時間：最悪で FAT 512 セクタ×2 回の読み＝約 0.6 s の見込み、`/NETGD` が無いカードでの `f_mkdir` の空き探しは上限なし）、引き渡し・再起動の後にファイルが正しく残ること、カードを PC の chkdsk で見て問題がないこと、実機での電源断。
+- 信頼度：ファームの規則はコードで確認（一次資料）。ホスト試験・ビルドは確認済み。実機は未確認。
+- Opus による検証：自分の実装。独立のレビューは受けていない（別のエージェントが 0649f2a31 までをレビュー中）。
+- 関連：`tools/netgd-menu/src/{nm_store.h,nm_store.c,nm_ui.c,nm_ui.h,nm_view.c,nm_sd.h}`、`tools/netgd-menu/{Makefile,Makefile.host,README_ja.md}`、`tools/netgd-menu/test/{menu_host.c,run_tests.py}`、`tools/netgd-recv/src/{ngfs.c,ngfs.h}`、`tools/netgd-recv/test/{dev_file.c,simdisk.h}`、`tools/netgd-ui/src/ui_font_data.c`、`docs/design/menu-app.md` §18。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4248,3 +4274,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-12 | DC TOOLBOX と SD / VMU Manager の画面を案 A にした：共通の描画 `tools/netgd-ui`、Noto Sans JP（SIL OFL）から作ったフォント、中核の文字の表は正のまま、ビューはそこから作る（R273） | 利用者が案 A を選んだ。中核とホスト試験を変えずに見た目だけ変えられる。表に無い文は英語で出るので情報が落ちない | 利用者（案の選択）、Opus（実装。実機未確認） |
 | 2026-12-13 | DC TOOLBOX の一覧の絵に、`NETGD.ART` が無ければイメージの `0GDTEX.PVR` を出す（GDI／CDI／CUE、PVR の主な形式、1 フレーム 16 セクタまで、シークは 1 クラスタずつ）（R274） | 利用者がゲームの絵を求めた。GDmenu と同じ絵。一覧の速さを守るため読みの量を数えて分け、どこで止めてもよい形にした | 利用者（要望）、Opus（実装。実機未確認） |
 | 2026-12-13 | 新しい画面の言語：既定は本体の言語の設定に従う自動（日本語のときだけ日本語、読めなければ英語）、DC TOOLBOX の情報画面の X で 自動／日本語／English（覚えない）、Manager は本体の設定だけ（R275） | 利用者の指示。英語は中核の文そのままなので必ず全部ある。覚えるには SD か VMU へ書くことになり、書かない方針を守る | 利用者（指示）、Opus（実装。実機未確認） |
+| 2026-12-13 | メニューの設定（最後に遊んだゲーム・言語、後の段階の並べ方・お気に入り・最後のディスク）を SD の `/NETGD/MENU.DAT`（8 KiB、連続 1 本、4 KiB の枠 2 つ、名前で覚える）に置く。普段は古い枠の 8 セクタだけを直接書き、読み戻しと VERIFY で確かめる。作成は 1 回だけ `MENU.TMP` → 1 セクタで改名。`FW_CAP_SDW` の ARM 中だけ、`52 82` の前。R275 の「言語は覚えない」を改める（R277） | DC TOOLBOX の計画の段階 1（利用者の指示）。FAT・ディレクトリを普段は変えないので電源断でも前の値が残り、ファームの見方も変わらない。`f_rename` は間の電源断で交差が起きうるので使わない。VMU は使わない | 利用者（指示・設計）、Opus（実装。実機未確認） |

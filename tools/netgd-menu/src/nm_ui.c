@@ -87,6 +87,7 @@ void nm_ui_init(nm_ui_t *ui)
     ui->controller = 1;
     nm_input_init(&ui->in);
     nm_art_init(&ui->art);
+    nm_store_init(&ui->store);
     nm_ini_defaults(&ui->ini);
     nm_screen_clear(&ui->scr);
 }
@@ -244,6 +245,8 @@ static void draw_info(nm_ui_t *ui)
     nm_screen_printf(&ui->scr, 11, 1, NM_ATTR_NORMAL, "Language      %s",
                      ui->lang_mode == NM_LANG_JA ? "Japanese" : ui->lang_mode == NM_LANG_EN ? "English" :
                      ui->console_lang == 1 ? "auto (Japanese)" : "auto (English)");
+    /* R277: whether the language and the last game survive a restart (the settings store, nm_store.h) */
+    nm_screen_printf(&ui->scr, 12, 1, NM_ATTR_NORMAL, "Settings      %s", nm_store_status(&ui->store));
     draw_status(ui, NM_ATTR_NORMAL);
 }
 
@@ -344,11 +347,35 @@ static void boot_work(nm_ui_t *ui)
     if (nm_sd_open(&ui->sd, nm_plat_millis(), why, sizeof why) != 0) { to_nosd(ui, why); return; }
     if (ngfs_mount_light(why, sizeof why) != NG_OK) { nm_sd_end(&ui->sd); to_nosd(ui, why); return; }
     ui->sd_mounted = 1;
+    /* R277: the settings (read on every NetGD; written later only with FW_CAP_SDW) */
+    nm_store_load(&ui->store, ui->sd.mode == NM_SD_ARM, 0);
+    ui->lang_mode = ui->store.cur.lang <= NM_LANG_EN ? ui->store.cur.lang : NM_LANG_AUTO;
     start_scan(ui);
+    /* the cursor on the last game started (by its folder name; gone: row 0).  The scan's later removals keep it there
+       through cursor_folder (relocate_cursor). */
+    if (ui->state == NM_S_LIST && ui->store.cur.last_folder[0]) {
+        int i = nm_list_find_folder(&ui->list, ui->store.cur.last_folder);
+        if (i >= 0) {
+            ui->cursor = i;
+            fix_view(ui);
+            remember_cursor(ui);
+        }
+    }
+}
+
+/* R277: write the settings if they changed (the card mounted light and, b4, armed).  A failure is only remembered
+   (nm_store: no more writes this start, the Information screen says so); nothing waits for it. */
+static void settings_save(nm_ui_t *ui)
+{
+    if (!ui->sd_mounted) return;
+    nm_art_cancel(&ui->art);                                        /* no file of the light mount open while it writes */
+    ui->store.cur.lang = (uint8_t)ui->lang_mode;
+    nm_store_save(&ui->store);
 }
 
 /* The light mount goes and the card is given back (b4: DISARM), without I/O to the card: before a launch, the BIOS, the
-   network screen.  The menu never wrote, so the firmware's view of the card is still right (no reset needed). */
+   network screen.  The menu writes only its settings file in place (R277, nm_store.h), so the firmware's view of the card is
+   still right (no reset needed). */
 static void sd_release(nm_ui_t *ui)
 {
     nm_art_cancel(&ui->art);
@@ -395,7 +422,7 @@ static void enter_handoff(nm_ui_t *ui, const char *msg, int target)
     ui->state = NM_S_HANDOFF;
 }
 
-static void launch_folder(nm_ui_t *ui);
+static void launch_folder(nm_ui_t *ui, int remember);
 
 static void begin_launch(nm_ui_t *ui)
 {
@@ -406,12 +433,12 @@ static void begin_launch(nm_ui_t *ui)
     snprintf(ui->dlg_folder, sizeof ui->dlg_folder, "%s", g->folder);
     if (g->state == NM_ST_EMPTY) { show_dialog(ui, NM_DLG_NOIMAGE); return; }
     if (g->state == NM_ST_PARTIAL) { show_dialog(ui, NM_DLG_INCOMPLETE); return; }
-    launch_folder(ui);
+    launch_folder(ui, 1);
 }
 
 /* The mount and the hand-off of dlg_number / dlg_folder (a game of the list, or GDmenu's folder 01 from the Tools menu):
-   the same steps for both. */
-static void launch_folder(nm_ui_t *ui)
+   the same steps for both.  remember: a game of the list, kept as the last game (R277); GDmenu's folder 01 is not. */
+static void launch_folder(nm_ui_t *ui, int remember)
 {
     unsigned number = ui->dlg_number;
     const char *folder = ui->dlg_folder;
@@ -423,6 +450,11 @@ static void launch_folder(nm_ui_t *ui)
         int r = number ? nm_fw_position(number, folder, &ui->fw_pos) : 0;
         if (!number || r != NM_FWPOS_OK) { ui->fw_pos_err = r; ui->fw_pos = 0; show_dialog(ui, NM_DLG_NOPOS); return; }
     }
+    /* R277: the settings first, while the card is still mounted and (b4) armed: ARM ... write, read back, VERIFY ... DISARM,
+       then `52 82`.  `52 82` may start rstgrace's 8 s reboot window, so nothing new comes after it; a failed or refused
+       write only leaves the settings unsaved (bounded: one 8-sector write, its read-back, one VERIFY). */
+    if (remember) snprintf(ui->store.cur.last_folder, sizeof ui->store.cur.last_folder, "%s", folder);
+    settings_save(ui);
     /* The restart hand-off (arch_reboot) stops nothing in the hardware, and leaving the transfer screen (net_close) only
        stops serving: the KOS network and the BBA (RX thread, its G2 interrupt) are still running.  Stop them now, before
        `52 82`, so that it stays outside rstgrace's 8 s, as netgd-mgr's "back" does (mgr_plat_back_netdown).  From here the
@@ -807,6 +839,7 @@ static void net_close(nm_ui_t *ui)
     }
     if (sd_remount(ui) != 0) return;
     ui->msg[0] = 0;
+    nm_store_load(&ui->store, ui->sd.mode == NM_SD_ARM, 1);        /* R277: where the file is now (the settings stay) */
     start_scan(ui);
     if (closed_anyway) set_msg(ui, "The end command failed, but the session is closed", 6000);
 }
@@ -1089,7 +1122,7 @@ static void gdmenu_choose(nm_ui_t *ui)
     ui->dlg_number = 1;
     snprintf(ui->dlg_folder, sizeof ui->dlg_folder, "%s", ui->scan.slot1);
     ui->msg[0] = 0;
-    launch_folder(ui);
+    launch_folder(ui, 0);                            /* GDmenu: not the "last game" (R277) */
 }
 
 static void tools_frame(nm_ui_t *ui)
@@ -1170,7 +1203,10 @@ void nm_ui_step(nm_ui_t *ui)
         break;
 
     case NM_S_INFO:
-        if ((ui->events & NM_BTN_B) || stuck_back(ui)) ui->state = NM_S_TOOLS;     /* back to the Tools menu (X) */
+        if ((ui->events & NM_BTN_B) || stuck_back(ui)) {
+            settings_save(ui);                                      /* R277: a new language is kept (written only if changed) */
+            ui->state = NM_S_TOOLS;                                 /* back to the Tools menu (X) */
+        }
         else if (ui->events & NM_BTN_A) ui->handoff_mode = ui->handoff_mode == NM_HANDOFF_REBOOT ? NM_HANDOFF_BIOS : NM_HANDOFF_REBOOT;
         else if (ui->events & NM_BTN_X) ui->lang_mode = (ui->lang_mode + 1) % 3;      /* auto -> 日本語 -> English */
         scan_frame(ui);

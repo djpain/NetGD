@@ -151,6 +151,13 @@ static const ui_tr_t TR[] = {
     { "auto (English)", "自動（English）" },
     { "Japanese", "日本語" },
     { "English", "English" },
+    /* the settings store (R277) */
+    { "kept on the SD card", "SD カードに保存します" },
+    { "not kept (firmware cannot write SD)", "保存しません（ファームが SD に書けません）" },
+    { "not kept (file of a newer menu)", "保存しません（新しい版のメニューのファイル）" },
+    { "not kept (SD card write failed)", "保存しません（SD への書き込みに失敗）" },
+    { "not kept (SD card read error)", "保存しません（SD の読み取りエラー）" },
+    { "not kept (no SD card)", "保存しません（SD カードなし）" },
 };
 
 /* the labels of "label  value" rows (Information, the Tools details) */
@@ -167,6 +174,7 @@ static const ui_tr_t KV[] = {
     { "Built-in", "内蔵" },
     { "Folder", "フォルダ" },
     { "Language", "言語" },
+    { "Settings", "設定" },
 };
 
 /* replaced wherever they appear (after the pieces) */
