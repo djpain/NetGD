@@ -4230,6 +4230,28 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 関連：`tools/netgd-menu/src/{nm_order.h,nm_order.c,nm_ipbin.h,nm_ipbin.c,nm_scan.c,nm.h,nm_ui.c,nm_ui.h,nm_view.c}`、`README_ja.md`、`test/{menu_host.c,run_tests.py}`、`tools/netgd-ui/src/ui_font_data.c`、`docs/design/menu-app.md` §20。
 - **追記（6d6f32903..add87f877 のレビュー、承認、別のコミット）**：(1) 一覧の B はカードに書くのに、ありえないパッドの状態（`NM_BTN_ODD`）でも B が届いていた（転送画面の「止める」のため `read_events` は通す）→ お気に入りの切り替えは `pad_id`（まともなパッド）のときだけ。直す前はこの試験が失敗することを確かめた。(2) ディスクの選択画面で 7〜8 枚だと状態の行・ヒントに重なった → 行の高さを本文の高さ÷枚数（最大 40 px）に。(3) お気に入りが枠に入らないと保存が失敗して以後の保存が止まった → 入れる前に `nm_settings_fits` で確かめ、入らなければ「Favourites full」で断る（ほかは変えない）。(4) お気に入りの知らせは `store.mode` でなく保存の結果で「(this start only)」を付ける。(8) `NGMS` でヘッダ長が違う枠は版を見る前に「壊れた枠」になり、`ours_or_zero` が受け付けて上書きしえた → `NGMS` で版かヘッダ長を知らない枠は「新しい形式」で、どちらの枠にあっても書かない。レビューの 5・6・7 は指示どおりそのまま。試験：`TestReviewR279` 5 件（ありえないパッドの B では変えず書かない・まともなパッドでは変える、ヘッダ長 24・版 2 の `MENU.DAT` は起動・B でもバイト単位で不変、入らないお気に入りは断り保存は止まらない、書き込みの拒否では「(this start only)」、8 枚の選択画面の最後の行が本文の中）、selftest に新しい形式の枠の判定。netgd-menu 215 件 OK。警告 0。`DC-Toolbox.cdi`（5,747,529 B）sha256 `ec94f869e3c4683e9fac5bc86592aea579100e0f11c566324f603a66664f4a9f`（`build/sd/dc-toolbox/` も同じ）、`netgd-menu.elf` `5e5dfa0f…`、`netgd-tools.elf` `370672d6…`、`NGMGR.BIN` は変わらず `6383a2f7…`。実機は未確認。
 
+### R280 VMU のブランチを新しい画面に合わせる・手引きの作り直し・実機テストの準備（Opus）
+
+- 日付：2026-12-13。担当：Opus（実装・統合・試験・ビルド・文書）。ブランチ feat/ui-a（push しない、main に入れない）。実機・SD カード・E: には触れていない。
+- 問い：R276（feat/vmu-local）のレビューの任意の指摘 2 つを直し、feat/ui-a（R274〜R279）に入れ、手引きを新しい見た目と新しい機能に合わせ、全部の試験とビルドを通して実機テストの手順を用意する。
+- 結論：
+  - レビューの指摘（feat/vmu-local `d8f25e4ad`）：(a) 失敗の後のやり直し・書き戻しを、別の VMU が挿さっているため断ったとき、ERROR の画面に移って X の書き戻しが消えていた → FAILED の画面のまま、理由（「書き込みませんでした：別の VMU が挿さっています」、どちらのイメージとも違うブロック数、「書いていた VMU を挿し直して、やり直すか元に戻してください」）を日本語・英語で出す。何も試していないので、やり直しの意味（`fail_mode`）は変えない。(b) 許す 1 ブロックは、書き戻し前の中身とバックアップで違うブロック（コミットが書いていたもの）だけ。両方で同じブロックが違えば別の VMU として断る。試験：`test_vmul.py` test_15（断っても FAILED、正しい VMU を挿し直すとやり直し・書き戻しが続く）、test_20（両方で同じブロックの違いは A でも X でも断る、違うブロックの破れは許す）、test_08 は書いていたブロックを破る形に。
+  - 統合：`git merge --no-ff feat/vmu-local`（`e9f32f669`）。衝突は `docs/research/LOG.md`（R276 を R275 と R277 の間、判断の 4 行を R275 と R277 の行の間。作業ツリーは CRLF のまま）と `tools/netgd-ui/src/ui_font_data.c`（合わせたソースから `gen_font.py` で作り直し、`--check` OK）だけ。`mgr_view.c`・`mgr_plat.h`・`plat_kos.c`・`main_kos.c`・`host_card.c`・`README_ja.md`・`gen_font.py` は自動で合わさった（中身を確かめた）。
+  - 言語（`97c56ac8c`）：R276 の画面は R275 より前に書かれ、いつも日本語の表を使っていた → ほかの Manager の画面と同じく `ui_lang`（本体の言語の設定）に従う。英語では題名 `VMU Backup`、画面の名前は短い英語、行は中核の英語のまま、ヒントはキーの後の文。訳の表の自己確認は画面の言語によらず日本語で行う。DC TOOLBOX の情報画面で選んだ言語は Manager に渡らない（R275 の決めのまま）。試験 test_21：一覧・確認・失敗・断り・完了・処理中を英語（ASCII と決めた記号だけ）と日本語で描く。
+  - 手引き（`edcc2ecf8`）：`docs/manual/parts/1-dc.html` を新しい見た目に書き直し（画面の言語、ディスクの絵、最後に遊んだゲーム、お気に入り（B）、並び順、複数枚のまとめとディスクの選択、設定ファイル `NETGD/MENU.DAT` といつ書くか、新しい節「PC なしの VMU バックアップ」とその注意）。電源を切ってよい時の表、SD カードの中身、困ったとき（`chkdsk` はまず読むだけ）、DC TOOLBOX の更新（前の版への戻し方）も。新しいものは全部「実機未確認」と書いた。画像はホストで実機と同じ描画コードから（`menu_shots.py`・`mgr_shots.py`・`NETGD_VMU_SHOTS`）。`menu_shots.py` に `test_settings_screens`（お気に入り・ディスクの選択・並び順・設定の行・保存しない・英語）を足した。写真は `H:\DC\netgd-design\shots\r280\` にも。
+- 試験（ホスト、gcc 15.2.0 / Python 3.12、警告 0）：
+  - netgd-mgr `make -f Makefile.host test`：単体 552 件、store 27 件、ファザ 200,000 回 × 8、`test_http.py` 54 件 OK（1 件は `netgd-mgr.cdi` が無いので飛ばす、既存）、`test_vmul.py` 22 件 OK。`test_powercut.py`：8 件 OK（2,254 秒）。
+  - netgd-menu `run_tests.py` 215 件 OK。netgd-t2 46 件 OK。
+  - 手元の CI `tools/ci-local/run.ps1`：45 OK・1 FAIL（`tools-netgd-fwupd`：既知の環境の癖、DreamSDK の python が先で TMPDIR=/tmp。TMPDIR を C: のフォルダにして同じ `sh tests/run_tests.sh` を走らせ直すと 1,001 件 OK）。netgd-recv・netgd-menu・netgd-t2・FPGA のシミュレーション・Verilog の一致を含む、29 分 35 秒
+  - GitHub の CI：`kos.yaml` は `tools/*/Makefile` を全部ビルドする（`MGR_SRCS` に `mgr_vmul`・`mgr_vmul_view` がある）。`build.yaml` のホスト試験は netgd-menu と netgd-t2（netgd-mgr のホスト試験は以前から CI に無い）。
+- ビルド（DreamSDK、gcc 13.2.0、`make -C ../netgd-mgr clean && make -C ../netgd-mgr`、`make tools-bins && make clean && make && make toolsdisc`、`make -C ../netgd-t2 clean && make -C ../netgd-t2`）：警告 0。
+  - `DC-Toolbox.cdi`（5,826,953 B）sha256 `25dc747298f146be2773ec19559e2a5014188bd679071341ba05b62ec0bdac56`（`build/sd/dc-toolbox/` も同じ）。
+  - `netgd-menu.elf` `6e3cecec…`、`netgd-tools.elf` `5960a92f…`、`NGMGR.BIN` 810,100 B `173402c7…`、`netgd-mgr.elf` `3443f45c…`、`netgd-t2.elf` `987452b7…`。
+  - Flycast（`H:\DC\flycast-ui`）：CDI が起動して新しい見た目で「NetGD firmware not found」の画面を描くことを確認（ファームが無いので一覧・VMU の画面は出ない）。`H:\DC\netgd-design\shots\flycast_r280_toolbox_nofw.png`。
+- 実機テストの手順：`H:\DC\netgd-design\hw-test.md`（日本語、12 項目、前の CDI への戻し方つき）。
+- 確かめていないこと：実機のすべて（新しい画面の描画と速さ、ディスクの絵、設定の保存と電源断、お気に入り・並び順・まとめ、VMU のバックアップ・書き戻し・失敗の道、Manager の言語）。VMU の失敗の道は実機ではわざと起こさない（予備の VMU でも抜かない）。
+- 信頼度：ホスト試験・ビルド・Flycast（ファームの無い画面）は確認済み。実機は未確認。Opus による検証：自分の統合と直し。独立のレビューは受けていない（R276 本体と R274〜R279 はレビュー済み）。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4346,3 +4368,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-13 | メニューの設定（最後に遊んだゲーム・言語、後の段階の並べ方・お気に入り・最後のディスク）を SD の `/NETGD/MENU.DAT`（8 KiB、連続 1 本、4 KiB の枠 2 つ、名前で覚える）に置く。普段は古い枠の 8 セクタだけを直接書き、読み戻しと VERIFY で確かめる。作成は 1 回だけ `MENU.TMP` → 1 セクタで改名。`FW_CAP_SDW` の ARM 中だけ、`52 82` の前。R275 の「言語は覚えない」を改める（R277） | DC TOOLBOX の計画の段階 1（利用者の指示）。FAT・ディレクトリを普段は変えないので電源断でも前の値が残り、ファームの見方も変わらない。`f_rename` は間の電源断で交差が起きうるので使わない。VMU は使わない | 利用者（指示・設計）、Opus（実装。実機未確認） |
 | 2026-12-13 | お気に入り（一覧の B、上にまとめる）と並び順（Tools の Sort：番号順／名前順）。一覧は走査の順のまま、表示の順は別の配列 `nm_order`。フォルダ名で設定ファイルに覚え、変えたらすぐ書く（R278） | DC TOOLBOX の計画の段階 2（利用者の指示）。走査は添え字に頼るので一覧を並べ替えない。すぐ書くのは電源を切られても残すため（8 セクタ 1 回） | 利用者（指示）、Opus（実装。実機未確認） |
 | 2026-12-13 | 複数枚のゲームを 1 行にまとめる：題名の末尾のディスクの型か、走査が読んだ IP.BIN の装置情報。同じ元の題名が必須で、番号の重なり・枚数・品番などが食い違えばまとめない。A でディスクの選択、起動の道は変えない（R279） | DC TOOLBOX の計画の段階 3（利用者の指示）。偽のまとめは別のゲームを隠すので、迷えばまとめない。IP.BIN を新しく読まないので一覧の速さは変わらない | 利用者（指示）、Opus（実装。実機未確認） |
+| 2026-12-13 | VMU バックアップの画面で、失敗の後のやり直し・書き戻しを別の VMU のために断ったときは失敗の画面のまま（理由を出す）。許す 1 ブロックは、書き戻し前とバックアップで違うブロックだけ（R280） | 正しい VMU を挿し直せば続けられ、X の書き戻しを失わない。コミットが書かないブロックが違うのは別の VMU | 利用者（レビューの指摘の採用）、Opus（実装。実機未確認） |
