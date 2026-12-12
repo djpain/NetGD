@@ -79,7 +79,7 @@ class Settings(object):
         "dc_tool": "",
         "history_dir": "",
         "download_dir": "",
-        "workbench_dir": r"H:\DC\tools\vmu-workbench" if sys.platform == "win32" else "",
+        "workbench_dir": "",        # your clone of vmu-workbench (set it in the settings dialog)
         "workbench_url": "http://localhost:8765/",
         "notify": "1",              # Windows notification when a transfer ends while the window is not active
     }
