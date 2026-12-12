@@ -344,6 +344,34 @@ class VmulTest(VmulBase):
         st, data = self.sd_file(s, DIR + "/A1_00001.BIN")
         self.assertEqual(data, old)
 
+    def test_05b_cursor_stays_on_the_restored_backup(self):
+        """back on the list after a restore (or a failed backup), the cursor is on the same item: the list was read again
+        names-only before the write (vl_scan(0)), so the row's text then differs from the same item's text after the full
+        read; the item is found by its name"""
+        c = self.card()
+        s = c.start()
+        self.vmu_files(s, "a1", ["KEEP1", "KEEP2"])
+        self.open_list(s)
+        self.backup(s)
+        self.key(s, "A")
+        self.close(s)
+        self.vmu_files(s, "a1", ["NEWSAVE"], seed=9)
+        self.assertEqual(s.req("POST", "/api/session/arm")[0], 200)
+        self.open_list(s)
+        self.backup(s)                              # 00002
+        self.key(s, "A")
+        b = self.to_item(s, "00001")
+        self.assertEqual(b["list"][b["cursor"]].split()[0], "00001", b)
+        self.key(s, "A")
+        self.key(s, "A")
+        b = self.hold(s, "A", 2000)
+        self.assertEqual((b["state"], b["pre_file"]), ("DONE", "A1R00003.BIN"), b)
+        b = self.key(s, "A")
+        self.assertEqual(b["state"], "LIST", b)
+        self.assertEqual(b["list"][1].split()[0], "00003R", b["list"])  # the new pre-restore backup, newest first
+        self.assertEqual(b["list"][b["cursor"]].split()[0], "00001", (b["cursor"], b["list"]))
+        self.close(s)
+
     def test_06_identical_writes_nothing(self):
         c = self.card()
         s = c.start()

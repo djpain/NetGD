@@ -516,11 +516,21 @@ static void vl_vmus(void)
     }
 }
 
+/* what an item is, for finding it again in a list read anew: the VMU slot's item, or the backup's file name (not the row's
+   text: a list read names-only before a write, vl_scan(0), shows "cannot be used" for what the full read shows as files) */
+static void item_key(int i, char *out, size_t n)
+{
+    out[0] = 0;
+    if (i < 0) return;
+    if (i < V.nvmu) snprintf(out, n, "vmu %d", V.vmu[i]);
+    else if (i - V.nvmu < V.nbk) snprintf(out, n, "bk %s", V.bk[i - V.nvmu].name);
+}
+
 /* the list again (after a write or on the way back to it); the cursor stays on the same item if it can */
 static void vl_list(int rescan)
 {
     char keep[64];
-    list_item(V.cursor, keep, sizeof keep);
+    item_key(V.cursor, keep, sizeof keep);
     vl_vmus();
     if (rescan || V.dirty) {
         char why[96];
@@ -530,9 +540,9 @@ static void vl_list(int rescan)
         unlock_sd();
     }
     if (V.cursor >= nitems()) V.cursor = nitems() ? nitems() - 1 : 0;
-    for (int i = 0; i < nitems(); i++) {
+    for (int i = 0; keep[0] && i < nitems(); i++) {
         char it[64];
-        list_item(i, it, sizeof it);
+        item_key(i, it, sizeof it);
         if (!strcmp(it, keep)) { V.cursor = i; break; }
     }
     vl_state(VL_LIST);
