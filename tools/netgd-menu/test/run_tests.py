@@ -3267,6 +3267,17 @@ class TestDiscArtCore(Base):
         for name, files in cases.items():
             self.nopic(files, name)
 
+    def test_cdi_session_header_in_the_last_byte_ends(self):
+        """review of R274: a damaged CDI whose next session header starts in the file's last byte.  The window refill
+        succeeded with that 1 byte for ever, so the art loader read the card every frame until the cursor moved."""
+        cdi = fx.cdi_image(35, fx.sectors(self.fs(11702, self.pvr())))
+        desc = len(cdi) - struct.unpack("<I", cdi[-4:])[0]
+        n = struct.unpack_from("<H", cdi, desc)[0]
+        # one session more than there are, and the last session's 13-byte skip cut to 6: it ends at the file's last byte
+        body = cdi[:desc] + struct.pack("<H", n + 1) + cdi[desc + 2:-8 - 7]
+        bad = body + struct.pack("<II", 0x80000006, len(body) + 8 - desc)
+        g = self.nopic({"g.cdi": bad})
+        self.assertLess(int(g["steps"]), 1000, g)
 
     def test_steps_stay_small_on_a_big_track(self):
         # 40 MB before the picture: the memory io charges 1 unit per MiB walked; every step stays within NM_GT_UNITS

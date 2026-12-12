@@ -4164,6 +4164,7 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 信頼度：ファームの規則はコードで確認（一次資料）。ホスト試験・ビルドは確認済み。実機は未確認。
 - Opus による検証：自分の実装。独立のレビューは受けていない（別のエージェントが 0649f2a31 までをレビュー中）。
 - 関連：`tools/netgd-menu/src/{nm_store.h,nm_store.c,nm_ui.c,nm_ui.h,nm_view.c,nm_sd.h}`、`tools/netgd-menu/{Makefile,Makefile.host,README_ja.md}`、`tools/netgd-menu/test/{menu_host.c,run_tests.py}`、`tools/netgd-recv/src/{ngfs.c,ngfs.h}`、`tools/netgd-recv/test/{dev_file.c,simdisk.h}`、`tools/netgd-ui/src/ui_font_data.c`、`docs/design/menu-app.md` §18。
+- **追記（同じ日、別のコミット）**：0649f2a31 までのレビュー（e2b7306b8、R274）の指摘：`nm_gdtex.c` `cdi_desc` で、壊れた CDI のセッションの見出し（2 バイト）がファイルの最後の 1 バイトから始まると、`refill` がその 1 バイトで成功し続け、カーソルが動くまで毎フレームカードを読んでいた。見出しの位置で残りが 2 バイト未満なら `NM_GT_NOPIC`。ホスト試験 `TestDiscArtCore.test_cdi_session_header_in_the_last_byte_ends`（セッションを 1 つ多く書き、最後の 13 バイトの飛ばしを 6 に切った CDI。1,000 歩未満で「絵なし」）。直す前のソースではこの試験が 1,000,000 歩で止まらず失敗することを確かめた。netgd-menu は 196 件 OK（R277 本文の「196 件（+10）」はこの試験を含めた数で、設定の分は +9）。訂正：R277 本文の CDI（`6e503b7a…`）は「修正の前のソース」と書いたが、作業ツリーにはこの修正が既に入っていた（作り直した `netgd-menu.elf` `4cc7c46a…`・`netgd-tools.elf` `8f96e583…` が同じ）。作り直した `DC-Toolbox.cdi`（5,539,625 B、sha256 `2ba3ed2a54099b9b3848dace028a008d3bc47b23aa1cb715debf698ab256a3b9`、`build/sd/dc-toolbox/` も同じ）は中身が同じで、mkdcdisc の日付だけが違う。こちらを使う。
 
 ## 判断の記録（Decisions）
 

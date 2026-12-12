@@ -516,6 +516,9 @@ static int cdi_desc(nm_gt_t *g, int *units)
     int r;
     while (g->cdi_s < g->cdi_sessions) {
         if (!g->cdi_in) {
+            /* a session header is 2 bytes: one that starts in the file's last byte never fits a window (refill would
+               succeed with that 1 byte for ever: a read of the card every frame) */
+            if (g->cdi_pos >= g->fsize || g->fsize - g->cdi_pos < 2) return NM_GT_NOPIC;
             if (!(b = win(g, g->cdi_pos, 2))) {
                 if ((r = refill(g, g->cdi_pos, units)) != GT_OK) return r;
                 continue;
