@@ -11,6 +11,7 @@
 #include "fwctl.h"
 #include "ff.h"
 #include "mgr_view.h"
+#include "ui_tr.h"
 
 /* /api/test/shot: the new look of the current screen (mgr_view.c + tools/netgd-ui), drawn whole into this back buffer and
    written as a PPM file; the answer has the elements' texts and the characters the font atlas lacked (want 0) */
@@ -41,7 +42,12 @@ static int shot_write(const char *path, int hb, const mgr_req_t *rq)
     for (int i = 0; i < 2; i++) snprintf(in.big[i], sizeof in.big[i], "%s", host_banner_big[i]);
     for (int i = 0; i < 5; i++) snprintf(in.small[i], sizeof in.small[i], "%s", host_banner_small[i]);
     in.hb_on = hb;
+    {
+        char t[8];                                  /* lang=en: the screen in English (the console's setting on the Dreamcast) */
+        ui_lang = rq_query(rq, "lang", t, sizeof t) == 1 && !strcmp(t, "en") ? UI_LANG_EN : UI_LANG_JA;
+    }
     mgr_view_build(&in, &shot_view);
+    ui_lang = UI_LANG_JA;
     ui_init(&c, shot_fb, NULL, NULL);
     ui_present(&c, &shot_view);
     if (!path[0]) return 0;

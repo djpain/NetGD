@@ -15,6 +15,8 @@
 #include <dc/video.h>
 #include <dc/maple.h>
 #include <dc/maple/controller.h>
+#include <dc/flashrom.h>
+#include "ui_tr.h"
 #include "mgr_plat.h"
 #include "ng_btnguard.h"
 #include "nm_net.h"                     /* ../netgd-menu: NM_NET_RCVBUF_DEFAULT, nm_net_shutdown */
@@ -139,6 +141,14 @@ static void flush(void *c, const uint16_t *src, int x, int y, int w, int h)
 {
     (void)c;
     for (int r = y; r < y + h; r++) memcpy(vram_s + r * UI_W + x, src + r * UI_W + x, (size_t)w * 2);
+}
+
+/* The screens' language from the console's setting (flash ROM syscfg, a BIOS syscall): English unless it says Japanese, and
+   English when it cannot be read.  Once, from main, while it is the only thread (after the G1 check). */
+void mgr_plat_lang_init(void)
+{
+    flashrom_syscfg_t sc;
+    ui_lang = flashrom_get_syscfg(&sc) >= 0 && sc.language == FLASHROM_LANG_JAPANESE ? UI_LANG_JA : UI_LANG_EN;
 }
 
 void mgr_plat_font_init(void)

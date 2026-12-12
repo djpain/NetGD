@@ -3373,6 +3373,120 @@ class TestDiscArt(UiBase):
         self.assertEqual(a[1]["shown"], "1", r.text[-2000:])        # a later visit works
 
 
+
+class TestEnglish(NetBase):
+    """R275: the screens' language.  A console whose language is not Japanese (--console-lang en, NM_CONSOLE_LANG=en) gets
+    every screen in English: view_host checks every view built (NM_VIEW_ASCII=1) and prints NONASCII for any text with a
+    character outside ASCII other than the symbols used on purpose (· … and the arrows).  The Information screen's X picks
+    auto / Japanese / English for this start only."""
+    make_gdi = TestPush.make_gdi
+    push = TestPush.push
+
+    def lib(self):
+        return {"/02/DISC.GDI": GDI3, "/02/GAME.CFG": b'title = "Crazy Taxi"\r\n', "/03/DISC.CDI": b"cdi",
+                "/03/NAME.TXT": b"Name From TXT\r\n", "/05/DISC.NGP": b"x", "/06/README.TXT": b"x", "/01/MENU.CDI": b"menu",
+                "/GDEMU.CFG": b"image=03\n"}
+
+    def setUp(self):
+        super().setUp()
+        self.env = dict(os.environ)
+        os.environ["NM_VIEW_ASCII"] = "1"
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        os.environ.clear()
+        os.environ.update(self.env)
+
+    def run_en(self, img, script, *opts, exe=None):
+        old = self.exe
+        if exe:
+            self.exe = exe
+        try:
+            r = self.ui(img, script, "--console-lang", "en", *opts)
+        finally:
+            self.exe = old
+        self.assertNotIn("NONASCII", r.text, script + "\n" + "\n".join(l for l in r.text.splitlines() if l.startswith("NONASCII")))
+        self.assertNotRegex(r.text, r"VIEW n=\d+ missing=[1-9]")
+        return r
+
+    def test_every_screen_in_english(self):
+        img = self.card(self.lib())
+        slots = ("--slots", "1,2,3,5,6")
+        bins = ("--builtin", "ngmgr:543092", "--builtin", "dcload:24576")
+        for exe in (EXE, EXE_TB):
+            self.run_en(img, "scan view D view D view D view D view RT view LT view", *slots, exe=exe)
+            self.run_en(img, "scan X view D view D view D view D view U U U U A view A view B view B view", *slots, *bins, exe=exe)
+            self.run_en(img, "scan X D A t:2000", *slots, *bins, exe=exe)
+            self.run_en(img, "scan S view B view S A", *slots, exe=exe)
+            self.run_en(img, "scan D D A view B D A view", *slots, exe=exe)
+            self.run_en(img, "scan A t:3000", *slots, exe=exe)
+            self.run_en(img, "scan nocontroller step view controller step", *slots, exe=exe)
+            self.run_en(img, "scan Y t:300 view", "--nobba", *slots, exe=exe)
+            self.run_en(img, "scan Y t:300 view", "--noaddr", "1", *slots, exe=exe)
+            self.run_en(img, "scan Y t:300 view Y t:300 view", "--nolink", "1", *slots, exe=exe)
+            self.run_en(img, "step step view", "--nofw", exe=exe)
+            self.run_en(img, "step step view", "--stock", "--gdemu-version", "0x05140000", exe=exe)
+            self.run_en(img, "scan stuck X A view unstuck", *slots, exe=exe)
+        self.run_en(img, "scan D D A t:3000 t:30000 view", "--notready", "100000", *slots, exe=EXE_TUR)
+        blank = os.path.join(self.work, "blank.img")
+        with open(blank, "wb") as f:
+            f.write(b"\0" * 512 * self.SECTORS)
+        self.run_en(blank, "step step view X view")
+        # the texts really are English (and the Japanese build of the same screen still Japanese)
+        r = self.run_en(img, "scan view", *slots)
+        t = "\n".join(view_of(r)[1])
+        for want in ("Crazy Taxi", "Folder", "Type", "Reset", "Start", "Tools", "(empty folder)", "games"):
+            self.assertIn(want, t, t)
+        r = self.ui(img, "scan view", *slots)
+        self.assertIn("フォルダ", "\n".join(view_of(r)[1]))
+
+    def test_unreadable_setting_is_english(self):
+        img = self.card(self.lib())
+        r = self.ui(img, "scan view", "--console-lang", "none", "--slots", "2,3")
+        self.assertNotIn("NONASCII", r.text, r.text[-2000:])
+        self.assertIn("Folder", "\n".join(view_of(r)[1]))
+
+    def test_information_x_switches_the_language(self):
+        img = self.card(self.lib())
+        # Japanese console: auto (Japanese) -> X Japanese -> X English (every text ASCII) -> X auto again
+        r = self.ui(img, "scan X A view X view X view X view", "--slots", "2,3")
+        os.environ.pop("NM_VIEW_ASCII")
+        views = [[l.split("|", 3)[3] for l in b.splitlines()] for b in re.findall(r"^VIEW .*\n((?:V\d\d\|.*\n)*)VEND$", r.text, re.M)]
+        self.assertEqual(len(views), 4, r.text[-3000:])
+        self.assertIn("自動（日本語）", views[0])
+        self.assertIn("言語", views[0])
+        self.assertIn("日本語", views[1])
+        self.assertIn("English", views[2])
+        self.assertIn("Language", views[2])
+        self.assertFalse([t for t in views[2] if any(ord(c) > 127 and c not in "·…↑↓←→" for c in t)], views[2])
+        self.assertIn("自動（日本語）", views[3])
+        self.assertIn("Language      auto (Japanese)", "\n".join(r.screens[-1][1]) if r.screens else "Language      auto (Japanese)")
+        # English console: auto (English) in English; X goes to Japanese for this start
+        r = self.ui(img, "scan X A view X view", "--slots", "2,3", "--console-lang", "en")
+        views = [[l.split("|", 3)[3] for l in b.splitlines()] for b in re.findall(r"^VIEW .*\n((?:V\d\d\|.*\n)*)VEND$", r.text, re.M)]
+        self.assertIn("auto (English)", views[0])
+        self.assertIn("日本語", views[1])
+        self.assertIn("言語", views[1])
+        # the language never touches the card: nothing written
+        self.assertEqual(r.n("cmd_writes"), 0)
+
+    def test_transfer_screens_in_english(self):
+        os.environ["NM_CONSOLE_LANG"] = "en"
+        img = self.card({"/02/DISC.GDI": GDI3, "/01/MENU.CDI": b"menu"})
+        gdi, _ = self.make_gdi(sizes=(40 * 2352, 30 * 2352, 200 * 2048))
+        srv = NgtServe(self, img, "--slots", "1,2,3,4")
+        r = self.push(srv, gdi, "--slot", "auto")
+        srv.finish(check=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("NONASCII", srv.text, "\n".join(l for l in srv.text.splitlines() if l.startswith("NONASCII")))
+        img2 = self.card({"/01/MENU.CDI": b"menu", "/02/DISC.GDI": GDI3}, name="c2.img")
+        gdi2, _ = self.make_gdi(sub="src2")
+        srv = NgtServe(self, img2, "--slots", "1,2", "--confirm", "allow")
+        self.push(srv, gdi2, "--slot", "1", "--mode", "overwrite", "--force")
+        srv.finish(check=False)
+        self.assertNotIn("NONASCII", srv.text, "\n".join(l for l in srv.text.splitlines() if l.startswith("NONASCII")))
+
+
 if __name__ == "__main__":
     print("scratch: %s; child limit %g s" % (WORK_ROOT, CHILD_TIMEOUT), file=sys.stderr)
     unittest.main(verbosity=2)

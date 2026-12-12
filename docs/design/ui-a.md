@@ -83,6 +83,10 @@
 
 増えた text のほとんどはフォント（約 180 KB）。RAM は 16 MiB のうち netgd-mgr で約 5.1 MB（以前 4.3 MB）。
 
+## 5a. 言語（R275）
+
+`tools/netgd-ui` の `ui_lang`（`UI_LANG_JA`／`UI_LANG_EN`）。英語のときは `ui_tr_*` が入力をそのまま返し（中核の英語）、ビューの固定の文は `UI_L(日本語, 英語)` で選ぶ。netgd-menu は `nm_ui_english()`（情報画面の X：自動／日本語／English。自動は本体の言語の設定、フラッシュ ROM の syscfg が日本語のときだけ日本語）をビューを作るたびに `ui_lang` にする。netgd-mgr は起動時に本体の設定から 1 回決める。ホスト試験 `TestEnglish`（全画面を英語で作り、`·`・`…`・矢印のほかに ASCII 以外の字が無いこと）と netgd-mgr `test_99c_english`。
+
 ## 6. 確かめ方
 
 - ホスト：netgd-menu の `TestView`（各画面のビューの文字、字の欠け 0、要素の数、作り直しの省略）、netgd-mgr の

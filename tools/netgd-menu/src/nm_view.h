@@ -18,6 +18,7 @@ typedef struct {
     int valid;
     nm_screen_t scr;
     int state, cursor, art_state, net_starting, scan_next, count;  /* the scan: titles of rows the grid's page does not show */
+    int english;                /* the language it was built in (nm_ui_english) */
     char art_folder[NM_FOLDER_MAX + 1];
 } nm_view_state_t;
 

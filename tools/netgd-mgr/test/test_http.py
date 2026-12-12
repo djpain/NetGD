@@ -1177,6 +1177,34 @@ class HttpTest(unittest.TestCase):
         self.s.req("POST", "/api/test/button?b=B")
         self.s.wait_approval(q["approval"])
 
+    def test_99c_english(self):
+        # R275: the console's language is not Japanese -> every screen in English: no Japanese left, only the intended
+        # symbols outside ASCII.  The red notice (the card was written), a question, the bring-up rows, a bare screen.
+        allowed = set("·…↑↓←→")
+
+        def shot(query=""):
+            st, b = self.s.req("GET", "/api/test/shot?lang=en" + query)
+            self.assertEqual((st, b["missing"]), (200, 0), b)
+            texts = [t.encode("latin-1").decode("utf-8") for t in b["texts"]]
+            bad = [t for t in texts if any(ord(ch) > 127 and ch not in allowed for ch in t)]
+            self.assertEqual(bad, [], "\n".join(texts))
+            return "\n".join(texts)
+        texts = shot()
+        self.assertIn("RESET THE", texts)
+        self.s.req("POST", "/api/test/vmu?slot=a1")
+        st, body, h = self.s.req("GET", "/api/vmu/a1", raw=True)
+        st, q = self.s.req("PUT", "/api/vmu/a1/file/ENGLISH?fmt=raw", pattern(512, 3), {"If-Match": h["etag"]})
+        self.assertEqual(st, 202, q)
+        texts = shot()
+        for want in ("SD / VMU Manager", "Approve", "Deny", "No answer denies", "Allow all: off", "Hold 2 s: release the PC"):
+            self.assertIn(want, texts, texts)
+        self.assertRegex(texts, r"Approval needed \(\d+ s left\)")
+        self.s.req("POST", "/api/test/button?b=B")
+        self.s.wait_approval(q["approval"])
+        for rows in ("&row5=bringing%20up%20the%20BBA%20...&row15=BBA%20not%20found",
+                     "&row5=ready%3A%20the%20first%20SD%20request%20arms%20the%20SD%20card&row14=hold%20Y%201%20s%3A%20back"):
+            shot(rows)
+
 MGR_CDI = os.path.join(TOOL, "netgd-mgr.cdi")
 TOOLS_CDI = os.path.join(os.path.dirname(TOOL), "netgd-menu", "DC-Toolbox.cdi")     # make toolsdisc
 

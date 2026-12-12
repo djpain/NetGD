@@ -6,6 +6,7 @@
 extern uint32_t nm_host_now;            /* the virtual clock, ms */
 extern uint32_t nm_host_buttons;        /* what nm_plat_buttons() returns */
 extern int nm_host_controller;
+extern int nm_host_console_lang;
 extern nm_screen_t nm_host_screen;      /* the last presented screen */
 extern const uint16_t *nm_host_art;     /* the box art the core asked for (NULL = none) */
 extern int nm_host_art_dirty;

@@ -57,6 +57,14 @@ uint32_t nm_plat_pad(uint32_t *buttons)
     return (uint32_t)nm_host_controller;
 }
 int nm_plat_controller(void) { return nm_host_controller; }
+
+int nm_host_console_lang = 1;           /* menu_host --console-lang ja (1, the default) / en (0) / none (-1) */
+int nm_plat_console_lang(void)
+{
+    const char *e = getenv("NM_CONSOLE_LANG");                 /* (menu_host serve has no option for it) */
+    if (e && e[0]) return !strcmp(e, "ja") ? 1 : !strcmp(e, "en") ? 0 : -1;
+    return nm_host_console_lang;
+}
 int nm_plat_dcload(void) { return nm_host_dcload; }
 uint32_t nm_plat_entropy(void) { return nm_host_entropy; }
 

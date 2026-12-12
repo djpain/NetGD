@@ -83,6 +83,8 @@ typedef struct nm_ui {
     ng_fwstack_t stack;                 /* E0 09, read on entering the info screen (FW_CAP_STACK only) ... */
     int stack_ok;                       /* ... 1 when it answered */
     int handoff_mode;
+    int lang_mode;                      /* NM_LANG_*: the Information screen's X (not kept: every start is NM_LANG_AUTO) */
+    int console_lang;                   /* nm_plat_console_lang() at the start: 1 Japanese, 0 other, -1 unreadable */
     char why[96];                       /* NOSD / NOFW: the reason */
 
     char msg[NM_COLS + 1];              /* a one-line message in the status row ... */
@@ -139,6 +141,10 @@ typedef struct nm_ui {
 } nm_ui_t;
 
 void nm_ui_init(nm_ui_t *ui);
+/* the screens' language: NM_LANG_AUTO follows the console (Japanese only when it says Japanese), or one chosen */
+enum { NM_LANG_AUTO = 0, NM_LANG_JA, NM_LANG_EN };
+/* 1 when the screens are in English (the view's choice; the grid is always English) */
+int nm_ui_english(const nm_ui_t *ui);
 /* the NGTP window for stock KOS TCP (0: NGTP_WANT_STOCK x NGTP_DEPTH_STOCK) or the patched one (1: NGTP_WANT_TCPFIX x
    NGTP_DEPTH_TCPFIX); nm_ui_init calls it with NM_TCPFIX.  Used from the next network start. */
 void nm_ui_set_tcpfix(nm_ui_t *ui, int tcpfix);

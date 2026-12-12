@@ -18,6 +18,7 @@ API の正は **`docs/design/netgd-manager.md`**（参照実装 `tools/netgd/tes
   - 各段階は画面の下 3 行（`net: ...`）に出る。dcload のコンソールに出るのは KOS が BBA を取るまで（`NET: DC ... PC ...` あたりまで）。そのあとは画面だけ。
   - KOS が BBA を持っている間は dcload の `/pc/`（同じ BBA で dcload のシステムコール）を使わない。`fs_dclsocket` の `/pc/`（KOS の網の上）は未試験なので使わない（`g_mgr.pc_sources = 0`）。
   - 受付のソケットは `bind`/`listen` の前に `SO_RCVBUF` = 20 KiB（受けたソケットが引き継ぐ。16 KiB の `recv` が窓に入る、R178）。受付は 1 回だけ作って閉じない（KOS 2.3 は受付の受信バッファを解放しない）。
+- 画面の言語（R275、実機未検証）：本体の言語の設定（フラッシュ ROM の syscfg、起動時に 1 回）が日本語なら日本語、それ以外と読めないときは英語。切り替えの操作は無い。
 - 画面：版と IP、SD セッションの状態（ARM の残り秒）、最後の要求、許可の確認（**A：許可／B：拒否**）、「Dreamcast をリセットしてください」。**START** で「この起動中は全部許可」（`GDEMU.ini` の書き込みは対象外）。
 - 終わりの画面：`POST /api/session/end` の後（と、書いた後にセッションを失ったとき）は画面全体が赤くなり、大きな「RESET THE / DREAMCAST NOW」と「Dreamcast をリセットしてください」を出し続ける（R219 の実機で 1 行の案内に気づかなかったため）。PC がまた ARM すると普通の画面に戻る。VMU の許可待ちの間だけは普通の画面（A／B）。**SD に何も書いていないとき**（`ls`・`df` だけで `end`）は赤くせず、普通の画面の 5 行目に `SD session closed (nothing written, no reset)`（リセット不要。2026-12-05 の実機の指摘）。
 - 画面の幅：BIOS フォント 12×24、x = 16 から **1 行 50 文字**（`MGR_UI_COLS`）。決まった文は 50 文字以下、長さが決まらない行（許可の質問・状態の 1 行・G1 の診断）は `mgr_ui_wrap` が空白で折るか `..` で切る。許可の画面は `APPROVAL NEEDED (58 s left):`／質問（2 行まで）／`A: approve    B: deny    (no answer = deny)`。ホスト版は 50 文字を超える描画を数える（`GET /api/test/screen` の `overflow`、テストは 0 を確かめる）。

@@ -41,10 +41,39 @@ static void write_ppm(const char *name)
     printf("SHOT %s missing=%d last=U+%04X\n", name, ui_glyph_missing(), (unsigned)ui_glyph_missing_last());
 }
 
+/* NM_VIEW_ASCII=1 (the English tests): every text of every view built must be ASCII or one of the symbols the screens use
+   on purpose (· … and the arrows); anything else is printed once per text as "NONASCII <text>" */
+static void check_ascii(void)
+{
+    static char seen[64][UI_TEXT_MAX];
+    static int nseen;
+    for (int i = 0; i < cur.n; i++) {
+        const unsigned char *t = (const unsigned char *)cur.el[i].text;
+        int bad = 0;
+        while (*t && !bad) {
+            uint32_t c = *t, len = 1;
+            if (c >= 0xF0) { c = ((c & 7) << 18) | ((t[1] & 63) << 12) | ((t[2] & 63) << 6) | (t[3] & 63); len = 4; }
+            else if (c >= 0xE0) { c = ((c & 15) << 12) | ((t[1] & 63) << 6) | (t[2] & 63); len = 3; }
+            else if (c >= 0xC0) { c = ((c & 31) << 6) | (t[1] & 63); len = 2; }
+            if (c > 127 && c != 0xB7 && c != 0x2026 && !(c >= 0x2190 && c <= 0x2193)) bad = 1;
+            for (uint32_t k = 0; k < len && *t; k++) t++;
+        }
+        if (!bad) continue;
+        {
+            int j;
+            for (j = 0; j < nseen; j++) if (!strcmp(seen[j], cur.el[i].text)) break;
+            if (j < nseen) continue;
+            if (nseen < 64) snprintf(seen[nseen++], UI_TEXT_MAX, "%s", cur.el[i].text);
+            printf("NONASCII %s\n", cur.el[i].text);
+        }
+    }
+}
+
 void nm_plat_view(const struct nm_ui *ui)
 {
     if (!ctx_ready) { ui_init(&ctx, fb, NULL, NULL); ctx_ready = 1; }
     if (!nm_view_update(&vs, ui, &cur)) return;    /* as on the Dreamcast: an unchanged frame is not built again */
+    if (getenv("NM_VIEW_ASCII")) check_ascii();
     ui_present(&ctx, &cur);
     nm_host_view_frames++;
     if (ctx.st_flush_px > nm_host_view_max_flush && ctx.st_presents > 1) nm_host_view_max_flush = ctx.st_flush_px;

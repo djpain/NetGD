@@ -1,4 +1,4 @@
-/* netgd-ui: the Japanese for fixed English texts of the screens.  The programs' cores keep making their English text grids
+/* netgd-ui: the Japanese for fixed English texts of the screens (or none of it: ui_lang).  The programs' cores keep making their English text grids
    and rows (the host tests read those); the view builders show the Japanese of the texts a table knows and the English
    of everything else (file names, firmware strings, messages with values the table has no pattern for), so nothing the
    core says is ever dropped.
@@ -11,6 +11,16 @@
 typedef struct {
     const char *en, *ja;
 } ui_tr_t;
+
+/* The language of the screens: UI_LANG_JA (the tables below apply) or UI_LANG_EN (every ui_tr_* gives its input back: the
+   cores' English, unchanged).  Set by the program before it builds a view (netgd-menu: the Information screen's choice or
+   the console's language; netgd-mgr: the console's language).  Default UI_LANG_JA. */
+#define UI_LANG_JA 0
+#define UI_LANG_EN 1
+extern int ui_lang;
+/* the fixed text of a view in the current language */
+const char *ui_l(const char *ja, const char *en);
+#define UI_L(ja, en) ui_l((ja), (en))
 
 /* 1 when one pattern of tab matches all of `in` (the entries without '*' are tried first, then the patterns, each in table
    order): out = its Japanese with the parts filled in; 0: out = in */

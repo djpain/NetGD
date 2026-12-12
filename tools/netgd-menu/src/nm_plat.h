@@ -27,6 +27,9 @@ uint32_t nm_plat_entropy(void);                 /* seed for the pass code */
    always sets NULL in between). */
 void nm_plat_set_art(const uint16_t *px);
 int nm_plat_controller(void);                   /* 1 when a controller is connected (an addition to design 4.4: "No controller") */
+/* The console's language setting (flash ROM syscfg), read once by nm_ui_init: 1 Japanese, 0 another language, -1 unreadable
+   (the view then uses English).  KOS: flashrom_get_syscfg (a BIOS syscall, before anything else runs). */
+int nm_plat_console_lang(void);
 
 /* ---- the Tools menu (nm_tools.h) ---- */
 /* the copy of tool `id` (NM_TOOL_*) built into this program: its bytes and size, NULL = none (KOS: make NM_TOOL_NGMGR=... /

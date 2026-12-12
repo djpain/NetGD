@@ -10,6 +10,7 @@
 #include <dc/fs_dcload.h>
 #include <dc/maple.h>
 #include <dc/maple/controller.h>
+#include <dc/flashrom.h>
 #include "nm.h"
 #include "nm_plat.h"
 #include "nm_art.h"
@@ -32,6 +33,15 @@ uint32_t nm_plat_millis(void) { return (uint32_t)timer_ms_gettime64(); }
 void nm_plat_sleep(uint32_t ms) { thd_sleep((int)ms); }
 
 int nm_plat_controller(void) { return maple_enum_type(0, MAPLE_FUNC_CONTROLLER) != NULL; }
+
+/* The console's language (the BIOS settings in the flash ROM's syscfg block, KOS flashrom_get_syscfg: a BIOS syscall with
+   IRQs off).  Called once by nm_ui_init, from main before anything else runs. */
+int nm_plat_console_lang(void)
+{
+    flashrom_syscfg_t sc;
+    if (flashrom_get_syscfg(&sc) < 0 || sc.language < FLASHROM_LANG_JAPANESE || sc.language > FLASHROM_LANG_ITALIAN) return -1;
+    return sc.language == FLASHROM_LANG_JAPANESE;
+}
 
 /* The first controller found (ports A to D).  The analog stick counts as the D-pad past +-64, the triggers as buttons past 128. */
 uint32_t nm_plat_pad(uint32_t *buttons)

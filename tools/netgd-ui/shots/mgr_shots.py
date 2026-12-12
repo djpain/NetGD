@@ -82,6 +82,22 @@ class MgrShots(th.BackTest):
         self.assertEqual(st, 202, b)
         self.shot(s, "mgr_13_question_dashes")
 
+    def test_english(self):
+        # R275: a console whose language is not Japanese
+        s = self.start()
+        self.shot(s, "mgr_en_01_ready", "&lang=en")
+        self.assertEqual(s.req("GET", "/api/sd/ls?path=/")[0], 200)
+        s.req("POST", "/api/test/vmu?slot=a1")
+        st, body, h = s.req("GET", "/api/vmu/a1", raw=True)
+        st, b = s.req("PUT", "/api/vmu/a1/file/TESTSAVE?fmt=raw", th.pattern(1024, 4), {"If-Match": h["etag"]})
+        self.assertEqual(st, 202, b)
+        self.shot(s, "mgr_en_03_approval", "&lang=en")
+        s.req("POST", "/api/test/button?b=B")
+        s.wait_approval(b["approval"])
+        st, b = s.put_range("/api/sd/file?path=/05/x.bin&offset=0&size=4096", th.pattern(4096, 3))
+        self.assertEqual(s.req("POST", "/api/session/end", {})[0], 200)
+        self.shot(s, "mgr_en_06_reset_notice", "&lang=en")
+
     def test_back(self):
         s = self.start()
         b = self.back(s)

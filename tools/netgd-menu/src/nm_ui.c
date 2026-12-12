@@ -67,11 +67,20 @@ static void present(nm_ui_t *ui)
     nm_plat_view(ui);
 }
 
+int nm_ui_english(const nm_ui_t *ui)
+{
+    if (ui->lang_mode == NM_LANG_JA) return 0;
+    if (ui->lang_mode == NM_LANG_EN) return 1;
+    return ui->console_lang != 1;
+}
+
 void nm_ui_init(nm_ui_t *ui)
 {
     memset(ui, 0, sizeof *ui);
     ui->state = NM_S_BOOT;
     ui->handoff_mode = NM_HANDOFF_DEFAULT;
+    ui->lang_mode = NM_LANG_AUTO;
+    ui->console_lang = nm_plat_console_lang();          /* once, at the start (a flash ROM read: KOS, single thread) */
     ui->idle_ms = 300000;
     ui->confirm_max_ms = 30000;
     nm_ui_set_tcpfix(ui, NM_TCPFIX);
@@ -213,7 +222,8 @@ static void draw_info(nm_ui_t *ui)
     char reset[64], buf[96];
     const char *def = ui->scan.default_image[0] ? ui->scan.default_image : "(none)";
     nm_screen_clear(&ui->scr);
-    draw_frame(ui, ng_btnguard_stuck(&ui->bguard) ? "A:Switch hand-off  START:Back (B is stuck)" : "A:Switch hand-off  B:Back", "");
+    draw_frame(ui, ng_btnguard_stuck(&ui->bguard) ? "A:Hand-off  X:Language  START:Back (B is stuck)"   /* 53 columns */
+                                                   : "A:Switch hand-off  X:Language  B:Back", "");
     nm_screen_printf(&ui->scr, 2, 1, NM_ATTR_NORMAL, "Firmware      %.24s", ui->fw.fwstr);
     nm_screen_printf(&ui->scr, 3, 1, NM_ATTR_NORMAL, "Protocol      OGDM %u  features 0x%02X%s%s%s%s", ui->fw.proto, ui->fw.caps,
                      (ui->fw.caps & FW_CAP_SESSION) ? " session" : "", (ui->fw.caps & FW_CAP_CHECKSUM) ? " checksum" : "",
@@ -231,6 +241,9 @@ static void draw_info(nm_ui_t *ui)
                          (unsigned)ui->stack.reserved, ui->stack.used >= ui->stack.reserved ? " OVERRUN" : "");
     nm_screen_printf(&ui->scr, 10, 1, NM_ATTR_NORMAL, "Hand-off      %s",
                      ui->handoff_mode == NM_HANDOFF_REBOOT ? "restart the console" : "BIOS menu");
+    nm_screen_printf(&ui->scr, 11, 1, NM_ATTR_NORMAL, "Language      %s",
+                     ui->lang_mode == NM_LANG_JA ? "Japanese" : ui->lang_mode == NM_LANG_EN ? "English" :
+                     ui->console_lang == 1 ? "auto (Japanese)" : "auto (English)");
     draw_status(ui, NM_ATTR_NORMAL);
 }
 
@@ -1159,6 +1172,7 @@ void nm_ui_step(nm_ui_t *ui)
     case NM_S_INFO:
         if ((ui->events & NM_BTN_B) || stuck_back(ui)) ui->state = NM_S_TOOLS;     /* back to the Tools menu (X) */
         else if (ui->events & NM_BTN_A) ui->handoff_mode = ui->handoff_mode == NM_HANDOFF_REBOOT ? NM_HANDOFF_BIOS : NM_HANDOFF_REBOOT;
+        else if (ui->events & NM_BTN_X) ui->lang_mode = (ui->lang_mode + 1) % 3;      /* auto -> 日本語 -> English */
         scan_frame(ui);
         break;
 

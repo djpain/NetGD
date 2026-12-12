@@ -147,6 +147,10 @@ static const ui_tr_t TR[] = {
     { "goes to folder 01 (GDmenu)", "フォルダ 01（GDmenu）へ" },
     { "goes to folder 01", "フォルダ 01 へ" },
     { "goes to *", "フォルダ * へ" },
+    { "auto (Japanese)", "自動（日本語）" },
+    { "auto (English)", "自動（English）" },
+    { "Japanese", "日本語" },
+    { "English", "English" },
 };
 
 /* the labels of "label  value" rows (Information, the Tools details) */
@@ -162,6 +166,7 @@ static const ui_tr_t KV[] = {
     { "SD card", "SD カード" },
     { "Built-in", "内蔵" },
     { "Folder", "フォルダ" },
+    { "Language", "言語" },
 };
 
 /* replaced wherever they appear (after the pieces) */
@@ -179,6 +184,8 @@ static const ui_tr_t HINT[] = {
     { "Select", "選択" },
     { "Page", "ページ" },
     { "Switch hand-off", "起動のしかたを切り替え" },
+    { "Language", "言語" },
+    { "Hand-off", "起動のしかた" },
     { "Back", "戻る" },
     { "Back (B is stuck)", "戻る（B が押されたまま）" },
     { "Choose", "決定" },
@@ -284,7 +291,7 @@ static int hint_pieces(const char *row, hint_t *h, int max)
             if (!strcmp(piece, HINT_WHOLE[i].en)) break;
         if (i < NTR(HINT_WHOLE)) {
             h[n].key = HINT_WHOLE[i].key;
-            snprintf(h[n].label, sizeof h[n].label, "%s", HINT_WHOLE[i].ja);
+            snprintf(h[n].label, sizeof h[n].label, "%s", UI_L(HINT_WHOLE[i].ja, HINT_WHOLE[i].en));
             n++;
             continue;
         }
@@ -336,7 +343,8 @@ static void hints(ui_view_t *v, const nm_ui_t *ui)
         /* the transfer screen's command line: the grid cut it at 53 columns; here whole, with this IP and code */
         nb = 1;
         b[0].key = NULL;
-        snprintf(b[0].label, sizeof b[0].label, "PC から送る：netgd-send push <イメージ> --host %s --code %04u", ui->ip, (unsigned)ui->code);
+        snprintf(b[0].label, sizeof b[0].label, UI_L("PC から送る：netgd-send push <イメージ> --host %s --code %04u",
+                                                     "Send from the PC: netgd-send push <image> --host %s --code %04u"), ui->ip, (unsigned)ui->code);
     } else nb = hint_pieces(r19, b, 8);
     ui_add_rect(v, UI_MX, UI_RULE_Y, 640 - 2 * UI_MX, 1, 0, UI_C_RULE);
     for (int i = 0; i < na; i++) {
@@ -379,18 +387,18 @@ static void reset_short(const nm_ui_t *ui, char *out, size_t n)
 {
     char t[NM_COLS + 1];
     nm_ui_reset_line(ui, t, sizeof t);
-    if (!strcmp(t, "Reset: back to this menu")) snprintf(out, n, "この画面");
-    else if (!strncmp(t, "Reset: stays", 12)) snprintf(out, n, "ゲームのまま");
+    if (!strcmp(t, "Reset: back to this menu")) snprintf(out, n, "%s", UI_L("この画面", "this menu"));
+    else if (!strncmp(t, "Reset: stays", 12)) snprintf(out, n, "%s", UI_L("ゲームのまま", "stays in the game"));
     else if (!strcmp(t, "Reset: goes to folder 01 (GDmenu)")) snprintf(out, n, "GDmenu (01)");
-    else if (!strncmp(t, "Reset: goes to folder ", 22)) snprintf(out, n, "フォルダ %s", t + 22);
-    else if (!strncmp(t, "Reset: goes to ", 15)) snprintf(out, n, "フォルダ %s", t + 15);
+    else if (!strncmp(t, "Reset: goes to folder ", 22)) snprintf(out, n, UI_L("フォルダ %s", "folder %s"), t + 22);
+    else if (!strncmp(t, "Reset: goes to ", 15)) snprintf(out, n, UI_L("フォルダ %s", "folder %s"), t + 15);
     else snprintf(out, n, "%s", t);
 }
 
 /* a game's title as the view shows it: the scan names a folder without an image "(empty)" */
 static const char *title_of(const nm_game_t *g)
 {
-    return !strcmp(g->title, "(empty)") ? "（空のフォルダ）" : g->title;
+    return !strcmp(g->title, "(empty)") ? UI_L("（空のフォルダ）", "(empty folder)") : g->title;
 }
 
 static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
@@ -399,7 +407,9 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     const nm_list_t *l = &ui->list;
     const int x0 = UI_MX, rowh = 42, lw = 380;
     fw_text(ui, fw, sizeof fw);
-    if (ui->scan.state == NM_SCAN_DONE || l->count) snprintf(right, sizeof right, "%d 本%s%s", l->count, fw[0] ? "  ·  " : "", fw);
+    if (ui->scan.state == NM_SCAN_DONE || l->count)
+        snprintf(right, sizeof right, UI_L("%d 本%s%s%s", "%d game%s%s%s"), l->count, ui_lang == UI_LANG_EN && l->count != 1 ? "s" : "",
+                 fw[0] ? "  ·  " : "", fw);
     else snprintf(right, sizeof right, "%s", fw);
     header(v, ui, NULL, right);
     /* the rows shown: a page step (Left / Right, L / R) moves the window by the same page, so the next 7 games are the
@@ -426,7 +436,8 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
         g = &l->items[i];
         sel = i == ui->cursor;
         if (sel) ui_add_grad(v, x0 - 4, y, lw + 4, rowh - 2, 12, UI_C_SEL0, UI_C_SEL1);
-        snprintf(t, sizeof t, "%s%s", title_of(g), g->state == NM_ST_PARTIAL ? "（未完了）" : g->state == NM_ST_ERROR ? "（読み取りエラー）" : "");
+        snprintf(t, sizeof t, "%s%s", title_of(g), g->state == NM_ST_PARTIAL ? UI_L("（未完了）", " (incomplete)") :
+                                                   g->state == NM_ST_ERROR ? UI_L("（読み取りエラー）", " (read error)") : "");
         ink = sel ? UI_C_WHITE : (g->state == NM_ST_COMPLETE ? UI_C_INK : UI_C_FAINT);
         /* the folder number and the image type, small at the right: what the old rows showed in their columns */
         if (g->number) snprintf(tag, sizeof tag, "%02u", g->number); else tag[0] = 0;
@@ -459,21 +470,23 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
         else ui_add_tile(v, ax, ay, NM_ART_PW, NM_ART_PH, title_of(g));
         ui_add_wrap(v, UI_F_LISTB, px0 + 14, ay + NM_ART_PH + 6, pw - 28, 44, 22, UI_C_WHITE, title_of(g));
         if (g->number) snprintf(val, sizeof val, "%02u", g->number); else snprintf(val, sizeof val, "%s", g->folder);
-        ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, "フォルダ");
+        ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, UI_L("フォルダ", "Folder"));
         ui_add_text(v, UI_F_BODY, px0 + 70, ry, pw - 84, 24, UI_C_INK, UI_AL_RIGHT, val);
         ry += 24;
         if (g->state == NM_ST_COMPLETE) {
-            ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, "形式");
-            snprintf(val, sizeof val, "%s%s", kind_text(g->kind)[0] ? kind_text(g->kind) : "?", (g->flags & NM_F_DEFAULT) ? "（既定）" : "");
+            ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, UI_L("形式", "Type"));
+            snprintf(val, sizeof val, "%s%s", kind_text(g->kind)[0] ? kind_text(g->kind) : "?",
+                     (g->flags & NM_F_DEFAULT) ? UI_L("（既定）", " (default)") : "");
         } else {
-            ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, "状態");
-            snprintf(val, sizeof val, "%s", g->state == NM_ST_PARTIAL ? "未完了" : g->state == NM_ST_EMPTY ? "イメージなし" :
-                                            g->state == NM_ST_ERROR ? "読み取りエラー" : "読み込み中");
+            ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, UI_L("状態", "Status"));
+            snprintf(val, sizeof val, "%s", g->state == NM_ST_PARTIAL ? UI_L("未完了", "incomplete") :
+                                            g->state == NM_ST_EMPTY ? UI_L("イメージなし", "no image") :
+                                            g->state == NM_ST_ERROR ? UI_L("読み取りエラー", "read error") : UI_L("読み込み中", "reading"));
         }
         ui_add_text(v, UI_F_BODY, px0 + 56, ry, pw - 70, 24, g->state == NM_ST_COMPLETE ? UI_C_INK : UI_C_WARN, UI_AL_RIGHT, val);
         ry += 24;
         reset_short(ui, val, sizeof val);
-        ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, "リセット");
+        ui_add_text(v, UI_F_SMALL, px0 + 14, ry, 70, 24, UI_C_DIM, UI_AL_LEFT, UI_L("リセット", "Reset"));
         ui_add_text(v, UI_F_BODY, px0 + 70, ry, pw - 84, 24, UI_C_INK, UI_AL_RIGHT, val);
     }
     status(v, ui, 1);
@@ -496,7 +509,8 @@ static int kv_split(const char *t, char *label, size_t ln, char *value, size_t v
     for (unsigned i = 0; i < NTR(KV); i++) {
         size_t l = strlen(KV[i].en);
         if (strncmp(t, KV[i].en, l) || (t[l] != ' ' && KV[i].en[l - 1] != ':')) continue;
-        snprintf(label, ln, "%s", KV[i].ja);
+        if (ui_lang == UI_LANG_EN) snprintf(label, ln, "%.*s", (int)(KV[i].en[l - 1] == ':' ? l - 1 : l), KV[i].en);
+        else snprintf(label, ln, "%s", KV[i].ja);
         {
             char raw[200];
             ui_trim(t + l, raw, sizeof raw);
@@ -545,12 +559,12 @@ static int collect(const nm_ui_t *ui, int r0, int r1, line_t *out, int max)
         if (!strncmp(tt, "open_time ", 10) && n + 1 < max) {    /* Information: the grid cut it at 51 columns; both values */
             L->kind = L_KV;
             snprintf(L->a, sizeof L->a, "open_time");
-            snprintf(L->b, sizeof L->b, "%u ms%s", ui->ini.open_time, ui->scan.ini.open_time_set ? "" : "（既定）");
+            snprintf(L->b, sizeof L->b, "%u ms%s", ui->ini.open_time, ui->scan.ini.open_time_set ? "" : UI_L("（既定）", " (default)"));
             L = &out[++n];
             memset(L, 0, sizeof *L);
             L->kind = L_KV;
             snprintf(L->a, sizeof L->a, "detect_time");
-            snprintf(L->b, sizeof L->b, "%u ms%s", ui->ini.detect_time, ui->scan.ini.detect_time_set ? "" : "（既定）");
+            snprintf(L->b, sizeof L->b, "%u ms%s", ui->ini.detect_time, ui->scan.ini.detect_time_set ? "" : UI_L("（既定）", " (default)"));
             n++;
             continue;
         }
@@ -648,7 +662,7 @@ static void tools_view(const nm_ui_t *ui, ui_view_t *v)
     int y = UI_BODY_Y, r, n;
     const int rowh = 34;
     fw_text(ui, fw, sizeof fw);
-    header(v, ui, "ツール", fw);
+    header(v, ui, UI_L("ツール", "Tools"), fw);
     for (r = 4; r <= 8; r++) {
         char t[NM_COLS + 1], name[32], right[64], ja[96], jr[160];
         int sel, at = row_attr(ui, r);
@@ -687,12 +701,12 @@ static void net_view(const nm_ui_t *ui, ui_view_t *v)
     const ng_ui_t *u = &ui->prog;
     int y;
     fw_text(ui, fw, sizeof fw);
-    header(v, ui, "転送", fw);
+    header(v, ui, UI_L("転送", "Transfer"), fw);
     /* the card with what the PC needs */
     ui_add_rect(v, UI_MX, UI_BODY_Y, 640 - 2 * UI_MX, 84, 16, UI_C_PANEL);
-    ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 8, 220, 20, UI_C_DIM, UI_AL_LEFT, "IP アドレス");
-    ui_add_text(v, UI_F_SMALL, UI_MX + 260, UI_BODY_Y + 8, 120, 20, UI_C_DIM, UI_AL_LEFT, "ポート");
-    ui_add_text(v, UI_F_SMALL, UI_MX + 380, UI_BODY_Y + 8, 150, 20, UI_C_DIM, UI_AL_LEFT, "コード");
+    ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 8, 220, 20, UI_C_DIM, UI_AL_LEFT, UI_L("IP アドレス", "IP address"));
+    ui_add_text(v, UI_F_SMALL, UI_MX + 260, UI_BODY_Y + 8, 120, 20, UI_C_DIM, UI_AL_LEFT, UI_L("ポート", "Port"));
+    ui_add_text(v, UI_F_SMALL, UI_MX + 380, UI_BODY_Y + 8, 150, 20, UI_C_DIM, UI_AL_LEFT, UI_L("コード", "Code"));
     ui_add_text(v, UI_F_TITLE, UI_MX + 20, UI_BODY_Y + 28, 230, 34, UI_C_WHITE, UI_AL_LEFT, ui->ip);
     snprintf(b, sizeof b, "%u", (unsigned)NGTP_PORT);
     ui_add_text(v, UI_F_TITLE, UI_MX + 260, UI_BODY_Y + 28, 110, 34, UI_C_WHITE, UI_AL_LEFT, b);
@@ -720,7 +734,7 @@ static void net_view(const nm_ui_t *ui, ui_view_t *v)
         ui_add_text(v, UI_F_BODY, UI_MX, y + 66, 300, 24, UI_C_INK, UI_AL_LEFT, ja);
         if (u->rate && u->total > u->cum) {
             unsigned left = (unsigned)((u->total - u->cum) / u->rate);
-            snprintf(ja, sizeof ja, "残り 約 %u 分 %u 秒", left / 60, left % 60);
+            snprintf(ja, sizeof ja, UI_L("残り 約 %u 分 %u 秒", "about %u min %u s left"), left / 60, left % 60);
             ui_add_text(v, UI_F_BODY, 640 - UI_MX - 260, y + 66, 260, 24, UI_C_INK, UI_AL_RIGHT, ja);
         }
     }
@@ -738,7 +752,7 @@ static void confirm_view(const nm_ui_t *ui, ui_view_t *v)
     line_t L[12];
     int n;
     fw_text(ui, fw, sizeof fw);
-    header(v, ui, "転送 · 確認", fw);
+    header(v, ui, UI_L("転送 · 確認", "Transfer · confirm"), fw);
     n = collect(ui, 2, 16, L, 12);
     ui_add_rect(v, UI_MX, UI_BODY_Y, 640 - 2 * UI_MX, UI_BODY_END - UI_BODY_Y, 16, UI_C_ALERT);
     if (n) lines_card(v, L, n, UI_BODY_Y, 0, UI_MX + 22);
@@ -749,13 +763,13 @@ static void confirm_view(const nm_ui_t *ui, ui_view_t *v)
 static const char *screen_name(const nm_ui_t *ui)
 {
     switch (ui->state) {
-    case NM_S_BOOT: return "準備";
-    case NM_S_NOFW: case NM_S_NOSD: case NM_S_FATAL: return "エラー";
-    case NM_S_INFO: return "情報";
-    case NM_S_LAUNCH: case NM_S_HANDOFF: return "起動";
-    case NM_S_DIALOG: return "起動できません";
-    case NM_S_CONFIRM_BIOS: return "確認";
-    case NM_S_TOOL_LOAD: case NM_S_TOOL_EXEC: return "ツール";
+    case NM_S_BOOT: return UI_L("準備", "Starting");
+    case NM_S_NOFW: case NM_S_NOSD: case NM_S_FATAL: return UI_L("エラー", "Error");
+    case NM_S_INFO: return UI_L("情報", "Information");
+    case NM_S_LAUNCH: case NM_S_HANDOFF: return UI_L("起動", "Start");
+    case NM_S_DIALOG: return UI_L("起動できません", "Cannot start");
+    case NM_S_CONFIRM_BIOS: return UI_L("確認", "Confirm");
+    case NM_S_TOOL_LOAD: case NM_S_TOOL_EXEC: return UI_L("ツール", "Tools");
     default: return "";
     }
 }
@@ -764,7 +778,7 @@ int nm_view_update(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
 {
     if (vs->valid && nm_screen_equal(&vs->scr, &ui->scr) && vs->state == ui->state && vs->cursor == ui->cursor &&
         vs->art_state == ui->art.state && vs->net_starting == ui->net_starting && vs->scan_next == ui->scan.next &&
-        vs->count == ui->list.count && !strcmp(vs->art_folder, ui->art.folder))
+        vs->count == ui->list.count && !strcmp(vs->art_folder, ui->art.folder) && vs->english == nm_ui_english(ui))
         return 0;
     nm_view_build(vs, ui, v);
     vs->scr = ui->scr;
@@ -774,6 +788,7 @@ int nm_view_update(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     vs->net_starting = ui->net_starting;
     vs->scan_next = ui->scan.next;
     vs->count = ui->list.count;
+    vs->english = nm_ui_english(ui);
     snprintf(vs->art_folder, sizeof vs->art_folder, "%s", ui->art.folder);
     vs->valid = 1;
     return 1;
@@ -781,8 +796,9 @@ int nm_view_update(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
 
 void nm_view_build(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
 {
+    ui_lang = nm_ui_english(ui) ? UI_LANG_EN : UI_LANG_JA;     /* the Information screen's choice, or the console's language */
     ui_view_begin(v, UI_BG_NAVY);
-    if (ui->net_starting) { page_view(ui, v, "転送", 17); return; }   /* the bring-up steps use rows 7..17 */
+    if (ui->net_starting) { page_view(ui, v, UI_L("転送", "Transfer"), 17); return; }   /* the bring-up steps use rows 7..17 */
     switch (ui->state) {
     case NM_S_LIST: list_view(vs, ui, v); break;
     case NM_S_TOOLS: tools_view(ui, v); break;

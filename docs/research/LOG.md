@@ -4119,6 +4119,26 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 信頼度：コード・ホスト試験・ビルドは確認済み。実機は未確認。
 - Opus による検証：自分の実装。独立のレビューは受けていない。
 
+### R275
+
+- 日付：2026-12-13。担当：Opus（実装）。問い：新しい画面（DC TOOLBOX と SD / VMU Manager）を日本語と英語で切り替えられるようにする。既定は「自動」：本体の言語の設定が日本語なら日本語、それ以外は英語。DC TOOLBOX の情報画面に 自動／日本語／English の項目。覚えない。Manager は本体の設定に従う。英語のときに日本語を残さない（`feat/ui-a`、R274 の続き、別のコミット）。
+- 本体の設定の読み方（KOS 9ba0350f、DreamSDK の `kernel/arch/dreamcast/hardware/flashrom.c` と `include/dc/flashrom.h` で確認）：`flashrom_get_syscfg(&sc)`（フラッシュ ROM のシステムのパーティションの syscfg ブロックを `flashrom_load_syscfg` で読む。中は `syscall_flashrom_read` を `irq_disable` の間に呼ぶ BIOS のシスコール）、`sc.language` が `FLASHROM_LANG_JAPANESE`（0）なら日本語。1〜5 は英・独・仏・西・伊。戻り値が負、または 0〜5 の外なら「読めない」で英語（英語の文は中核の文そのものなので、いつも全部ある）。
+  - 読む時：netgd-menu は `nm_ui_init` から 1 回（`main_kos.c` の `fw_bus_enable`・画面の設定の後、ほかのスレッドも網もファームとのやり取りも始まる前）。netgd-mgr は `main_kos.c` の `mgr_g1_boot_check` の直後に `mgr_plat_lang_init` で 1 回（まだ唯一のスレッド。R235／R273 の「BIOS の読み出しをほかの ROM の読みと混ぜない」に従う）。以後は読まない。
+- 実装：
+  - `tools/netgd-ui`：`ui_lang`（`UI_LANG_JA`／`UI_LANG_EN`、既定 JA）と `ui_l()`／`UI_L(日本語, 英語)`（`ui_tr.h`）。英語のとき `ui_tr_one`・`ui_tr_line`・`ui_tr_replace` は入力をそのまま返す（中核の英語）。フォントは新しい字 4 つ（日自言語）を `gen_font.py` で足した。
+  - netgd-menu：`nm_ui_t.lang_mode`（`NM_LANG_AUTO`／`JA`／`EN`、起動ごとに自動）と `console_lang`（`nm_plat_console_lang()`：1 日本語、0 ほか、-1 読めない）、`nm_ui_english()`。情報画面の 11 行目 `Language      auto (Japanese)` など、X で 自動 → 日本語 → English → 自動（A は引き渡し、B は戻るのまま。B が固まっているときの案内は 53 桁に収めるため `A:Hand-off  X:Language  START:Back (B is stuck)`）。SD にも VMU にも何も書かない（電源を切ると自動に戻る。netgd-menu の README と設計 `docs/design/ui-a.md` §5a に書いた。利用者の手引き `docs/manual` は変えていない）。`nm_view.c` はビューを作るたびに `ui_lang` を決め、固定の日本語 30 か所ほどを `UI_L` にした（題、一覧の数・状態、詳細パネルの項目、転送の画面、残り時間、画面の名前、ヘッダの付記、`HINT_WHOLE`、`KV` の見出しは英語では元の英語）。言語が変わればビューを作り直す（`nm_view_state_t.english`）。KOS の `plat_kos.c` に `nm_plat_console_lang`（netgd-t2 もこのファイルを使うので t2 の ELF も変わったが、t2 は呼ばない）。
+  - netgd-mgr：`mgr_plat_lang_init`（`plat_kos.c`）、`mgr_view.c` の固定の日本語 12 か所を `UI_L`、英語では赤い画面の「Dreamcast をリセットしてください」の行を出さない（英語の大きな RESET THE / DREAMCAST NOW と 5 行はそのまま）。メニューで選んだ言語を Manager に渡す安全で安い方法は作らなかった（`arch_exec` の前後に残る場所を新しく決めることになるため）：Manager は本体の設定だけに従う。
+- 試験（ホスト）：
+  - netgd-menu 186 件 OK（+4 `TestEnglish`）。`--console-lang en`（ホストの本体の設定、`NM_CONSOLE_LANG` でも）で、一覧・ページ送り・ツール（全行と詳細）・情報と切り替え・ツールの起動・BIOS の確認・起動できないダイアログ・起動中・コントローラ無し・BBA 無し・アドレス無し・リンク無し・NOFW・純正 GDEMU・B の固まり・ドライブ待ち（TUR のビルド）・NOSD（空のカード）を、普通のビルドと DC TOOLBOX のビルドで回し、転送（PUT と保護フォルダの強制の確認）も `menu_host serve` で回す。`view_host.c` が作られた**すべての**ビューの文字を調べ（`NM_VIEW_ASCII=1`）、ASCII と `·`・`…`・矢印 4 つのほかの字があれば `NONASCII` を出す：0 件。日本語の本体（既定）では同じ一覧が日本語のまま（既存の `TestView` などの日本語の検査もそのまま通る）。本体の設定が読めないときは英語。情報画面の X で 自動（日本語）→ 日本語 → English（全部 ASCII）→ 自動、英語の本体では 自動（English）→ 日本語。切り替えで `cmd_writes` 0。検出器が働くことは、日本語のときに `NONASCII` が出ることで確かめた。
+  - netgd-mgr unit 552、store 27、fuzz 200,000、HTTP 54 件 OK（skip 1。+1 `test_99c_english`：`/api/test/shot?lang=en` で赤い画面・承認の質問・網の起動の行・準備完了の画面に ASCII と記号のほかの字が無く、`Approve`・`Deny`・`Approval needed (n s left)` などが出る）。netgd-t2 46 件 OK。`gen_font.py --check` OK。警告 0。
+- 画面写真（英語、ホストで実機と同じ描画）：`H:\DC\netgd-design\shots\menu_en_*.png` 11 枚（一覧とディスクの絵、未完了、ツール、Manager の行、情報、情報で 日本語・English に切り替えたところ、BIOS の確認、未完了のダイアログ、BBA 無し、NOFW）、`mgr_en_01_ready.png`・`mgr_en_03_approval.png`・`mgr_en_06_reset_notice.png`。`mgr_shots.py` は 6 件全部を回したので `mgr_01`〜`mgr_14` も作り直された（中身は日本語のまま）。
+- ビルド（DreamSDK、gcc 13.2.0、`tools/netgd-menu` で `make -C ../netgd-mgr clean && make -C ../netgd-mgr`、`make tools-bins && make clean && make && make toolsdisc`、`make -C ../netgd-t2 clean && make -C ../netgd-t2`）：警告 0。R274 と R275 の両方が入った版：
+  - `DC-Toolbox.cdi`（5,411,145 B）sha256 `dc6ebc2d328b0a3ad7824bfb624a9a6d637b66a61cf7911dd7a078c80c36a212`（`build/sd/dc-toolbox/` の写しも同じ）。SD には入れていない。
+  - `NGMGR.BIN` 746,516 B `427b75cf…`、`netgd-tools.elf` `b640363c…`、`netgd-menu.elf` `62c9f2f1…`、`netgd-mgr.elf` `3a7ecac6…`、`netgd-t2.elf` `1638f4cf…`（`plat_kos.c` の関数が 1 つ増えたため）。
+- 確かめていないこと：実機（`flashrom_get_syscfg` が NetGD の起動の道（GDmenu・電源投入の Toolbox・dcload）で読めること、読む時間、英語の本体での自動、TV での英語の画面の見え方）。BIOS の設定で言語を変えた本体での確認。
+- 信頼度：KOS のソース・ホスト試験・ビルドは確認済み。実機は未確認。
+- Opus による検証：自分の実装。独立のレビューは受けていない。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4227,3 +4247,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-12 | DC TOOLBOX ビルドの起動の引き渡しの既定を **再起動**（`arch_reboot`）に、netgd-mgr の「戻る」も `arch_reboot` に。START の「BIOS menu」と、フォルダ 01 用の netgd-menu の既定は `arch_menu` のまま（R271） | Toolbox を電源投入のメニューにすると GDmenu のフックが無く `arch_menu` は純正の BIOS メニューで止まる。`arch_reboot` はゲームを自動で起動した（R270 B-2・B-3・B-5） | ユーザーの指示、Opus（実機未確認） |
 | 2026-12-12 | DC TOOLBOX と SD / VMU Manager の画面を案 A にした：共通の描画 `tools/netgd-ui`、Noto Sans JP（SIL OFL）から作ったフォント、中核の文字の表は正のまま、ビューはそこから作る（R273） | 利用者が案 A を選んだ。中核とホスト試験を変えずに見た目だけ変えられる。表に無い文は英語で出るので情報が落ちない | 利用者（案の選択）、Opus（実装。実機未確認） |
 | 2026-12-13 | DC TOOLBOX の一覧の絵に、`NETGD.ART` が無ければイメージの `0GDTEX.PVR` を出す（GDI／CDI／CUE、PVR の主な形式、1 フレーム 16 セクタまで、シークは 1 クラスタずつ）（R274） | 利用者がゲームの絵を求めた。GDmenu と同じ絵。一覧の速さを守るため読みの量を数えて分け、どこで止めてもよい形にした | 利用者（要望）、Opus（実装。実機未確認） |
+| 2026-12-13 | 新しい画面の言語：既定は本体の言語の設定に従う自動（日本語のときだけ日本語、読めなければ英語）、DC TOOLBOX の情報画面の X で 自動／日本語／English（覚えない）、Manager は本体の設定だけ（R275） | 利用者の指示。英語は中核の文そのままなので必ず全部ある。覚えるには SD か VMU へ書くことになり、書かない方針を守る | 利用者（指示）、Opus（実装。実機未確認） |

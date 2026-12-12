@@ -110,6 +110,7 @@ int main(int argc, char **argv)
        BIOS read-through must not be interleaved with other ROM reads (the screen no longer makes any: its font atlas is
        in RAM, tools/netgd-ui) */
     mgr_g1_boot_check();
+    mgr_plat_lang_init();                       /* the console's language (a flash ROM read, still the only thread) */
     mgr_ui_note("bringing up the BBA ...");     /* the last line on the dcload console (dbgio goes off next) */
     mgr_ui_render();
     if (bring_up() != 0) {

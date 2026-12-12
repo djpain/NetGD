@@ -112,6 +112,24 @@ class MenuShots(rt.TestPush):
         img = self.card(lib)
         self.shoot(img, "scan t:2500 shot:menu_02c_list_disc_picture", "disc", *self.SLOTS)
 
+    def test_english_screens(self):
+        # R275: the same screens on a console whose language is not Japanese (auto -> English)
+        import gdtex_fixtures as fx
+        lib = self.library()
+        del lib["/02/NETGD.ART"]
+        for name, data in fx.gdi_set(fx.iso_fs(45000, {"0GDTEX.PVR": fx.make_pvr("twmip", 2, 256, seed=6)}), ss=2352).items():
+            lib["/02/" + name] = data
+        del lib["/02/DISC.GDI"]
+        img = self.card(lib)
+        en = ("--console-lang", "en") + self.SLOTS
+        self.shoot(img, "scan t:2500 shot:menu_en_02_list_disc_picture D D D D shot:menu_en_04_list_incomplete", "en1", *en)
+        self.shoot(img, "scan X shot:menu_en_10_tools D shot:menu_en_11_tools_manager U A shot:menu_en_14_info X shot:menu_en_15_info_japanese "
+                        "X shot:menu_en_16_info_english", "en2", *en, "--builtin", "ngmgr:543092", "--builtin", "dcload:24576")
+        self.shoot(img, "scan S shot:menu_en_20_confirm_bios", "en3", *en)
+        self.shoot(img, "scan D D D D A shot:menu_en_21_dialog_incomplete", "en4", *en)
+        self.shoot(img, "scan Y t:200 shot:menu_en_25_nobba", "en5", "--nobba", *en)
+        self.shoot(img, "step step shot:menu_en_30_nofw", "en6", "--nofw", "--console-lang", "en")
+
     def test_error_screens(self):
         img = self.card(self.library())
         self.shoot(img, "step step shot:menu_30_nofw", "nofw", "--nofw")

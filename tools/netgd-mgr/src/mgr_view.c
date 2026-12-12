@@ -86,9 +86,9 @@ static const char *after(const char *row, const char *prefix)
 static void header(ui_view_t *v, const mgr_view_in_t *in)
 {
     char right[64];
-    const char *mode = strstr(in->rows[0], "(dcload)") ? "dcload" : strstr(in->rows[0], "(standalone)") ? "単体で起動" : "";
+    const char *mode = strstr(in->rows[0], "(dcload)") ? "dcload" : strstr(in->rows[0], "(standalone)") ? UI_L("単体で起動", "standalone") : "";
     ui_add_rect(v, UI_MX, 31, 8, 26, 4, UI_C_ACCENT);
-    ui_add_text(v, UI_F_TITLE, 52, UI_HEAD_Y, 400, 36, UI_C_WHITE, UI_AL_LEFT, UI_T("SD / VMU マネージャー"));
+    ui_add_text(v, UI_F_TITLE, 52, UI_HEAD_Y, 400, 36, UI_C_WHITE, UI_AL_LEFT, UI_L(UI_T("SD / VMU マネージャー"), "SD / VMU Manager"));
     snprintf(right, sizeof right, "%s%s%s", mode, mode[0] ? "  ·  " : "", "v" MGR_VERSION);
     ui_add_text(v, UI_F_SMALL, 400, UI_HEAD_Y + 2, UI_W - UI_MX - 400, 34, UI_C_DIM, UI_AL_RIGHT, right);
 }
@@ -106,7 +106,7 @@ static void banner_view(const mgr_view_in_t *in, ui_view_t *v)
     ui_view_begin(v, UI_BG_ALERT);
     for (int i = 0; i < 2; i++, y += 50)
         ui_add_text(v, UI_F_BIG, UI_MX, y, UI_W - 2 * UI_MX, 50, UI_RGB(255, 230, 90), UI_AL_CENTER, in->big[i]);
-    if (in->jp) ui_add_text(v, UI_F_TITLE, UI_MX, y + 8, UI_W - 2 * UI_MX, 40, UI_C_WHITE, UI_AL_CENTER, UI_T("Dreamcast をリセットしてください"));
+    if (in->jp && ui_lang == UI_LANG_JA) ui_add_text(v, UI_F_TITLE, UI_MX, y + 8, UI_W - 2 * UI_MX, 40, UI_C_WHITE, UI_AL_CENTER, UI_T("Dreamcast をリセットしてください"));
     y += 64;
     ui_add_rect(v, UI_MX, y, UI_W - 2 * UI_MX, 5 * 30 + 20, 16, UI_C_ALERT);
     y += 10;
@@ -136,7 +136,7 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
     ch = approval ? 80 : 112;
     ui_add_rect(v, UI_MX, UI_BODY_Y, UI_W - 2 * UI_MX, ch, 16, UI_C_PANEL);
     y = UI_BODY_Y + (approval ? 2 : 26);
-    if (!approval) ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 6, 300, 20, UI_C_DIM, UI_AL_LEFT, "PC のブラウザーで開くアドレス");
+    if (!approval) ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 6, 300, 20, UI_C_DIM, UI_AL_LEFT, UI_L("PC のブラウザーで開くアドレス", "Open this address in a browser on the PC"));
     snprintf(url, sizeof url, "%s", in->rows[1]);
     {
         char *gap = strstr(url, "   ");
@@ -160,7 +160,7 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
     mgr_view_tr(p ? p : in->rows[3], ja, sizeof ja);
     ui_add_text(v, UI_F_BODY, x + 50, UI_BODY_Y + (approval ? 30 : 40), rx, 24,
                 p && !strncmp(p, "ARMED", 5) ? UI_C_OK : p && (!strcmp(p, "lost") || !strcmp(p, "ended")) ? UI_C_WARN : UI_C_INK, UI_AL_LEFT, ja);
-    ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + ch - 24, 50, 20, UI_C_DIM, UI_AL_LEFT, "要求");
+    ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + ch - 24, 50, 20, UI_C_DIM, UI_AL_LEFT, UI_L("要求", "Last"));
     p = after(in->rows[4], "last: ");
     ui_add_text(v, UI_F_SMALL, UI_MX + 70, UI_BODY_Y + ch - 24, UI_W - 2 * UI_MX - 90, 20, UI_C_INK, UI_AL_LEFT, p ? p : in->rows[4]);
     y = UI_BODY_Y + ch + 6;
@@ -178,14 +178,14 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
         bh = 4 + 24 + lines * lh + 2 + 22 + 4;
         ui_add_rect(v, UI_MX, y, UI_W - 2 * UI_MX, bh, 16, UI_C_ALERT);
         ui_add_rect(v, UI_MX, y, 6, bh, 3, UI_C_ACCENT);
-        if (sscanf(in->rows[7], "APPROVAL NEEDED (%u s left):", &left) == 1) snprintf(head, sizeof head, "承認が必要です（残り %u 秒）", left);
+        if (sscanf(in->rows[7], "APPROVAL NEEDED (%u s left):", &left) == 1) snprintf(head, sizeof head, UI_L("承認が必要です（残り %u 秒）", "Approval needed (%u s left)"), left);
         else snprintf(head, sizeof head, "%s", in->rows[7]);
         ui_add_text(v, UI_F_LISTB, UI_MX + 20, y + 4, UI_W - 2 * UI_MX - 40, 24, UI_C_WARN, UI_AL_LEFT, head);
         ui_add_wrap_chars(v, UI_F_BODY, UI_MX + 20, y + 28, qw, lines * lh, lh, UI_C_WHITE, q);
         if (strstr(in->rows[10], "A: approve")) {
-            int hx = ui_add_hint(v, UI_MX + 20, y + 30 + lines * lh, "A", "許可", UI_C_WHITE);
-            hx = ui_add_hint(v, hx, y + 30 + lines * lh, "B", "拒否", UI_C_WHITE);
-            ui_add_text(v, UI_F_SMALL, hx, y + 30 + lines * lh, UI_W - UI_MX - 20 - hx, 22, UI_C_HINT, UI_AL_LEFT, "答えないと拒否になります");
+            int hx = ui_add_hint(v, UI_MX + 20, y + 30 + lines * lh, "A", UI_L("許可", "Approve"), UI_C_WHITE);
+            hx = ui_add_hint(v, hx, y + 30 + lines * lh, "B", UI_L("拒否", "Deny"), UI_C_WHITE);
+            ui_add_text(v, UI_F_SMALL, hx, y + 30 + lines * lh, UI_W - UI_MX - 20 - hx, 22, UI_C_HINT, UI_AL_LEFT, UI_L("答えないと拒否になります", "No answer denies"));
         } else ui_add_text(v, UI_F_SMALL, UI_MX + 20, y + 30 + lines * lh, UI_W - 2 * UI_MX - 40, 22, UI_C_HINT, UI_AL_LEFT, in->rows[10]);
         y += bh + 4;
     }
@@ -230,19 +230,20 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
     /* the hints in pad order: START "allow all" (row 12), X held (13), Y held (14, when "back" is offered) */
     if ((p = after(in->rows[12], "START: allow all this boot ")) != NULL) {
         h[nh].key = "START";
-        snprintf(h[nh].label, sizeof h[nh].label, "すべて許可：%s", strstr(p, "ON") ? "オン" : "オフ");
+        snprintf(h[nh].label, sizeof h[nh].label, UI_L("すべて許可：%s", "Allow all: %s"),
+                 strstr(p, "ON") ? UI_L("オン", "on") : UI_L("オフ", "off"));
         nh++;
     }
     if (!strncmp(in->rows[13], "hold X 2 s: ", 12)) {
         h[nh].key = "X";
-        snprintf(h[nh].label, sizeof h[nh].label, "2 秒長押しで PC を解放");
+        snprintf(h[nh].label, sizeof h[nh].label, "%s", UI_L("2 秒長押しで PC を解放", "Hold 2 s: release the PC"));
         nh++;
     }
     /* the state row (14): the Y hint, or a note in the status line */
     p = in->rows[14];
     if (!strncmp(p, "hold Y 1 s: ", 12)) {
         h[nh].key = "Y";
-        snprintf(h[nh].label, sizeof h[nh].label, "1 秒長押しでメニューに戻る");
+        snprintf(h[nh].label, sizeof h[nh].label, "%s", UI_L("1 秒長押しでメニューに戻る", "Hold 1 s: back to the menu"));
         nh++;
     } else if (p[0]) {
         int warn = strstr(p, "RESET") != NULL;

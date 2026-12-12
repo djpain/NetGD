@@ -474,6 +474,10 @@ static int ui_cmd(int argc, char **argv)
         else if (!strcmp(argv[i], "--rflip") && i + 1 < argc) sim_rflip_cmd = atoll(argv[++i]);
         else if (!strcmp(argv[i], "--rflip-all")) sim_rflip_every = 1;
         else if (!strcmp(argv[i], "--nocontroller")) nm_host_controller = 0;
+        else if (!strcmp(argv[i], "--console-lang") && i + 1 < argc) {        /* the console's language setting */
+            const char *l = argv[++i];
+            nm_host_console_lang = !strcmp(l, "ja") ? 1 : !strcmp(l, "en") ? 0 : -1;
+        }
         else if (!strcmp(argv[i], "--no-prearm")) no_prearm = 1;
         else if (!strcmp(argv[i], "--b-stuck")) pad_stuck = 1;
         else if (!strcmp(argv[i], "--nobba")) nm_host_net_nodev = 1;

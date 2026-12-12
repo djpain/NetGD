@@ -30,8 +30,16 @@ static int stars(const char *p)
     return n;
 }
 
+int ui_lang = UI_LANG_JA;
+
+const char *ui_l(const char *ja, const char *en)
+{
+    return ui_lang == UI_LANG_EN ? en : ja;
+}
+
 int ui_tr_one(const ui_tr_t *tab, size_t n, const char *in, char *out, size_t on)
 {
+    if (ui_lang == UI_LANG_EN) { snprintf(out, on, "%s", in); return 0; }
     /* two passes: the texts without '*' first, so that "Starting network ..." is not taken by "Starting * ..." */
     for (int pass = 0; pass < 2; pass++)
         for (size_t i = 0; i < n; i++) {
@@ -90,6 +98,7 @@ void ui_tr_replace(const ui_tr_t *tab, size_t n, const char *in, char *out, size
 {
     size_t o = 0;
     if (!on) return;
+    if (ui_lang == UI_LANG_EN) { snprintf(out, on, "%s", in); return; }
     while (*in && o + 1 < on) {
         size_t i;
         for (i = 0; i < n; i++) {
