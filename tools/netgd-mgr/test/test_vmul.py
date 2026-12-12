@@ -694,6 +694,57 @@ class VmulTest(VmulBase):
         self.assertEqual(got, data)
         self.assertEqual(s.req("POST", "/api/session/end", {})[0], 200)
 
+    def test_21_english_follows_the_language(self):
+        # R275 + R276: in English (the console's language is not Japanese) every VMU screen shows the core's English, no
+        # Japanese; in Japanese the same screens are Japanese
+        allowed = set("·…↑↓←→")
+        c = self.card()
+        s = c.start()
+
+        def both(name, **rows):
+            out = {}
+            for lang in ("en", "ja"):
+                b = self.shot(s, "%s_%s" % (name, lang), **dict(rows, lang=lang))
+                texts = [t.encode("latin-1").decode("utf-8") for t in b["texts"]]
+                if lang == "en":
+                    bad = [t for t in texts if any(ord(ch) > 127 and ch not in allowed for ch in t)]
+                    self.assertEqual(bad, [], "\n".join(texts))
+                    self.assertIn("VMU Backup", texts)
+                else:
+                    self.assertIn("VMU バックアップ", texts)
+                out[lang] = "\n".join(texts)
+            return out
+
+        both("vmu_en_working", row0="VMU BACKUP: WORKING", row1="Writing VMU A1 ...", row2="45%",
+             row3="Do not remove the VMU.", row12="progress 450 / 1000", row13="", row14="")
+        old, new = self._prepare(s)
+        b = self.open_list(s)
+        t = both("vmu_en_list")
+        self.assertIn("Back up VMU A1", t["en"])
+        self.assertIn("VMU A1 をバックアップ", t["ja"])
+        self._restore_to_confirm(s)
+        t = both("vmu_en_confirm")
+        self.assertIn("Restore A1_00001.BIN to VMU A1?", t["en"])
+        self.vl(s, "fault", fail_block=2)
+        b = self.hold(s)
+        self.assertEqual(b["state"], "FAILED", b)
+        t = both("vmu_en_failed")
+        self.assertIn("may be inconsistent", t["en"])
+        self.assertIn("put back", t["en"])
+        part = self.vmu(s)
+        self.vl(s, "vmu_set", body=bytes(IMG), slot="a1")
+        b = self.hold(s, "A")
+        self.assertEqual(b["state"], "FAILED", b)
+        t = both("vmu_en_refused")
+        self.assertIn("Not written: another VMU in the slot", t["en"])
+        self.assertIn("別の VMU が挿さっています", t["ja"])
+        self.vl(s, "vmu_set", body=part, slot="a1")
+        b = self.hold(s, "A")
+        self.assertEqual(b["state"], "DONE", b)
+        t = both("vmu_en_done")
+        self.assertIn("Restored", t["en"])
+        self.close(s)
+
     def test_13_busy_screen_shot(self):
         # the work in progress only exists while the UI thread works: its rows given to the shot route
         c = self.card()

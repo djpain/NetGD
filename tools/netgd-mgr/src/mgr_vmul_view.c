@@ -1,6 +1,7 @@
 /* mgr_vmul_view.c: the local VMU backup screen (mgr_vmul.c) in the new look (docs/design/ui-a.md).  As mgr_view.c, it
    lays out the core's text rows (row 0 "VMU BACKUP: <screen>") and shows the Japanese of the texts its table knows, the
-   English of everything else.  UTF-8: tools/netgd-ui/fonts/gen_font.py scans this file for the font atlas. */
+   English of everything else; in English (ui_lang, R275: the console's language) the core's English throughout.
+   UTF-8: tools/netgd-ui/fonts/gen_font.py scans this file for the font atlas. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -171,7 +172,8 @@ static int tr(const char *en, char *out, size_t n) { return ui_tr_one(TR, NTR, e
    earlier pattern takes another's text; the count of entries that are not, the last of them in bad */
 int mgr_vmul_view_selfcheck(char *bad, size_t bn)
 {
-    int nbad = 0;
+    int nbad = 0, lang = ui_lang;
+    ui_lang = UI_LANG_JA;                       /* the table itself, whatever the screens show */
     for (size_t i = 0; i < NTR; i++) {
         char en[256], want[384], got[384];
         size_t o = 0, w = 0;
@@ -189,6 +191,7 @@ int mgr_vmul_view_selfcheck(char *bad, size_t bn)
         tr(en, got, sizeof got);
         if (strcmp(got, want)) { nbad++; snprintf(bad, bn, "%s", TR[i].en); }
     }
+    ui_lang = lang;
     return nbad;
 }
 
@@ -227,12 +230,21 @@ static void message(const mgr_view_in_t *in, int r0, int r1, char *out, size_t n
     }
 }
 
+/* the screen's name in English (the core's row 0 has it in capitals) */
+static const ui_tr_t EN_KIND[] = {
+    { "LIST", "Backups" }, { "WORKING", "Working" }, { "DONE", "Done" }, { "ERROR", "Error" }, { "TARGET", "Restore to" },
+    { "UNREADABLE", "Unreadable VMU" }, { "CONFIRM", "Confirm" }, { "SAME", "Same contents" }, { "FAILED", "Failed" },
+    { "UNAVAILABLE", "Unavailable" },
+};
+
 static void header(ui_view_t *v, const char *kind)
 {
     char k[64];
-    tr(kind, k, sizeof k);
+    if (!tr(kind, k, sizeof k))
+        for (size_t i = 0; i < sizeof EN_KIND / sizeof EN_KIND[0]; i++)
+            if (!strcmp(kind, EN_KIND[i].en)) snprintf(k, sizeof k, "%s", EN_KIND[i].ja);
     ui_add_rect(v, UI_MX, 31, 8, 26, 4, UI_C_ACCENT);
-    ui_add_text(v, UI_F_TITLE, 52, UI_HEAD_Y, 330, 36, UI_C_WHITE, UI_AL_LEFT, UI_T("VMU バックアップ"));
+    ui_add_text(v, UI_F_TITLE, 52, UI_HEAD_Y, 330, 36, UI_C_WHITE, UI_AL_LEFT, UI_L(UI_T("VMU バックアップ"), "VMU Backup"));
     ui_add_text(v, UI_F_LIST, 380, UI_HEAD_Y + 2, UI_W - UI_MX - 380, 34, UI_C_DIM, UI_AL_RIGHT, k);
 }
 
