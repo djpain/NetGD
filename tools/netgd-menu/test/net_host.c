@@ -31,6 +31,7 @@ int nm_host_net_nodev;                  /* nm_net_up answers "no BBA" */
 int nm_host_no_udp;                     /* nm_net_udp_listen fails */
 int nm_host_net_noaddr;                 /* nm_net_up answers "no IP address" (> 0): final, as KOS */
 int nm_host_net_up_calls;
+static int host_tried;                  /* as KOS's g_net_tried: nm_net_up got as far as net_init */
 int nm_host_net_nolink;                 /* nm_net_up answers "no link" as KOS does when net_init returns -1: final, later
                                            calls give the same answer at once (KOS 2.3 cannot run net_init twice) */
 
@@ -95,7 +96,7 @@ int nm_net_up(char *ip, size_t n)
         printf("NETLOG screen5=|%s| screen7=|%s|\n", r5, r7);
     }
     if (nm_host_net_nodev) return host_final(NM_NET_NODEV, "BBA not found", ip, n);
-    if (nm_host_net_nolink > 0) return host_final(NM_NET_NOLINK, NM_NETUP_MSG_FINAL, ip, n);
+    if (nm_host_net_nolink > 0) { host_tried = 1; return host_final(NM_NET_NOLINK, NM_NETUP_MSG_FINAL, ip, n); }
     if (!started) {
 #ifdef _WIN32
         WSADATA wd;
@@ -106,6 +107,7 @@ int nm_net_up(char *ip, size_t n)
         started = 1;
     }
     if (nm_host_net_noaddr > 0) return host_final(NM_NET_NOADDR, "No IP address (none built in)", ip, n);
+    host_tried = 1;
     snprintf(ip, n, "127.0.0.1");
     return 0;
 }
@@ -202,9 +204,14 @@ int nm_host_net_shutdowns;               /* nm_net_shutdown calls (the Tools men
 void nm_net_shutdown(void)
 {
     nm_host_net_shutdowns++;
+    printf("NETSHUTDOWN tried=%d\n", host_tried);
+    fflush(stdout);
     nm_net_close_client();
     nm_net_stop();
+    if (host_tried && !net_final) host_final(NM_NET_NOLINK, NM_NETUP_MSG_STOPPED, NULL, 0);    /* as KOS: final */
 }
+
+int nm_net_tried(void) { return host_tried; }
 
 /* 1 while any socket of this layer is open (the Tools menu's exec must find none) */
 int nm_host_net_open(void) { return lsock != BAD_SOCK || csock != BAD_SOCK || usock != BAD_SOCK; }

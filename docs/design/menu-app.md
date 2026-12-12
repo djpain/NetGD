@@ -41,7 +41,7 @@ SD カードのフォルダ `01` に置く Dreamcast 用メニュー（GDmenu / 
 | D1 | 一覧は **アプリが SD を読む**（セカンダリ IDE ディスク + FatFs、読み取り専用） | ファームは一覧を持たないと決めて実装済み（[コード] `ide.rs` `handle_image_ctl` のコメント「Enumerating the card is the menu's job」、VERSION の件数欄は予約 0）。2E のフラッシュの残りは数百 B（PLAN）。書き込み用の FAT 層がすでにアプリ側にある | ファームが一覧を返すコマンドを足す（フラッシュと RAM が無い。プロトコル版も上がる）／openMenu 方式の `OPENMENU.INI` をメニューのイメージに焼き込む（BBA で足したゲームが PC のツール無しでは出ない。M-2 に反する） |
 | D2 | 一覧の読み取りは **書き込みセッションなし・イメージをマウントしたまま** | セカンダリの読み出しはメディアがあっても通る（[コード] `handle_disk_read` に `media_present` の検査は無い。書き込みだけ ABRT）。起動のたびに排出するとリセット時の復帰（F5）に頼る場面が増える | 起動時に毎回セッションを開く（書き込み可能な窓が毎回開く） |
 | D3 | 一覧用のマウントは **FAT の全走査をしない**「軽いマウント」を足す | `ngfs_mount` は FAT 全体を 2 回読む（128 GB で 15〜60 秒の見積もり、[設計] netgd-recv README）。空き容量は一覧に要らない | `ngfs_mount` をそのまま使う（起動のたびに数十秒） |
-| D4 | 起動は **`52 82 lo hi` → READY 待ち → BIOS に戻す**（既定は BIOS メニュー、設定で再起動） | BIOS がディスクの検査・スクランブル解除・起動を全部行うので、ディスクの種類ごとの差をアプリが持たない。ローダーのコードが要らない | openMenu と同じ自前ローダー（`gdmenu_loader`。出所とライセンスの確認、機種・ディスク種別ごとの差、実機でしか試せないコードが増える。§5.4 に後の段階として残す） |
+| D4 | 起動は **`52 82 lo hi` → READY 待ち → BIOS に戻す**（既定は BIOS メニュー、設定で再起動。DC TOOLBOX ビルドの既定は再起動、§16・R271） | BIOS がディスクの検査・スクランブル解除・起動を全部行うので、ディスクの種類ごとの差をアプリが持たない。ローダーのコードが要らない | openMenu と同じ自前ローダー（`gdmenu_loader`。出所とライセンスの確認、機種・ディスク種別ごとの差、実機でしか試せないコードが増える。§5.4 に後の段階として残す） |
 | D5 | G2 の取り込みは **T2（単体 TCP）を新しく実装**し、受信コア `recv_core.c` はそのまま使う | SD から起動したメニューに `/pc/` は無い。T2 は G2 設計（`bba-sd-write.md` 5.4）の第 2 段で、未実装 | メニューから dcload-ip のイメージに切り替えて `netgd-recv` を使う（今と同じ手順で、統合にならない）／`xport_pc.c` を流用（`/pc/` が無い） |
 | D6 | T2 のデータは **Dreamcast が要求し PC が答える**（`WANT` → `DATA`、64 KiB ごと） | `ng_put` は「読む側が呼ぶ」形（`ng_src_t.read`）で、ホスト試験 29 シナリオが通っている。プロトコルをそれに合わせれば受信コアを変えずに済む。流れの同期ずれが起きない | `bba-sd-write.md` 5.4 の「PC が流し続け、DC は ACK」方式（`ng_put` を確保／転送／確定に割る必要がある。2 スレッドとリングも要る。速度が足りないと分かってから検討） |
 | D7 | 進捗と結果は **既存の `NGD:` 行をそのままフレームに入れて返す** | `netgd-send` の `parse_result`（`job.py`）がそのまま使える。行の種類を二重に定義しない | 5.4 の `*_OK` フレームを種類ごとに定義 |
@@ -60,7 +60,7 @@ SD カードのフォルダ `01` に置く Dreamcast 用メニュー（GDmenu / 
 1. 電源を入れる。ファームがフォルダ `01`（または `GDEMU.CFG` の `image=`）をマウントし、BIOS がメニューを起動する。
 2. メニューが SD のルートを読み、番号フォルダを番号順に並べる。タイトルは後から埋まっていく（§6.2）。
 3. 十字キーで選び、A で起動。メニューは `52 82 lo hi` を送り、READY を待ち、BIOS に戻る。
-4. 既定（BIOS メニューに戻る方式）では、BIOS の画面で「プレイ」を選ぶ。再起動方式では起動画面のあと自動で始まる。
+4. 既定（BIOS メニューに戻る方式。DC TOOLBOX ビルドは再起動方式が既定、§16）では、BIOS の画面で「プレイ」を選ぶ。再起動方式では起動画面のあと自動で始まる。
 5. ゲーム中にリセットしたときの戻り先は `GDEMU.INI` の `reset_goto` で決まる。メニューは値を表示し、0 のときは「リセットではメニューに戻らない」と 1 行出す。
 
 ### 3.2 PC からイメージを書き込む（BBA あり）
@@ -609,7 +609,7 @@ Dreamcast → PC：
 
 一覧の X は情報画面でなく Tools メニュー（Information・SD / VMU Manager（netgd-mgr）・dcload-ip・Back）を開く。tool は `/NETGD/TOOLS/<NAME>.BIN`、無ければ組み込み版を KOS の `arch_exec` で起動する。起動の前に箱絵のファイル・軽いマウント・SD セッション・ネットワークをこの順に手放す。仕組み・制限・ビルドは `tools/netgd-menu/README_ja.md` の「Tools メニューと DC TOOLBOX ディスク」、実機の手順は `docs/research/hw-tools-disc.md`。
 
-渡し方の既定（2026-12-12、LOG R271）：DC TOOLBOX ビルド（`make TOOLS=1`、`NM_TOOLBOX=1`）は `NM_HANDOFF_REBOOT`（`arch_reboot()`）。根拠は LOG R270：Toolbox を電源投入のメニュー（`GDEMU.ini` の `reset_goto` が Toolbox のフォルダ）にすると GDmenu のベクタのフックが無く、`arch_menu()` は純正の BIOS メニューで止まった（B-2）。`arch_reboot()` はゲームを自動で起動した（B-3）。情報画面で今までどおり切り替えられる。START の「BIOS menu」はいつも `arch_menu()`。フォルダ 01 用の `make` の既定は `NM_HANDOFF_BIOS` のまま。netgd-mgr の「戻る」も `arch_reboot()` にした（`tools/netgd-mgr/src/plat_kos.c`）。GDmenu から起動したとき（`reset_goto=1`）の `arch_reboot()` と、「戻る」の `arch_reboot()` は実機では未確認。
+渡し方の既定（2026-12-12、LOG R271）：DC TOOLBOX ビルド（`make TOOLS=1`、`NM_TOOLBOX=1`）は `NM_HANDOFF_REBOOT`（`arch_reboot()`）。根拠は LOG R270：Toolbox を電源投入のメニュー（`GDEMU.ini` の `reset_goto` が Toolbox のフォルダ）にすると GDmenu のベクタのフックが無く、`arch_menu()` は純正の BIOS メニューで止まった（B-2）。`arch_reboot()` はゲームを自動で起動した（B-3）。情報画面で今までどおり切り替えられる。START の「BIOS menu」はいつも `arch_menu()`。フォルダ 01 用の `make` の既定は `NM_HANDOFF_BIOS` のまま。netgd-mgr の「戻る」も `arch_reboot()` にした（`tools/netgd-mgr/src/plat_kos.c`）。再起動の引き渡しでは、Y で網を上げていたら `52 82` の前に `nm_net_shutdown`（`arch_reboot` は何も止めず、取り込み画面を出ても BBA は動いたままのため。以後その起動中は網が最終）。再起動には rstgrace（R242）入りのファームが要る。GDmenu から起動したとき（`reset_goto=1`）の `arch_reboot()` と、「戻る」の `arch_reboot()` は実機では未確認。
 
 ## 15. 関連
 

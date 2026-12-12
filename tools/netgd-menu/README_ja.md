@@ -13,7 +13,7 @@ Dreamcast 用のメニュー。NetGD のファームにだけ対応する。設�
 ## 何をするか
 
 1. SD カードのルートを **メニュー自身が読み**（セカンダリ IDE ディスク + FatFs、読み取り専用）、番号フォルダ（`02`、`03`、…）と名前フォルダ（`netgd-send --name` で書いたもの）を一覧にする。フォルダ `01`（このメニュー）は出さない。
-2. 十字キーで選び、**A** で起動。`0x52`（番号指定）または `E0 05`/`E0 02`（名前指定）でファームにマウントさせ、READY を待ってから BIOS に戻る。BIOS の画面で「プレイ」を選ぶ（既定）。情報画面（X → Information）で「本体を再起動する」方式に切り替えられる。
+2. 十字キーで選び、**A** で起動。`0x52`（番号指定）または `E0 05`/`E0 02`（名前指定）でファームにマウントさせ、READY を待ってから BIOS に戻る。BIOS の画面で「プレイ」を選ぶ（フォルダ 01 用の `make` の既定）。情報画面（X → Information）で「本体を再起動する」方式に切り替えられる。DC TOOLBOX（`make TOOLS=1`）の既定は「本体を再起動する」（LOG R271、下の「段階 2 / 2a の準備」）。
 3. タイトルは先に見つかったもの：`GAME.CFG` の `title`、`NAME.TXT` の 1 行目、GDI の高密度トラックの IP.BIN、フォルダ名。ASCII 以外は `?`。
 
 | ボタン | 一覧 | 取り込み（手順 6 以降） |
@@ -148,7 +148,7 @@ make toolsdisc TOOLS_CDI_VIA=ipbin TOOLS_CDI=DC-Toolbox-ipbin.cdi   # CDI を ma
 - **自分のフォルダを一覧に出さない**：カード全体で「`NETGD-MGR.TAG` があり、イメージ（.gdi → .cdi → .cue の順、ファームと同じ）の IP.BIN の題名が `DC TOOLBOX`」のフォルダがちょうど 1 つのときだけ（netgd-mgr の「戻る」が Toolbox を探す規則と同じ）。走査が終わってから決める（走査中は一瞬出る）。読めないフォルダ・一覧のあふれ・番号の重複・題名を読めない目印つきフォルダ（読み取りエラー、CUE）があれば分からないとして何も隠さない。フォルダ `01` も数える（`01` が Toolbox ならそれが自分）。CDI の IP.BIN は netgd-mgr の `mgr_cdi_boot` と同じ計算（`nm_scan.c`）。
 - **Tools の「GDmenu (folder 01)」**：一覧から開いたとき、`01` に .gdi/.cdi/.cue があり、`01` が DC TOOLBOX（またはその疑い）でないときだけ出る。A でゲームの起動と同じ道（b4 の位置の計算 → SD セッションの終了 → `52 82` → 情報画面で選んだ引き渡し）。失敗はゲームと同じダイアログ。純正 GDEMU（NetGD でない）には出ず、送るのは `52 00` だけのまま。
 - **「Reset: ...」の文**：`reset_goto` が自分のフォルダなら `Reset: back to this menu`、`1` なら `Reset: goes to folder 01 (GDmenu)`（`01` が上の行を出す条件のとき。そうでなければ `(GDmenu)` なし）。自分のフォルダが分からないうちは番号のまま。`make`（フォルダ 01 用のメニュー）の文は変えていない（`1` = このメニュー）。
-- 既定の引き渡し：`TOOLS=1` のビルドは**再起動**（`NM_HANDOFF_REBOOT`、`arch_reboot`。2026-12-12、LOG R271）。Toolbox を電源投入のメニューにすると GDmenu のフックが無く、`arch_menu` は純正の BIOS メニューで止まり、再起動ではゲームが自動で起動した（LOG R270 B-2・B-3、実機各 1 回）。情報画面の A で切り替えられる。START の「BIOS menu」はいつも `arch_menu`。`make`（フォルダ 01 用）の既定は BIOS メニューのまま。GDmenu から起動した Toolbox（`reset_goto=1`）での再起動の引き渡しは実機では未確認。
+- 既定の引き渡し：`TOOLS=1` のビルドは**再起動**（`NM_HANDOFF_REBOOT`、`arch_reboot`。2026-12-12、LOG R271）。Toolbox を電源投入のメニューにすると GDmenu のフックが無く、`arch_menu` は純正の BIOS メニューで止まり、再起動ではゲームが自動で起動した（LOG R270 B-2・B-3、実機各 1 回）。情報画面の A で切り替えられる。START の「BIOS menu」はいつも `arch_menu`。再起動の引き渡しの前、Y（取り込み画面）で網を上げていたら、`52 82` の前に `nm_net_shutdown`（KOS の網と BBA を止める。netgd-mgr の「戻る」と同じ）。取り込み画面を B で出ても止まるのは受け付けだけで、BBA は動いたままのため（`arch_reboot` は何も止めない）。そのあと起動に失敗すると網はもう上がらない（KOS 2.3 は 2 回目の `net_init` ができない）ので、Y は `Network was stopped: restart the console` を出すだけ。BIOS の引き渡しと START は今までどおり網を止めない。再起動の引き渡しには rstgrace（R242）入りの NetGD ファームが要る。`make`（フォルダ 01 用）の既定は BIOS メニューのまま。GDmenu から起動した Toolbox（`reset_goto=1`）での再起動の引き渡しは実機では未確認。
 - tool からメニューに戻る道は無い（リセット）。`TOOLS=1` と `TCPFIX=1` の組み合わせは作っていない。
 
 ## スタックの最高水位を読む（ファームの機能 `stack-hw`、実機未検証）

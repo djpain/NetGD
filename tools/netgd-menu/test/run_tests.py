@@ -533,6 +533,19 @@ class TestLaunchDefault(UiBase):
         self.assertEqual([p for p in run.packets if p.startswith("00 ")], [])
         self.assertEqual(run.n("named_mounts"), 1)
 
+    def test_network_shutdown_only_for_the_restart(self):
+        """the plain menu: the default BIOS hand-off after the transfer screen does not stop the network (as before); the
+        restart chosen on the Information screen does, before 52 82 (review of R271)"""
+        run = self.ui(self.games(), "scan Y t:100 B scan D A t:2000", "--slots", "2,3")
+        self.assertEqual(run.handoff, ["bios"], run.text)
+        self.assertNotIn("NETSHUTDOWN", run.text)
+        run = self.ui(self.games(), "scan Y t:100 B scan X A A B B D A t:2000", "--slots", "2,3")
+        self.assertEqual(run.handoff, ["reboot"], run.text)
+        lines = run.text.splitlines()
+        sd = [i for i, l in enumerate(lines) if l.startswith("NETSHUTDOWN tried=1")]
+        mt = [i for i, l in enumerate(lines) if l.startswith("FW 52 82")]
+        self.assertTrue(len(sd) == 1 and mt and sd[0] < mt[0], run.text)
+
     def test_no_image_still_shows_the_dialog(self):
         run = self.ui(self.games(), "scan A dump", "--slots", "3")               # 02 is not mountable in the model
         self.assertEqual(run.handoff, [])
@@ -2869,6 +2882,47 @@ class TestToolboxDisc(UiBase):
         run = self.run_tb(img, "scan S A t:2000", "--slots", "1,2,3,4")
         self.assertEqual(run.handoff, ["bios"], run.text)
         self.assertEqual([p for p in run.packets if p.startswith("52 8")], [], run.text)
+
+    def net_order(self, run):
+        """(index of the NETSHUTDOWN line or -1, index of the first 52 82 line or -1) in the output"""
+        lines = run.text.splitlines()
+        sd = next((i for i, l in enumerate(lines) if l.startswith("NETSHUTDOWN")), -1)
+        mt = next((i for i, l in enumerate(lines) if l.startswith("FW 52 82")), -1)
+        return sd, mt
+
+    def test_restart_hand_off_stops_the_network_before_the_mount(self):
+        """Review of R271: leaving the transfer screen (Y, B) only stops serving; arch_reboot stops nothing, so the KOS
+        network and the BBA would still run into the BIOS boot.  The launch stops them (nm_net_shutdown) before 52 82."""
+        img = self.lib(reset_goto=2)
+        run = self.run_tb(img, "scan Y t:100 B scan A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual((run.n("mounted"), run.handoff), (3, ["reboot"]), run.text)
+        sd, mt = self.net_order(run)
+        self.assertTrue(0 <= sd < mt, run.text)
+        self.assertIn("NETSHUTDOWN tried=1", run.text)
+        self.assertEqual(run.text.count("NETSHUTDOWN"), 1, run.text)
+        # the network never started: nothing to stop
+        run = self.run_tb(img, "scan A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual((run.handoff, self.net_order(run)[0]), (["reboot"], -1), run.text)
+        # the BIOS hand-off (switched on the Information screen) and START: as before, no shutdown
+        run = self.run_tb(img, "scan Y t:100 B scan X A A B B A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual((run.n("mounted"), run.handoff, self.net_order(run)[0]), (3, ["bios"], -1), run.text)
+        run = self.run_tb(img, "scan Y t:100 B scan S A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual((run.handoff, self.net_order(run)[0]), (["bios"], -1), run.text)
+
+    def test_failed_launch_after_the_shutdown_says_the_network_is_final(self):
+        """52 82 03 refused after the network was stopped: the launch dialog, back to the list; the network cannot come back
+        (KOS 2.3: no second net_init), so no Y:Network, and Y only says why (nm_net_up is not called again)"""
+        img = self.lib(reset_goto=2)
+        run = self.run_tb(img, "scan Y t:100 B scan A dump A scan dump Y dump", "--slots", "1,2,4")
+        self.assertEqual(run.screens[0][0]["state"], str(self.S_DIALOG), run.text)
+        self.assertEqual(run.handoff, [], run.text)
+        self.assertIn("NETSHUTDOWN tried=1", run.text)
+        self.assertEqual(len(re.findall(r"^NETUP call=", run.text, re.M)), 1, run.text)
+        listed = NL.join(self.rows_of(run, 1))
+        self.assertEqual(run.screens[1][0]["state"], str(self.S_LIST), run.text)
+        self.assertNotIn("Y:Network", listed)
+        self.assertIn("A:Start  X:Tools  START:BIOS menu", listed)
+        self.assertIn("Network was stopped: restart the console", NL.join(self.rows_of(run, 2)), run.text)
 
     # ---- (2) "GDmenu (folder 01)" in the Tools menu ----
 

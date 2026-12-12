@@ -400,6 +400,12 @@ static void launch_folder(nm_ui_t *ui)
         int r = number ? nm_fw_position(number, folder, &ui->fw_pos) : 0;
         if (!number || r != NM_FWPOS_OK) { ui->fw_pos_err = r; ui->fw_pos = 0; show_dialog(ui, NM_DLG_NOPOS); return; }
     }
+    /* The restart hand-off (arch_reboot) stops nothing in the hardware, and leaving the transfer screen (net_close) only
+       stops serving: the KOS network and the BBA (RX thread, its G2 interrupt) are still running.  Stop them now, before
+       `52 82`, so that it stays outside rstgrace's 8 s, as netgd-mgr's "back" does (mgr_plat_back_netdown).  From here the
+       network is final (KOS 2.3: no second net_init): if the launch fails, Y says NM_NETUP_MSG_STOPPED.  The BIOS
+       hand-off and START are unchanged (no network shutdown, as before). */
+    if (ui->handoff_mode == NM_HANDOFF_REBOOT && nm_net_tried() && !nm_net_final()) nm_net_shutdown();
     nm_art_cancel(&ui->art);                                        /* its file must be closed before the volume goes */
     nm_launch_begin(&ui->launch, ui->fw_pos ? ui->fw_pos : number, folder, nm_ini_ready_limit_ms(&ui->ini));
     ui->sd_mounted = 0;

@@ -4050,7 +4050,13 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
   - 組み込みの netgd-mgr `build/tools/NGMGR.BIN`（543,092 B）sha256 `69e934c7edd964732db5867700fd1d15633892abec594f5fcce6c7c4c7054979`（`netgd-tools.elf` の中にそのまま入っていることを確認）。`netgd-tools.elf` `3b41b83a…`、`netgd-menu.elf` `4d62d4bb…`、単体 `netgd-mgr.elf` `32f9abaa…`。
   - 参考：R268 のときの `NGMGR.BIN` は 534,676 B だった。今回の変更の前の HEAD（`dd4810b1b`）を同じ手順でビルドしても 543,092 B（今回のものと 2 バイト違い）なので、大きさの差は今回の変更によらない（原因は調べていない）。
 - 信頼度：コード・KOS のソース・ホスト試験・ビルドは確認済み。**実機で確かめてあるのは、Toolbox を電源投入のメニューにしたときに情報画面で手で `restart the console` にした起動だけ（R270 B-3）。** 既定を reboot にした今回の CDI、Manager の「戻る」の `arch_reboot`（`reset_goto=2` でも `reset_goto=1` でも）、GDmenu から起動した Toolbox（`reset_goto=1`）での reboot の起動は実機では未確認。
-- Opus による検証：自分の実装。レビューはまだ。
+- Opus による検証：自分の実装。Sonnet のレビュー（`80c50ec0b`）は承認、指摘 2 件を下の追記で直した。
+- 追記（Sonnet の指摘 2 件の直し、同じ日。上の CDI `ce257ba1…` はこれで古くなった）：
+  1. 網を上げたまま `arch_reboot` になり得た：Y（取り込み画面）→ B は `net_close` が `nm_net_stop`（受け付けを止めるだけ）を呼ぶだけで、KOS の網と BBA（受信スレッド、G2 の割り込み）は動いたまま。`arch_reboot` は何も止めないので、そのまま BIOS の起動に入り得た。直し：`nm_ui.c` の `launch_folder` で、引き渡しが `NM_HANDOFF_REBOOT` で網を上げたことがある（新しい `nm_net_tried()`＝`net_init` を始めた）ときだけ、`52 82` の前（rstgrace の 8 s の外）に `nm_net_shutdown()`。netgd-mgr の「戻る」と同じ形。`nm_net_shutdown` は `net_init` を始めていた網を止めた後、網を最終（`nm_net_final`、`nm_net_error` が新しい `NM_NETUP_MSG_STOPPED`＝「Network was stopped: restart the console」）にする（`net_kos.c`。前は次の Y で初めてこの文になり、一覧の `Y:Network` は残っていた）。起動に失敗して一覧に戻ると `Y:Network` は消え、Y はこの文を出すだけ（2 回目の `net_init` はしない）。BIOS の引き渡しと START の「BIOS menu」は今までどおり網を止めない（指摘のとおり、今までの道を変える理由がはっきりしないため）。`net_kos.c` は netgd-mgr と netgd-t2 も使う：どちらも `nm_net_shutdown` の後に網を使わない（mgr は終了と「戻る」、t2 は終了だけ）ので動きは変わらない。
+  2. 古い文：netgd-menu README の 2 行目の手順、設計書の D4 と §3 の 4 の「既定は BIOS メニュー」に Toolbox の例外を足した。手引き（`1-dc.html`）に、再起動の引き渡しには rstgrace（R242、main に入っている）入りのファームが要ること、Y を使った後の再起動の起動は網を止め、失敗すると再起動まで Y が使えないことを足し、`assemble.py` で `index.html` を作り直した。
+  - 試験：netgd-menu 163 件 OK（+3：Toolbox で Y→B→A は `52 82` の前に `NETSHUTDOWN` が 1 回・Y なしは無し・BIOS と START は無し／`52 82` を断られた後の一覧に `Y:Network` が無く Y は「Network was stopped」・`nm_net_up` は 1 回／フォルダ 01 用のビルドで既定の BIOS は無し、再起動に切り替えると有り）。ホストの `nm_net_shutdown` は `NETSHUTDOWN tried=N` を出し、KOS と同じく最終にする。netgd-mgr：unit 552、store 27、fuzz 200,000、HTTP 51 件 OK（skip 1）。警告 0。
+  - ビルド（同じ手順、ほかに netgd-t2 の `make` も：共有の `net_kos.c` のため）：警告 0。`DC-Toolbox.cdi`（4,168,393 B）sha256 `0ebd5552aaa56ddb1bee65e1a4aedd6311cbf5cd049d6c67609d8feb6e8c7d35`（`build/sd/dc-toolbox/` も同じ、SD には入れていない）。組み込みの `NGMGR.BIN`（543,092 B、`net_kos.c` の変更で変わった）sha256 `909cd7a2c08ab8fdf134856a00311c91212a2f3f661bb7b3fb32f6890ec00e83`（`netgd-tools.elf` の中にそのまま入っている）。`netgd-tools.elf` `cd1f69aa…`、`netgd-menu.elf` `f7dea2a1…`、`netgd-mgr.elf` `20e2c268…`。
+  - 信頼度：ホスト試験とビルドのみ。網を止めてからの再起動の起動は実機では未確認。
 
 ## 判断の記録（Decisions）
 

@@ -164,6 +164,8 @@ The menu stops; reset the console to come back.</code></pre>
 <ul>
 <li><kbd>A</kbd>（<code>A:Switch hand-off</code>）で引き渡し方が <code>restart the console</code>（本体を再起動する。既定）と <code>BIOS menu</code> の間で切り替わります。電源を切ると既定に戻ります。</li>
 <li>実機で確かめたこと：DC TOOLBOX を電源投入のメニューにした（<code>GDEMU.INI</code> の <code>reset_goto</code> を DC TOOLBOX のフォルダにした）とき、<code>restart the console</code> ではゲームが自動で起動し、<code>BIOS menu</code> では本体の BIOS メニューで止まって「プレイ」を押す必要がありました（各 1 回）。GDmenu から DC TOOLBOX を起動したときに確かめてあるのは <code>BIOS menu</code> だけで、<code>restart the console</code> は<strong>未確認</strong>です。うまく起動しないときは <code>BIOS menu</code> に切り替えてください。</li>
+<li><code>restart the console</code> には、NetGD ファームウェアの rstgrace（LOG R242、main に入っています）が要ります。これが無いファームでは、再起動のときに <code>GDEMU.INI</code> の <code>reset_goto</code> のフォルダ（ふつうは GDmenu）に戻ってしまい、選んだゲームは起動しません。</li>
+<li>Y の受け取り画面を使った後に <code>restart the console</code> でゲームを起動すると、起動の前にネットワークを止めます。そのあと起動に失敗して一覧に戻ったときは、本体を再起動するまで Y は使えません（<code>Network was stopped: restart the console</code> と出ます）。</li>
 <li><kbd>B</kbd>（<code>B:Back</code>）で Tools メニューに戻ります。もう一度 <kbd>B</kbd> で一覧です。</li>
 </ul>
 </section>

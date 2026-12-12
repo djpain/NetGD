@@ -43,6 +43,10 @@ void nm_net_close_client(void);
    KOS 2.3 would lose its SO_RCVBUF buffer on close); nm_net_shutdown closes it. */
 void nm_net_stop(void);
 void nm_net_shutdown(void);                             /* close everything, stop KOS networking (DC00 to dc-tool-ip) */
+/* After nm_net_shutdown of a network whose net_init ran, the network is final (nm_net_final, nm_net_error =
+   NM_NETUP_MSG_STOPPED): KOS 2.3 cannot run net_init again.  nm_net_tried: net_init was started in this program run
+   (the BBA may be live: worth an nm_net_shutdown before handing the machine over). */
+int nm_net_tried(void);
 
 /* UDP for the discovery (design 8.1, step 9).  One socket, non-blocking; failing to open it is not an error the user sees. */
 int nm_net_udp_listen(uint16_t port);                   /* 0 / -1 */

@@ -138,7 +138,7 @@ int nm_net_up(char *ip, size_t n)
         /* NEW again after net_init ran: only after nm_net_shutdown (init_again is NULL).  Final, no second net_init. */
         up.stage = NM_NETUP_DEAD;
         up.err = NM_NET_NOLINK;
-        snprintf(up.why, sizeof up.why, "Network was stopped: restart the console");
+        snprintf(up.why, sizeof up.why, "%s", NM_NETUP_MSG_STOPPED);
         return up.err;
     }
     r = nm_netup_run(&up, &cfg, &ops);
@@ -171,7 +171,14 @@ void nm_net_shutdown(void)
     /* never while the net_init() thread may still run (it timed out): KOS would tear the stack down under it */
     if (up.stage == NM_NETUP_UP && !g_net_running) net_shutdown();
     memset(&up, 0, sizeof up);
+    if (g_net_tried) {                              /* final from now on: never a second net_init (nm_net.h) */
+        up.stage = NM_NETUP_DEAD;
+        up.err = NM_NET_NOLINK;
+        snprintf(up.why, sizeof up.why, "%s", NM_NETUP_MSG_STOPPED);
+    }
 }
+
+int nm_net_tried(void) { return g_net_tried; }
 
 static void set_nonblock(int fd)
 {

@@ -16,6 +16,8 @@
 /* the texts after net_init returned an error: a retry possible (ops->init_again) or not (KOS) */
 #define NM_NETUP_MSG_RETRY "No network link: check the cable (Y: try again)"
 #define NM_NETUP_MSG_FINAL "No link: check the cable and restart the console"
+/* after nm_net_shutdown of a network that ran net_init (nm_net.h): final as well, no second net_init */
+#define NM_NETUP_MSG_STOPPED "Network was stopped: restart the console"
 
 #define NM_NETUP_INIT_MS 30000u     /* net_init() (the driver's link-up wait included) must finish within this */
 #define NM_NETUP_ARP_MS  8000u      /* the ARP of the PC (not fatal: the PC may still connect) */
