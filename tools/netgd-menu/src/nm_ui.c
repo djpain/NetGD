@@ -57,6 +57,16 @@ static void reset_text(const nm_ui_t *ui, char *out, size_t n)
         nm_ui_reset_text(ui->ini.reset_goto, out, n);
 }
 
+void nm_ui_reset_line(const nm_ui_t *ui, char *out, size_t n) { reset_text(ui, out, n); }
+
+/* One frame to the screen: the grid (the host tests read it; t2 and the old text screen draw it) and the view of the new
+   look (nm_view.c; KOS: drawn, host: a screenshot when one is asked for). */
+static void present(nm_ui_t *ui)
+{
+    nm_plat_present(&ui->scr);
+    nm_plat_view(ui);
+}
+
 void nm_ui_init(nm_ui_t *ui)
 {
     memset(ui, 0, sizeof *ui);
@@ -585,7 +595,7 @@ static void net_redraw(nm_ui_t *ui)
 {
     ui->now = nm_plat_millis();
     draw_state(ui);
-    nm_plat_present(&ui->scr);
+    present(ui);
 }
 
 static int line_worth_showing(const char *l)
@@ -699,7 +709,7 @@ static void net_log_line(const char *line)
         ui->net_log_row = HINT_ROW - 1;
     }
     nm_screen_printf(&ui->scr, ui->net_log_row++, 2, NM_ATTR_DIM, "%.50s", line);
-    nm_plat_present(&ui->scr);
+    present(ui);
 }
 
 static void net_start(nm_ui_t *ui)
@@ -719,11 +729,13 @@ static void net_start(nm_ui_t *ui)
     nm_screen_put(&ui->scr, 3, 2, "Starting network ...", NM_ATTR_NORMAL);
     nm_screen_put(&ui->scr, 5, 2, "(static IP, no DHCP; up to 40 s without a link)", NM_ATTR_DIM);
     nm_plat_set_art(NULL);
-    nm_plat_present(&ui->scr);
+    ui->net_starting = 1;
+    present(ui);
     ui->net_log_row = 7;
     net_log_ui = ui;
     nm_net_log = net_log_line;
     r = nm_net_up(ui->ip, sizeof ui->ip);
+    ui->net_starting = 0;
     nm_net_log = NULL;
     net_log_ui = NULL;
     why = nm_net_error();
@@ -1207,5 +1219,5 @@ void nm_ui_step(nm_ui_t *ui)
 
     nm_plat_set_art(ui->state == NM_S_LIST ? nm_art_pixels(&ui->art) : NULL);
     draw_state(ui);
-    nm_plat_present(&ui->scr);
+    present(ui);
 }

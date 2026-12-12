@@ -611,6 +611,11 @@ Dreamcast → PC：
 
 渡し方の既定（2026-12-12、LOG R271）：DC TOOLBOX ビルド（`make TOOLS=1`、`NM_TOOLBOX=1`）は `NM_HANDOFF_REBOOT`（`arch_reboot()`）。根拠は LOG R270：Toolbox を電源投入のメニュー（`GDEMU.ini` の `reset_goto` が Toolbox のフォルダ）にすると GDmenu のベクタのフックが無く、`arch_menu()` は純正の BIOS メニューで止まった（B-2）。`arch_reboot()` はゲームを自動で起動した（B-3）。情報画面で今までどおり切り替えられる。START の「BIOS menu」はいつも `arch_menu()`。フォルダ 01 用の `make` の既定は `NM_HANDOFF_BIOS` のまま。netgd-mgr の「戻る」も `arch_reboot()` にした（`tools/netgd-mgr/src/plat_kos.c`）。再起動の引き渡しでは、Y で網を上げていたら `52 82` の前に `nm_net_shutdown`（`arch_reboot` は何も止めず、取り込み画面を出ても BBA は動いたままのため。以後その起動中は網が最終）。再起動には rstgrace（R242）入りのファームが要る。GDmenu から起動したとき（`reset_goto=1`）の `arch_reboot()` と、「戻る」の `arch_reboot()` は実機では未確認。
 
+## 17. 新しい画面（2026-12-12 の追加、LOG R273）
+
+画面は `tools/netgd-ui` の共通の描画で描く（案 A）。§7.1 のマス目は中核で今までどおり作り、ホスト試験はそれを読む。
+新しい画面はマス目と一覧・カーソル・箱絵から作るビュー（`src/nm_view.c`）。設計・割り付け・速さの見積もりは `docs/design/ui-a.md`。実機では未確認。
+
 ## 15. 関連
 
 - G2 の設計：`docs/design/bba-sd-write.md`（5.1 マニフェスト、5.2 確定、5.5 安全の決まりはそのまま有効。5.4 はこの文書の §8 で置き換え）

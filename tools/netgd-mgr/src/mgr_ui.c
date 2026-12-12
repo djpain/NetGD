@@ -186,7 +186,7 @@ void mgr_ui_render(void)
     memcpy(diag, u_diag, sizeof diag);
     unlock_st();
     have_prompt = mgr_approval_prompt(prompt, sizeof prompt, &left_s);
-    if (!have_prompt && end_banner(st, note, diag[1])) return;
+    if (!have_prompt && end_banner(st, note, diag[1])) { mgr_plat_present(); return; }
     mgr_plat_banner(0, NULL, NULL, NULL, 0);
     snprintf(l, sizeof l, "%s %s  %s", MGR_TITLE, MGR_VERSION, g_mgr.mode == MODE_DCLOAD ? "(dcload)" : "(standalone)");
     mgr_plat_draw(0, l);
@@ -255,6 +255,7 @@ void mgr_ui_render(void)
     } else {
         for (int i = 0; i < NETLOG_N; i++) mgr_plat_draw(15 + i, net[i]);
     }
+    mgr_plat_present();                         /* KOS: the frame in the new look (mgr_view.c) */
 }
 
 void mgr_ui_pad(void)

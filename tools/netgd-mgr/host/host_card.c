@@ -10,6 +10,48 @@
 #include "ngfs.h"
 #include "fwctl.h"
 #include "ff.h"
+#include "mgr_view.h"
+
+/* /api/test/shot: the new look of the current screen (mgr_view.c + tools/netgd-ui), drawn whole into this back buffer and
+   written as a PPM file; the answer has the elements' texts and the characters the font atlas lacked (want 0) */
+static uint16_t shot_fb[UI_W * UI_H];
+static ui_view_t shot_view;
+static int shot_write(const char *path, int hb, const mgr_req_t *rq)
+{
+    mgr_view_in_t in;
+    ui_ctx_t c;
+    FILE *f;
+    memset(&in, 0, sizeof in);
+    for (int r = 0; r < MGR_VIEW_ROWS; r++) {
+        char key[8];
+        snprintf(in.rows[r], sizeof in.rows[r], "%s", host_screen[r]);
+        snprintf(key, sizeof key, "row%d", r);      /* a screen the host cannot reach (the bring-up): rows given */
+        {
+            char t[MGR_UI_COLS + 1];
+            if (rq_query(rq, key, t, sizeof t) == 1) snprintf(in.rows[r], sizeof in.rows[r], "%s", t);
+        }
+    }
+    in.banner = host_banner;
+    in.jp = host_banner_jp;
+    for (int i = 0; i < 2; i++) snprintf(in.big[i], sizeof in.big[i], "%s", host_banner_big[i]);
+    for (int i = 0; i < 5; i++) snprintf(in.small[i], sizeof in.small[i], "%s", host_banner_small[i]);
+    in.hb_on = hb;
+    mgr_view_build(&in, &shot_view);
+    ui_init(&c, shot_fb, NULL, NULL);
+    ui_present(&c, &shot_view);
+    if (!path[0]) return 0;
+    f = fopen(path, "wb");
+    if (!f) return -1;
+    fprintf(f, "P6\n%d %d\n255\n", UI_W, UI_H);
+    for (int i = 0; i < UI_W * UI_H; i++) {
+        uint16_t px = shot_fb[i];
+        unsigned char rgb[3] = { (unsigned char)(((px >> 11) & 31) * 255 / 31), (unsigned char)(((px >> 5) & 63) * 255 / 63),
+                                 (unsigned char)((px & 31) * 255 / 31) };
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+    return 0;
+}
 
 /* netgd-recv test/test_host.c mkimage: f_mkfs at sector 2048, then the MBR */
 int host_mkimage(const char *img, uint32_t mib, uint32_t cluster)
@@ -187,6 +229,21 @@ void mgr_host_route(mgr_req_t *rq, mgr_resp_t *rs, int *handled)
         jw_u64(j, "violations", sim_violations);
         jw_int(j, "dev1_refused", sim_dev1_refused);
         jw_int(j, "dead", sim_dead);
+    } else if (!strcmp(rq->seg[2], "shot")) {
+        char path[512] = "";
+        int r;
+        if (!rq_flag(rq, "norender")) mgr_ui_render();
+        rq_query(rq, "path", path, sizeof path);
+        ui_glyph_missing_reset();
+        r = shot_write(path, !rq_flag(rq, "nohb"), rq);
+        j = rs_json(rs, 200);
+        jw_int(j, "written", r == 0 && path[0]);
+        jw_int(j, "missing", ui_glyph_missing());
+        jw_int(j, "missing_cp", (int)ui_glyph_missing_last());
+        jw_arr(j, "texts");
+        for (int i = 0; i < shot_view.n; i++)
+            if (shot_view.el[i].text[0]) jw_str(j, NULL, shot_view.el[i].text);
+        jw_end(j);
     } else if (!strcmp(rq->seg[2], "screen")) {
         mgr_ui_render();
         j = rs_json(rs, 200);

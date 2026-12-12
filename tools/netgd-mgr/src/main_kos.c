@@ -77,8 +77,9 @@ static void *http_main(void *arg)
     return NULL;
 }
 
-/* The heartbeat row, drawn every 500 ms by its own thread above the default priority: it takes no lock and draws from
-   the RAM font, so it keeps going when the UI thread is stuck on a lock (the "U" number stops) or a handler spins.
+/* The heartbeat row, drawn every 500 ms by its own thread above the default priority: it takes no lock and paints its
+   own box from the RAM font atlas (mgr_plat_draw_hb: outside the UI thread's view), so it keeps going when the UI thread
+   is stuck on a lock (the "U" number stops) or a handler spins.
    If this line freezes too, nothing below priority 9 runs: a spinning BBA receive thread (priority 1), interrupts
    left off, or a stalled bus.  "t" is the seconds since start. */
 static void *hb_main(void *arg)
@@ -88,7 +89,7 @@ static void *hb_main(void *arg)
         char l[80], hb[64];
         mgr_ui_hb_line(hb, sizeof hb);
         snprintf(l, sizeof l, "%s t%u", hb, (unsigned)(mgr_ms() / 1000u % 10000u));
-        mgr_plat_draw(MGR_HB_ROW, l);
+        mgr_plat_draw_hb(l);
         thd_sleep(500);
     }
     return NULL;
@@ -100,13 +101,14 @@ int main(int argc, char **argv)
     (void)argc; (void)argv;
     vid_set_mode(DM_640x480, PM_RGB565);
     vid_empty();
-    mgr_plat_font_init();                       /* the BIOS font to RAM: no ROM reads from the screen from now on */
+    mgr_plat_font_init();                       /* the screen renderer (its font atlas is in RAM: no ROM reads) */
     g_mgr.mode = dcload_type == DCLOAD_TYPE_IP ? MODE_DCLOAD : MODE_STANDALONE;
     g_mgr.pc_sources = 0;                       /* KOS owns the BBA: no dcload /pc/ (see the top) */
     snprintf(g_mgr.ip, sizeof g_mgr.ip, "%s", NET_IP);
     mgr_core_init();
     /* the G1 bus protection (a MIL-CD boot: GDmenu, dcload-ip) is lifted here, while this is the only thread: the
-       BIOS read-through must not be interleaved with a screen redraw, whose BIOS font lives in the same ROM */
+       BIOS read-through must not be interleaved with other ROM reads (the screen no longer makes any: its font atlas is
+       in RAM, tools/netgd-ui) */
     mgr_g1_boot_check();
     mgr_ui_note("bringing up the BBA ...");     /* the last line on the dcload console (dbgio goes off next) */
     mgr_ui_render();

@@ -83,6 +83,12 @@ uint32_t nm_plat_buttons(void)
 #define ART_X (X0 + NM_ART_COL * CELL_W + 2)
 #define ART_Y (Y0 + NM_ART_ROW * CELL_H + 8)
 
+#ifdef NM_VIEW
+/* netgd-menu draws its frames in the new look (view_kos.c: nm_plat_view, the box art in the detail panel); the grid and its
+   art block are not drawn.  netgd-t2 builds this file without NM_VIEW and keeps the text grid below. */
+void nm_plat_set_art(const uint16_t *px) { (void)px; }
+void nm_plat_present(const nm_screen_t *s) { (void)s; }
+#else
 static const uint16_t *art_want, *art_shown;
 
 void nm_plat_set_art(const uint16_t *px) { art_want = px; }
@@ -137,6 +143,7 @@ void nm_plat_present(const nm_screen_t *s)
     }
     art_shown = art_want;
 }
+#endif
 
 void nm_plat_handoff(int mode)
 {

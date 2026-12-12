@@ -113,6 +113,14 @@ netgd-recv の `ngfs.c`・`ngblk.c`・`diskio.c`・`dev_kos.c`・`fwctl.c`・`fw
 - 日時（`date`）：BCD でない書き方（KOS の vmufs は 1998 年を `19 fe`、2000 年以降の世紀を `0x1a` で書く。R219 の実機で `BLEEMMC`・`KOSVN00` などが「19fe」と出た）はセーブマネージャの `vc_decode_timestamp`（fd43d79）が直して読み、読めなければ `null`。
 - 仕様と違うところ：`copy` の結果の `copied` は名前の並びでなく数（セーブマネージャが名前を残さない）。
 
+## DC の画面（新しい見た目、2026-12-12、R273、実機未確認）
+
+`mgr_ui_render` は今までどおり行（`mgr_plat_draw`）とリセットの知らせ（`mgr_plat_banner`）を描き、ホスト試験はそれを読む。
+KOS では `plat_kos.c` が行を取っておき、`mgr_plat_present` で `src/mgr_view.c` のビューにして `tools/netgd-ui` で描く
+（変わった矩形だけ、UI スレッドだけ）。ハートビートのスレッドは自分の箱に `mgr_plat_draw_hb` で直接描く（ロックなし）。
+BIOS フォントは使わない（画面は起動の ROM を読まない）。ホストでは `/api/test/shot?path=<ppm>` が今の画面を描いて書き出す
+（`tools/netgd-ui/shots/mgr_shots.py`）。設計と速さの見積もりは `docs/design/ui-a.md`。
+
 ## ビルド
 
 ```powershell

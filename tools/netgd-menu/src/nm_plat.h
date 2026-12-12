@@ -13,7 +13,11 @@ uint32_t nm_plat_buttons(void);                 /* NM_BTN_* bits that are down n
 /* The same bits and, as the result, which pad they came from: 0 = no pad (*buttons is 0), otherwise a number that stays the same
    for one port and unit.  A status no real pad produces (ng_pad_implausible on the digital bits) gives NM_BTN_ODD and B only.  One read, so the bits always belong to that pad (ng_btnguard.h). */
 uint32_t nm_plat_pad(uint32_t *buttons);
-void nm_plat_present(const nm_screen_t *s);     /* draw the grid (only the cells that changed) */
+void nm_plat_present(const nm_screen_t *s);     /* the grid of the frame (KOS netgd-menu: nothing, the view is drawn) */
+/* The same frame in the new look (nm_view.h, tools/netgd-ui), right after nm_plat_present: KOS netgd-menu draws it (only
+   what changed); the host makes a screenshot when one is asked for.  netgd-t2 shares plat_kos.c and never calls it. */
+struct nm_ui;
+void nm_plat_view(const struct nm_ui *ui);
 void nm_plat_handoff(int mode);                 /* does not return on the Dreamcast; the host prints HANDOFF and exits */
 int nm_plat_dcload(void);                       /* 1 when started from dcload-ip */
 uint32_t nm_plat_entropy(void);                 /* seed for the pass code */

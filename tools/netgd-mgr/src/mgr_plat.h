@@ -27,10 +27,18 @@ int32_t mgr_pc_read(int fd, void *buf, uint32_t n);
 int mgr_pc_seek(int fd, uint32_t off);          /* 0 ok (off <= 0x7FFFFFFF) */
 void mgr_pc_close(int fd);
 
-/* screen: a text row (0-based), and the number of rows */
+/* screen: a text row (0-based), and the number of rows.  KOS: the rows are kept, and mgr_plat_present draws the frame
+   from them in the new look (src/mgr_view.c, tools/netgd-ui); the host keeps them for the tests. */
 void mgr_plat_draw(int row, const char *text);
 int mgr_plat_rows(void);
-void mgr_plat_font_init(void);                  /* KOS: the BIOS font to RAM, once, before any other thread */
+/* KOS: the screen renderer and its back buffer, once, before any other thread.  (It used to copy the BIOS font to RAM;
+   the screen now draws from its own font atlas in RAM and reads nothing from the boot ROM.) */
+void mgr_plat_font_init(void);
+/* the end of one frame of mgr_ui_render (UI thread): KOS draws what changed; host: nothing */
+void mgr_plat_present(void);
+/* KOS only (main_kos.c's heartbeat thread): the heartbeat line painted straight into its own box (mgr_view.h
+   MGR_VIEW_HB_*), without the UI thread's view and without any lock */
+void mgr_plat_draw_hb(const char *line);
 /* The end-of-session notice (spec 13; HW R219: the one text row went unnoticed): a whole screen nobody can miss.
    big0 / big1: 2 lines in letters 3 times the size (at most 17 characters), small: up to 5 lines of 50 columns (NULL
    = none), jp: also "Dreamcast をリセットしてください" (the BIOS font's kana, twice the size; KOS only).  Drawn again on

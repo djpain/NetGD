@@ -62,7 +62,7 @@ enum { NM_TI_INFO = 0, NM_TI_NGMGR, NM_TI_DCLOAD, NM_TI_GDMENU, NM_TI_BACK, NM_T
 /* NM_DLG_NOPOS: NetGD b4 (positional 52 82) cannot be given this folder (fw_pos_err: the NM_FWPOS_* reason) */
 typedef enum { NM_DLG_NOIMAGE = 0, NM_DLG_INCOMPLETE, NM_DLG_FWERR, NM_DLG_NOTREADY, NM_DLG_NOPOS } nm_dialog_t;
 
-typedef struct {
+typedef struct nm_ui {
     int state;
     int boot_stage;
     nm_screen_t scr;
@@ -96,6 +96,7 @@ typedef struct {
     uint32_t want_bytes;                /* the NGTP window: the largest WANT ... */
     int depth;                          /* ... and how many are outstanding (ngtp_srv_set_window) */
     int net_log_row;                    /* the next row of the bring-up steps on the "Starting network" screen */
+    int net_starting;                   /* that screen is up (the state is still NM_S_LIST): the view shows the grid */
     char log[5][NM_COLS + 1];           /* the last NGD: lines worth showing */
     int nlog;
     ng_ui_t prog;                       /* the last progress report ... */
@@ -151,5 +152,7 @@ void nm_ui_reset_text(unsigned reset_goto, char *out, size_t n);
 /* the same for the DC TOOLBOX build: self = its folder number when known (0: not known), slot1_gdmenu = folder 01 holds an
    image that is not a DC TOOLBOX (nm_ui.c) */
 void nm_ui_reset_text_toolbox(unsigned reset_goto, unsigned self, int slot1_gdmenu, char *out, size_t n);
+/* the "Reset: ..." line this build and card give (one of the two above), for the view (nm_view.c) */
+void nm_ui_reset_line(const nm_ui_t *ui, char *out, size_t n);
 
 #endif

@@ -50,6 +50,15 @@ PowerShell からは `.\build.ps1 [-Debug] [-TcpFix] [-Cdi] [-Make 'NM_IP=0x...'
 
 開発中の実行：`dc-tool-ip -t <IP> -x netgd-menu.elf`（一覧と起動だけ。dcload-ip が BBA を使っているので、取り込みは無効：Y を押すと「Started from dcload: use netgd-recv」と出る）。
 
+## 画面（新しい見た目、2026-12-12、R273、実機未確認）
+
+画面は `tools/netgd-ui` の共通の描画で描く（案 A：紺のグラデーション、橙の選択バー、右に箱絵の詳細パネル、色のついたパッドの
+ボタンの案内、固定の文言は日本語）。中核のマス目（`nm_screen`）は今までどおり作られ、ホスト試験はそれを読む。新しい画面は
+`src/nm_view.c` がマス目と一覧・カーソル・箱絵から作り、`src/view_kos.c` が変わった矩形だけを描く（`-DNM_VIEW=1`。
+netgd-t2 は `plat_kos.c` を `NM_VIEW` なしで使い、文字の画面のまま）。画面の文字列を変えたら
+`py -3 tools/netgd-ui/fonts/gen_font.py` でフォントを作り直す（`--check` はホスト試験の `TestView` が実行）。
+全画面の写真：`py -3 tools/netgd-ui/shots/menu_shots.py <出力フォルダ>`。設計と見積もりは `docs/design/ui-a.md`。
+
 ## SD カードへの置き方
 
 DC TOOLBOX ディスクとして使うとき（GDmenu を `01` に残す）は、下の「Tools メニュー」の「SD への置き方」。

@@ -34,5 +34,10 @@ extern int nm_host_alloc_fail;
 extern int nm_host_exec_refuse;
 extern void (*nm_host_exec_hook)(void);
 uint8_t nm_host_builtin_byte(int id, uint32_t i);
+/* view_host.c (the new look, nm_view.h) */
+void nm_host_shot(const char *name);
+void nm_host_view_dump(void);
+extern int nm_host_view_frames;
+extern uint32_t nm_host_view_max_flush;
 
 #endif

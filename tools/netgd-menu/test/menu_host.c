@@ -373,6 +373,8 @@ static void run_event(char *ev)
 {
     uint32_t bit;
     if (!strcmp(ev, "dump")) { dump_screen(); return; }
+    if (!strcmp(ev, "view")) { nm_host_view_dump(); return; }             /* the new look's texts (view_host.c) */
+    if (!strncmp(ev, "shot:", 5)) { nm_host_shot(ev + 5); return; }      /* NM_SHOT_DIR/NAME.ppm of the last frame */
     if (!strcmp(ev, "step")) { frame(); return; }
     if (!strcmp(ev, "scan")) {
         for (int i = 0; i < 200000 && (ui.state == NM_S_BOOT || ui.scan.state == NM_SCAN_RUNNING || ui.scan.state == NM_SCAN_IDLE); i++) {

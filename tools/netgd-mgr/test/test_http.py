@@ -1149,6 +1149,31 @@ class HttpTest(unittest.TestCase):
         st, scr = self.s.req("GET", "/api/test/screen")
         self.assertEqual(scr["overflow"], 0, scr)
 
+    def test_99b_new_look(self):
+        # the screen in the new look (src/mgr_view.c, tools/netgd-ui; the KOS build draws it): the same rows laid out, the
+        # Japanese of the fixed texts, every character in the font atlas.  The tests above wrote to the card and ended the
+        # session: the red notice is up.  (The JSON writer sends the UTF-8 bytes one escape each: decoded again here.)
+        def shot():
+            st, b = self.s.req("GET", "/api/test/shot")
+            self.assertEqual((st, b["missing"]), (200, 0), b)
+            return "\n".join(t.encode("latin-1").decode("utf-8") for t in b["texts"])
+        texts = shot()
+        for want in ("RESET THE", "DREAMCAST NOW", "Dreamcast をリセットしてください", "SD のセッションを終えました。カードに書き込みました：",
+                     "NetGD はリセットするまで新しいファイルを見せません。"):
+            self.assertIn(want, texts, texts)
+        # a question on the pad (the notice waits for it): the countdown, the question itself, A and B, the reset line
+        self.s.req("POST", "/api/test/vmu?slot=a1")
+        st, body, h = self.s.req("GET", "/api/vmu/a1", raw=True)
+        st, q = self.s.req("PUT", "/api/vmu/a1/file/NEWLOOK?fmt=raw", pattern(512, 9), {"If-Match": h["etag"]})
+        self.assertEqual(st, 202, q)
+        texts = shot()
+        for want in ("SD / VMU マネージャー", "dcload", "PC のブラウザーで開くアドレス", "http://127.0.0.1/", "すべて許可：オフ",
+                     "2 秒長押しで PC を解放", "Write to VMU a1 file NEWLOOK", "許可", "拒否",
+                     "Dreamcast をリセットしてください（NetGD がカードを読み直します）"):
+            self.assertIn(want, texts, texts)
+        self.assertRegex(texts, r"承認が必要です（残り \d+ 秒）")
+        self.s.req("POST", "/api/test/button?b=B")
+        self.s.wait_approval(q["approval"])
 
 MGR_CDI = os.path.join(TOOL, "netgd-mgr.cdi")
 TOOLS_CDI = os.path.join(os.path.dirname(TOOL), "netgd-menu", "DC-Toolbox.cdi")     # make toolsdisc

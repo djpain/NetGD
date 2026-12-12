@@ -69,6 +69,9 @@ class ChildTimeout(AssertionError):
 def run_child(cmd, **kw):
     kw.setdefault("capture_output", True)
     kw.setdefault("text", True)
+    if kw["text"]:
+        kw.setdefault("encoding", "utf-8")             # the view dumps (event "view") hold Japanese
+        kw.setdefault("errors", "replace")
     kw.setdefault("stdin", subprocess.DEVNULL)
     kw.setdefault("timeout", CHILD_TIMEOUT)
     try:
@@ -104,21 +107,24 @@ RECV_EXE = os.path.join(RECV, "build", "test_host.exe" if os.name == "nt" else "
 
 MENU_SRCS = ["src/nm_text.c", "src/nm_slot.c", "src/nm_cfgparse.c", "src/nm_ipbin.c", "src/nm_list.c", "src/nm_input.c",
              "src/nm_screen.c", "src/nm_scan.c", "src/nm_launch.c", "src/nm_disc.c", "src/nm_art.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "src/nm_ui.c",
-             "src/nm_netup.c", "src/nm_sd.c", "src/nm_fwpos.c", "src/nm_tools.c"]
+             "src/nm_netup.c", "src/nm_sd.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
+# the new look: the shared renderer and its font atlas (tools/netgd-ui)
+UI_SRCS = ["../netgd-ui/src/ui_render.c", "../netgd-ui/src/ui_tr.c", "../netgd-ui/src/ui_font_data.c"]
 # the netgd-recv core and its test doubles (a disk image file, a packet-level firmware model); never main.c, xport_pc.c,
 # dev_kos.c, fwxfer_kos.c, plat_kos.c
 RECV_SRCS = ["src/crc32.c", "src/manifest.c", "src/ngblk.c", "src/fwctl.c", "src/ngfs.c", "src/recv_core.c", "src/diskio.c",
              "third_party/fatfs/ff.c", "third_party/fatfs/ffunicode.c", "third_party/fatfs/ffsystem.c",
              "test/dev_file.c", "test/fwctl_sim.c"]
-TEST_SRCS = ["test/menu_host.c", "test/plat_host.c", "test/net_host.c", "test/tools_host.c"]
-SRCS = MENU_SRCS + TEST_SRCS
+TEST_SRCS = ["test/menu_host.c", "test/plat_host.c", "test/net_host.c", "test/tools_host.c", "test/view_host.c"]
+SRCS = MENU_SRCS + TEST_SRCS + UI_SRCS
 
 
 def build():
     os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
     srcs = [os.path.join(ROOT, s) for s in SRCS] + [os.path.join(RECV, s) for s in RECV_SRCS]
     newest = max(os.path.getmtime(s) for s in srcs)
-    for d in (os.path.join(ROOT, "src"), os.path.join(ROOT, "test"), os.path.join(RECV, "src"), os.path.join(RECV, "test")):
+    for d in (os.path.join(ROOT, "src"), os.path.join(ROOT, "test"), os.path.join(RECV, "src"), os.path.join(RECV, "test"),
+              os.path.join(ROOT, "..", "netgd-ui", "src")):
         for f in os.listdir(d):
             if f.endswith(".h"):
                 newest = max(newest, os.path.getmtime(os.path.join(d, f)))
@@ -127,7 +133,7 @@ def build():
             continue
         cmd = ["gcc", "-O1", "-g", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-format-truncation", "-DNG_HOST"] + extra + [
                "-Isrc", "-I../netgd-recv/src", "-I../netgd-recv/third_party/fatfs", "-I../netgd-recv/test", "-Itest",
-               "-o", exe] + SRCS + ["../netgd-recv/" + s for s in RECV_SRCS] + (["-lws2_32"] if os.name == "nt" else [])
+               "-I../netgd-ui/src", "-o", exe] + SRCS + ["../netgd-recv/" + s for s in RECV_SRCS] + ["-lm"] + (["-lws2_32"] if os.name == "nt" else [])
         r = run_child(cmd, cwd=ROOT, timeout=max(CHILD_TIMEOUT, 600))
         if r.returncode:
             raise RuntimeError("build failed:" + chr(10) + r.stdout + r.stderr)
@@ -2978,6 +2984,81 @@ class TestToolboxDisc(UiBase):
         self.assertNotIn("GDmenu", NL.join(self.rows_of(run)))
         self.assertEqual([p[:5] for p in run.packets], ["52 00"], run.text)
 
+
+
+def view_of(run):
+    """the texts of the last "VIEW" block (the new look's elements, nm_view.c) and its header"""
+    blocks = re.findall(r"^VIEW (.*)\n((?:V\d\d\|.*\n)*)VEND$", run.text, re.M)
+    if not blocks:
+        return {}, []
+    head = dict(re.findall(r"(\w+)=(-?\d+)", blocks[-1][0]))
+    return head, [l.split("|", 3)[3] for l in blocks[-1][1].splitlines()]
+
+
+class TestView(UiBase):
+    """The new look (docs/design/ui-a.md): the view of every frame is built and presented on the host as on the Dreamcast
+    (test/view_host.c).  The grid stays what the other tests check; here: the view shows what the grid says (in Japanese
+    where the table knows it), no character is missing from the font atlas, the view never runs out of elements."""
+
+    def lib(self):
+        return {"/02/DISC.GDI": GDI3, "/02/GAME.CFG": b'title = "Crazy Taxi"\r\n', "/03/DISC.CDI": b"cdi",
+                "/03/NAME.TXT": b"Name From TXT\r\n", "/05/DISC.NGP": b"x", "/06/README.TXT": b"x", "/01/MENU.CDI": b"menu",
+                "/GDEMU.CFG": b"image=03\n"}
+
+    def check(self, run, *want):
+        head, texts = view_of(run)
+        self.assertTrue(texts, run.text)
+        self.assertEqual(head["missing"], "0", run.text)                 # every character drawn is in the atlas
+        self.assertLess(int(head["n"]), 72, run.text)                       # UI_EL_MAX: nothing dropped
+        joined = "\n".join(texts)
+        for w in want:
+            self.assertIn(w, joined, joined)
+        return texts
+
+    def test_font_atlas_covers_the_strings(self):
+        r = run_child([sys.executable, os.path.join(os.path.dirname(ROOT), "netgd-ui", "fonts", "gen_font.py"), "--check"])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_list_panel_and_hints(self):
+        img = self.card(self.lib())
+        run = self.ui(img, "scan view", "--slots", "2,3,5,6")
+        t = self.check(run, "NetGD Menu", "Crazy Taxi", "Name From TXT", "05（未完了）", "（空のフォルダ）", "起動", "ツール", "転送",
+                       "本体メニュー", "選択", "ページ", "フォルダ", "形式", "リセット", "ゲームのまま")
+        self.assertIn("02 · GDI", t)                                      # the number and type the old rows showed
+        self.assertIn("03 · CDI *", t)                                    # ... and the default image's mark
+        self.assertIn("4 本  ·  fw 5.20.0", t)
+        run = self.ui(img, "scan D D view", "--slots", "2,3,5,6")
+        self.check(run, "状態", "未完了")
+
+    def test_other_screens(self):
+        img = self.card(self.lib())
+        self.check(self.ui(img, "scan X view", "--slots", "2,3"), "ツール", "情報", "SD / VMU マネージャー", "戻る", "決定")
+        self.check(self.ui(img, "scan X A view", "--slots", "2,3"), "情報", "ファームウェア", "起動のしかた", "BIOS メニュー",
+                   "open_time", "detect_time", "起動のしかたを切り替え")
+        self.check(self.ui(img, "scan S view", "--slots", "2,3"), "本体の BIOS メニューに戻りますか？", "はい、BIOS メニューへ")
+        self.check(self.ui(img, "scan D D A view", "--slots", "2,3,5,6"), "フォルダ 05 のイメージは未完了です", "一覧に戻る")
+        self.check(self.ui(img, "step step view", "--nofw"), "NetGD ファームウェアが見つかりません",
+                   "ドライブが 52 00（GDEMU の版）に答えませんでした。", "ツール")
+        run = self.ui(img, "scan Y t:100 view", "--nobba", "--slots", "2,3")
+        self.check(run, "BBA が見つかりません")
+        run = self.ui(img, "scan nocontroller step view", "--slots", "2,3")
+        self.check(run, "コントローラがありません")
+
+    def test_toolbox_build(self):
+        img = self.card(self.lib())
+        self.exe = EXE_TB
+        try:
+            run = self.ui(img, "scan view X D D D view", "--slots", "1,2,3,5,6")
+        finally:
+            self.exe = EXE
+        self.check(run, "DC TOOLBOX", "GDmenu（フォルダ 01）")
+
+    def test_unchanged_frames_are_not_drawn_again(self):
+        img = self.card(self.lib())
+        run = self.ui(img, "scan t:2000 view", "--slots", "2,3")
+        head, _ = view_of(run)
+        # 2 s of frames with nothing new: the view was built for the scan's frames, not for every one of the ~125 idle ones
+        self.assertLess(int(head["frames"]), 40, run.text)
 
 if __name__ == "__main__":
     print("scratch: %s; child limit %g s" % (WORK_ROOT, CHILD_TIMEOUT), file=sys.stderr)

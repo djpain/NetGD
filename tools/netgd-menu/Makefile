@@ -15,7 +15,7 @@
 #                      with DCLOAD_IP, default 192.168.10.2; netgd-mgr gets the same IP as NET_IP): tools_bins.sh
 #     make toolsdisc   the DC TOOLBOX disc: netgd-tools.elf with build/tools/*.BIN built in (or NM_TOOL_*=...),
 #                      DC-Toolbox.cdi (mkdcdisc, as netgd-mgr's) and build/sd/dc-toolbox/ (the SD folder: CDI, name.txt,
-#                      NETGD-MGR.TAG; copy it to any free folder)
+#                      NETGD-MGR.TAG, FONT-OFL.txt = the screen font's licence; copy it to any free folder)
 # build.ps1 runs this Makefile from PowerShell (DreamSDK).  Host tests: Makefile.host / test/run_tests.py.
 # Output: netgd-menu.elf  (dc-tool-ip -x netgd-menu.elf for development)
 #
@@ -51,12 +51,16 @@ endif
 
 MENU_OBJS = $(addprefix $(OBJDIR)/, nm_text.o nm_slot.o nm_cfgparse.o nm_ipbin.o nm_list.o nm_input.o nm_screen.o \
               nm_scan.o nm_launch.o nm_disc.o nm_art.o nm_ui.o ngtp_frame.o ngtp_srv.o main_kos.o plat_kos.o net_kos.o nm_netup.o nm_sd.o nm_fwpos.o \
-              nm_tools.o tools_kos.o tools_embed.o)
+              nm_tools.o tools_kos.o tools_embed.o nm_view.o view_kos.o)
+# the new look (docs/design/ui-a.md): the renderer and font atlas shared with netgd-mgr (../netgd-ui/src)
+UI = ../netgd-ui/src
+UI_OBJS = $(addprefix $(OBJDIR)/ui_, ui_render.o ui_tr.o ui_font_data.o)
 RECV_OBJS = $(addprefix $(OBJDIR)/recv_, crc32.o manifest.o diskio.o ngblk.o ngfs.o fwctl.o recv_core.o dev_kos.o fwxfer_kos.o)
 FATFS_OBJS = $(addprefix $(OBJDIR)/ff_, ff.o ffunicode.o ffsystem.o)
-OBJS = $(MENU_OBJS) $(RECV_OBJS) $(FATFS_OBJS) $(FIX_OBJS)
+OBJS = $(MENU_OBJS) $(UI_OBJS) $(RECV_OBJS) $(FATFS_OBJS) $(FIX_OBJS)
 
-KOS_CFLAGS += -I src -I $(RECV)/src -I $(FATFS) -std=gnu11 -Wall -Wno-unused-function -Wno-format-truncation
+# NM_VIEW: plat_kos.c leaves the screen to view_kos.c (netgd-t2 compiles plat_kos.c without it and keeps the text grid)
+KOS_CFLAGS += -I src -I $(RECV)/src -I $(FATFS) -I $(UI) -DNM_VIEW=1 -std=gnu11 -Wall -Wno-unused-function -Wno-format-truncation
 # a different default hand-off: make NM_HANDOFF_DEFAULT=1 (0 = BIOS menu, 1 = restart; unset: 0, TOOLS=1: 1, src/nm_ui.h);
 # NM_SHOW_SLOT1=1 lists folder 01 too
 ifneq ($(NM_HANDOFF_DEFAULT),)
@@ -124,6 +128,9 @@ $(OBJDIR)/recv_%.o: $(RECV)/src/%.c | $(OBJDIR)
 $(OBJDIR)/ff_%.o: $(FATFS)/%.c | $(OBJDIR)
 	kos-cc $(KOS_CFLAGS) -c $< -o $@
 
+$(OBJDIR)/ui_%.o: $(UI)/%.c | $(OBJDIR)
+	kos-cc $(KOS_CFLAGS) -c $< -o $@
+
 # the Tools menu's built-in copies: tools_embed.sh rewrites the .S (and its copies of the files) only when they change
 $(OBJDIR)/tools_embed.S: tools_embed.sh FORCE | $(OBJDIR)
 	sh tools_embed.sh $(OBJDIR) "$(NM_TOOL_NGMGR)" "$(NM_TOOL_DCLOAD)"
@@ -142,7 +149,7 @@ $(OBJDIR)/net_tcp_fix.o: $(OBJDIR)/net_tcp_fix.c
 	kos-cc $(KOS_CFLAGS) -I$(KOS_NET_SRC) -c $< -o $@
 
 # the headers are not tracked per object: a header change needs a make clean (CI always builds from clean)
-$(OBJS): $(wildcard src/*.h) $(wildcard $(RECV)/src/*.h)
+$(OBJS): $(wildcard src/*.h) $(wildcard $(RECV)/src/*.h) $(wildcard $(UI)/*.h)
 
 $(TARGET): $(OBJS)
 	kos-cc -o $(TARGET) $(OBJS) -lm $(MAP)
@@ -212,6 +219,7 @@ endif
 	mkdir -p $(TOOLS_SD)
 	cp $(TOOLS_CDI) $(TOOLS_SD)/$(notdir $(TOOLS_CDI))
 	printf '$(TOOLBOX_TITLE)\r\n' > $(TOOLS_SD)/name.txt
+	cp $(UI)/../fonts/OFL.txt $(TOOLS_SD)/FONT-OFL.txt
 	printf 'netgd-mgr runs from this folder ($(TOOLBOX_TITLE)): it does not let the PC change it (guard G5)\r\n' > $(TOOLS_SD)/NETGD-MGR.TAG
 	@echo "Built $(TOOLS_CDI); SD folder: $(TOOLS_SD) (copy it as one folder to any free folder number)"
 

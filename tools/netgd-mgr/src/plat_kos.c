@@ -1,5 +1,5 @@
-/* KOS platform glue: time, console, sockets, dcload /pc/ (off), screen (BIOS font, cached), pad, FatFs clock, the exit to
-   dcload. */
+/* KOS platform glue: time, console, sockets, dcload /pc/ (off), screen (the new look: mgr_view.c + tools/netgd-ui), pad,
+   FatFs clock, the exit to dcload. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -13,13 +13,15 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <dc/video.h>
-#include <dc/biosfont.h>
 #include <dc/maple.h>
 #include <dc/maple/controller.h>
 #include "mgr_plat.h"
 #include "ng_btnguard.h"
 #include "nm_net.h"                     /* ../netgd-menu: NM_NET_RCVBUF_DEFAULT, nm_net_shutdown */
 #include "ff.h"
+#include "mgr.h"
+#include "mgr_view.h"
+#include "ui.h"
 
 uint32_t mgr_ms(void) { return (uint32_t)timer_ms_gettime64(); }
 void mgr_sleep_ms(uint32_t ms) { thd_sleep((int)ms); }
@@ -113,157 +115,77 @@ int mgr_pc_seek(int fd, uint32_t off) { return lseek(fd, (off_t)off, SEEK_SET) =
 void mgr_pc_close(int fd) { close(fd); }
 
 /* ------------------------------------------------------------------ screen + pad
-   The BIOS font lives in the boot ROM, on the G1 bus with the drive's ATA registers (NetGD).  Drawing straight from
-   it (bfont_draw_str) read the ROM from the screen thread in the middle of the handlers' PIO transfers and the
-   firmware commands; and e9eaaac8 found that the bus-protection read-through must not be interleaved with ROM reads.
-   So ASCII 32..126 is copied to RAM once (mgr_plat_font_init, main thread, before any other thread) and every draw
-   uses the copy: after start-up only fw_bus_enable reads the ROM. */
+   The BIOS font lives in the boot ROM, on the G1 bus with the drive's ATA registers (NetGD).  Drawing straight from it
+   read the ROM from the screen thread in the middle of the handlers' PIO transfers and the firmware commands, and
+   e9eaaac8 found that the bus-protection read-through must not be interleaved with ROM reads; the old screen therefore
+   copied the font to RAM at start-up.  The screen now draws from tools/netgd-ui's font atlas, which is in RAM from the
+   start: nothing here reads the boot ROM at all (only fw_bus_enable does).
+   The rows mgr_ui_render draws are kept (mgr_plat_draw, mgr_plat_banner) and mgr_plat_present lays them out in the new
+   look (src/mgr_view.c) and presents the view: only the rectangles that changed are repainted, into a RAM back buffer,
+   and only those are copied to the frame buffer.  All of that runs on the UI thread (mgr_ui_render: main_kos.c's loop,
+   the bring-up log, mgr_back_run).  The heartbeat thread paints its own line (mgr_plat_draw_hb) into a box that no view
+   element touches, with ui_paint_line: no lock, no shared state but the back buffer inside that box. */
 
-#define LINE_H 24
-#define COLS 50
-#define GLYPH_BYTES (BFONT_THIN_WIDTH * BFONT_HEIGHT / 8)       /* 36: 12 x 24, 1 bit per pixel */
+static char s_rows[MGR_VIEW_ROWS][MGR_UI_COLS + 1];
+static int s_banner, s_banner_jp;
+static char s_big[2][24], s_small[5][MGR_UI_COLS + 1];
+static uint16_t s_fb[UI_W * UI_H] __attribute__((aligned(32)));        /* 600 KiB */
+static ui_ctx_t s_ui;
+static ui_view_t s_view;
+static volatile int s_ready, s_bg;
 
-extern int lock_bfont(void);            /* KOS biosfont.c (the BIOS font lock syscall) */
-extern int unlock_bfont(void);
-
-static uint8_t s_glyph[95][GLYPH_BYTES];
-static int s_font_ok;
-
-/* "Dreamcast をリセットしてください" for the end-of-session notice: the JIS codes of the full-width glyphs (24 x 24,
-   3 bytes a row), copied with the ASCII ones */
-#define WIDE_BYTES (BFONT_WIDE_WIDTH * BFONT_HEIGHT / 8)        /* 72 */
-static const uint16_t s_jp_jis[] = { 0x2472,                                            /* を */
-                                     0x256A, 0x253B, 0x2543, 0x2548,                    /* リセット */
-                                     0x2437, 0x2446, 0x242F, 0x2440, 0x2435, 0x2424 };  /* してください */
-#define JP_N (sizeof s_jp_jis / sizeof s_jp_jis[0])
-static uint8_t s_jp[JP_N][WIDE_BYTES];
-static int s_jp_ok;
+static void flush(void *c, const uint16_t *src, int x, int y, int w, int h)
+{
+    (void)c;
+    for (int r = y; r < y + h; r++) memcpy(vram_s + r * UI_W + x, src + r * UI_W + x, (size_t)w * 2);
+}
 
 void mgr_plat_font_init(void)
 {
-    if (s_font_ok) return;
-    lock_bfont();
-    for (int c = 32; c < 127; c++) memcpy(s_glyph[c - 32], bfont_find_char((uint32_t)c), GLYPH_BYTES);
-    bfont_set_encoding(BFONT_CODE_EUC);         /* EUC -> JIS is "& ~0x8080": a JIS code goes through as it is */
-    s_jp_ok = 1;
-    for (unsigned i = 0; i < JP_N; i++) {
-        const uint8_t *g = bfont_find_char_jp(s_jp_jis[i]);
-        if (g) memcpy(s_jp[i], g, WIDE_BYTES);
-        else s_jp_ok = 0;
-    }
-    bfont_set_encoding(BFONT_CODE_ISO8859_1);
-    unlock_bfont();
-    s_font_ok = 1;
+    if (s_ready) return;
+    ui_init(&s_ui, s_fb, flush, NULL);
+    s_ready = 1;
 }
 
-static void row12(uint16_t *d, uint32_t bits)
-{
-    for (int x = 0; x < BFONT_THIN_WIDTH; x++) d[x] = (bits & (0x800u >> x)) ? 0xFFFF : 0x0000;
-}
-
-static void draw_glyph(uint16_t *dst, int c)
-{
-    const uint8_t *g;
-    if (c < 32 || c > 126) c = '?';
-    g = s_glyph[c - 32];
-    /* bfont_draw_ex's layout: 3 bytes hold 2 rows of 12 bits */
-    for (int y = 0; y < BFONT_HEIGHT; y += 2, g += 3) {
-        row12(dst + y * 640, ((uint32_t)g[0] << 4) | (g[1] >> 4));
-        row12(dst + (y + 1) * 640, (((uint32_t)g[1] & 0x0F) << 8) | g[2]);
-    }
-}
-
+/* a row as the 50 columns the old screen showed (the tests keep every row within MGR_UI_COLS) */
 void mgr_plat_draw(int row, const char *text)
 {
-    size_t l = strlen(text);
-    uint16_t *base;
-    if (row < 0 || row >= mgr_plat_rows() || !s_font_ok) return;
-    base = vram_s + (24 + row * LINE_H) * 640 + 16;
-    for (int i = 0; i < COLS; i++) draw_glyph(base + i * BFONT_THIN_WIDTH, i < (int)l ? (unsigned char)text[i] : ' ');
+    if (row < 0 || row >= MGR_VIEW_ROWS) return;
+    snprintf(s_rows[row], sizeof s_rows[row], "%s", text ? text : "");
 }
 
-int mgr_plat_rows(void) { return 18; }
-
-/* ------------------------------------------------------------------ the end-of-session notice */
-
-#define BANNER_BG 0xA000                /* dark red */
-#define BANNER_FG 0xFFFF
-#define BANNER_HI 0xFFE0                /* yellow */
-
-static int s_banner;
-
-static void fill(uint16_t c)
-{
-    for (int i = 0; i < 640 * 480; i++) vram_s[i] = c;
-}
-
-/* one glyph, w x 24 bits (w = 12 thin, 24 wide), each pixel scale x scale, opaque */
-static void big_glyph(int x0, int y0, const uint8_t *g, int w, int scale, uint16_t fg, uint16_t bg)
-{
-    for (int y = 0; y < BFONT_HEIGHT; y++) {
-        uint32_t bits;
-        if (w == 24) bits = (uint32_t)g[y * 3] << 16 | (uint32_t)g[y * 3 + 1] << 8 | g[y * 3 + 2];
-        else {
-            const uint8_t *r = g + (y >> 1) * 3;
-            bits = (y & 1) ? (((uint32_t)r[1] & 0x0F) << 8 | r[2]) : ((uint32_t)r[0] << 4 | r[1] >> 4);
-        }
-        for (int sy = 0; sy < scale; sy++) {
-            int py = y0 + y * scale + sy;
-            uint16_t *d;
-            if (py < 0 || py >= 480) continue;
-            d = vram_s + py * 640;
-            for (int x = 0; x < w; x++) {
-                uint16_t c = (bits & (1u << (w - 1 - x))) ? fg : bg;
-                for (int sx = 0; sx < scale; sx++) {
-                    int px = x0 + x * scale + sx;
-                    if (px >= 0 && px < 640) d[px] = c;
-                }
-            }
-        }
-    }
-}
-
-/* an ASCII line, centred; returns the x after it */
-static int big_text(int y, const char *t, int scale, uint16_t fg, int extra_w)
-{
-    int n = (int)strlen(t), w = n * BFONT_THIN_WIDTH * scale + extra_w, x = (640 - w) / 2;
-    if (x < 0) x = 0;
-    for (int i = 0; i < n; i++, x += BFONT_THIN_WIDTH * scale) {
-        int c = (unsigned char)t[i];
-        if (c < 32 || c > 126) c = '?';
-        big_glyph(x, y, s_glyph[c - 32], BFONT_THIN_WIDTH, scale, fg, BANNER_BG);
-    }
-    return x;
-}
+int mgr_plat_rows(void) { return MGR_VIEW_ROWS; }
 
 void mgr_plat_banner(int on, const char *big0, const char *big1, const char *const small[5], int jp)
 {
-    /* y: big 24..96, 104..176; Japanese 196..244, 252..300; small 312, 336, 360 and, below the heartbeat row
-       (MGR_HB_ROW = 15: 384..408), 420, 444 */
-    static const int small_y[5] = { 312, 336, 360, 420, 444 };
-    if (!s_font_ok) return;
-    if (!on) {
-        if (s_banner) fill(0);
-        s_banner = 0;
-        return;
-    }
-    if (!s_banner) fill(BANNER_BG);
-    s_banner = 1;
-    if (big0) big_text(24, big0, 3, BANNER_HI, 0);
-    if (big1) big_text(104, big1, 3, BANNER_HI, 0);
-    if (jp && s_jp_ok) {
-        /* "Dreamcast を" / "リセットしてください", twice the size */
-        int x = big_text(196, "Dreamcast ", 2, BANNER_FG, BFONT_WIDE_WIDTH * 2);
-        big_glyph(x, 196, s_jp[0], BFONT_WIDE_WIDTH, 2, BANNER_FG, BANNER_BG);
-        x = (640 - (int)(JP_N - 1) * BFONT_WIDE_WIDTH * 2) / 2;
-        for (unsigned i = 1; i < JP_N; i++, x += BFONT_WIDE_WIDTH * 2)
-            big_glyph(x, 252, s_jp[i], BFONT_WIDE_WIDTH, 2, BANNER_FG, BANNER_BG);
-    }
-    for (int i = 0; i < 5; i++) {
-        char l[COLS + 1];
-        snprintf(l, sizeof l, "%-50.50s", small && small[i] ? small[i] : "");
-        big_text(small_y[i], l, 1, BANNER_FG, 0);
-    }
+    s_banner = on;
+    if (!on) return;
+    s_banner_jp = jp;
+    snprintf(s_big[0], sizeof s_big[0], "%s", big0 ? big0 : "");
+    snprintf(s_big[1], sizeof s_big[1], "%s", big1 ? big1 : "");
+    for (int i = 0; i < 5; i++) snprintf(s_small[i], sizeof s_small[i], "%s", small && small[i] ? small[i] : "");
+}
+
+void mgr_plat_present(void)
+{
+    static mgr_view_in_t in;
+    if (!s_ready) return;
+    memcpy(in.rows, s_rows, sizeof in.rows);
+    in.banner = s_banner;
+    in.jp = s_banner_jp;
+    memcpy(in.big, s_big, sizeof in.big);
+    memcpy(in.small, s_small, sizeof in.small);
+    in.hb_on = g_hb_on;
+    in.hb_external = 1;
+    mgr_view_build(&in, &s_view);
+    s_bg = s_view.bg;
+    ui_present(&s_ui, &s_view);
+}
+
+void mgr_plat_draw_hb(const char *line)
+{
+    if (!s_ready) return;
+    ui_paint_line(&s_ui, s_bg, MGR_VIEW_HB_X, MGR_VIEW_HB_Y, MGR_VIEW_HB_W, MGR_VIEW_HB_H, UI_F_SMALL, UI_C_FAINT, line);
 }
 
 uint32_t mgr_plat_pad(uint32_t *buttons, int *odd)
