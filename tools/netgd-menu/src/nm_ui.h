@@ -15,8 +15,16 @@
 #include "fwctl.h"
 #include "ng_btnguard.h"
 
+/* The game / disc launch hand-off at start (Information: A switches it).  The plain menu: NM_HANDOFF_BIOS (arch_menu; under
+   GDmenu's boot its vector hook makes that a reset, R242/R245).  The DC TOOLBOX build: NM_HANDOFF_REBOOT (arch_reboot) - as
+   the power-on menu (GDEMU.ini reset_goto = its folder) there is no GDmenu hook and arch_menu stays in the stock BIOS menu,
+   while the restart started the game (LOG R270 B-2, B-3).  START's "BIOS menu" is always NM_HANDOFF_BIOS. */
 #ifndef NM_HANDOFF_DEFAULT
+#if NM_IS_TOOLBOX
+#define NM_HANDOFF_DEFAULT 1            /* NM_HANDOFF_REBOOT */
+#else
 #define NM_HANDOFF_DEFAULT 0            /* NM_HANDOFF_BIOS */
+#endif
 #endif
 #ifndef NM_SHOW_SLOT1
 #define NM_SHOW_SLOT1 0

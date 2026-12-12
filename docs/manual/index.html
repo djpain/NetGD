@@ -149,7 +149,7 @@ The menu stops; reset the console to come back.</code></pre>
 <section id="dc-info">
 <h2>Information（情報画面）</h2>
 <p>Tools メニューで <code>Information</code> を選んで <kbd>A</kbd>。ファームウェアと SD カードの設定を見る画面です。</p>
-<figure class="shot"><img src="img/dc-info.png" alt="情報画面"><figcaption>情報画面。（エミュレーターのデモ表示。ゲーム名や数値は架空）。画面の「Reset: back to this menu」はデモの設定による表示で、実際の構成ではリセットすると GDmenu に戻ります</figcaption></figure>
+<figure class="shot"><img src="img/dc-info.png" alt="情報画面"><figcaption>情報画面。（エミュレーターのデモ表示。ゲーム名や数値は架空）。画面の「Reset: back to this menu」はデモの設定による表示で、実際の構成ではリセットすると GDmenu に戻ります。画面の「Hand-off」の行は以前の既定（<code>BIOS menu</code>）のときのもので、今の DC TOOLBOX では最初は <code>restart the console</code> です</figcaption></figure>
 <table>
 <tr><th>行</th><th>意味</th></tr>
 <tr><td><code>Firmware</code></td><td>ファームウェアの名前と版。</td></tr>
@@ -159,10 +159,11 @@ The menu stops; reset the console to come back.</code></pre>
 <tr><td><code>open_time … ms  detect_time … ms</code></td><td><code>GDEMU.INI</code> の時間の設定（無ければ <code>(default)</code>）。</td></tr>
 <tr><td><code>Default image</code></td><td><code>GDEMU.CFG</code> で既定に決めたフォルダ（無ければ <code>(none)</code>）。</td></tr>
 <tr><td><code>Games</code></td><td>一覧のゲームの数。</td></tr>
-<tr><td><code>Hand-off      BIOS menu</code></td><td>ゲームを起動するときの引き渡し方。</td></tr>
+<tr><td><code>Hand-off      restart the console</code></td><td>ゲームを起動するときの引き渡し方（DC TOOLBOX の既定は <code>restart the console</code>）。</td></tr>
 </table>
 <ul>
-<li><kbd>A</kbd>（<code>A:Switch hand-off</code>）で引き渡し方が <code>BIOS menu</code> と <code>restart the console</code>（本体を再起動する）の間で切り替わります。<code>restart the console</code> は実機では未確認なので、<code>BIOS menu</code>（既定）のまま使ってください。電源を切ると既定に戻ります。</li>
+<li><kbd>A</kbd>（<code>A:Switch hand-off</code>）で引き渡し方が <code>restart the console</code>（本体を再起動する。既定）と <code>BIOS menu</code> の間で切り替わります。電源を切ると既定に戻ります。</li>
+<li>実機で確かめたこと：DC TOOLBOX を電源投入のメニューにした（<code>GDEMU.INI</code> の <code>reset_goto</code> を DC TOOLBOX のフォルダにした）とき、<code>restart the console</code> ではゲームが自動で起動し、<code>BIOS menu</code> では本体の BIOS メニューで止まって「プレイ」を押す必要がありました（各 1 回）。GDmenu から DC TOOLBOX を起動したときに確かめてあるのは <code>BIOS menu</code> だけで、<code>restart the console</code> は<strong>未確認</strong>です。うまく起動しないときは <code>BIOS menu</code> に切り替えてください。</li>
 <li><kbd>B</kbd>（<code>B:Back</code>）で Tools メニューに戻ります。もう一度 <kbd>B</kbd> で一覧です。</li>
 </ul>
 </section>
@@ -257,7 +258,7 @@ A: approve    B: deny    (no answer = deny)</code></pre>
 <li><code>Back to the DC Toolbox: looking for its folder ...</code> → <code>Back to the DC Toolbox (/02) ...</code> と出る。</li>
 <li>画面が消えて再起動し、DC TOOLBOX の一覧が出る。</li>
 </ol>
-<p>実機で確かめたこと：PC をつながずに戻る、PC が SD の一覧を読んだ後に戻る、SD に書いた後は断る、dcload-ip から動かしたときは断る。かかる秒数は測っていません。</p>
+<p>実機で確かめたこと（以前の版。GDmenu から DC TOOLBOX を起動したとき）：PC をつながずに戻る、PC が SD の一覧を読んだ後に戻る、SD に書いた後は断る、dcload-ip から動かしたときは断る。かかる秒数は測っていません。今の版は戻るときの再起動のしかたを変えました（DC TOOLBOX を電源投入のメニューにしても戻れるようにするため）。今の版の「戻る」は<strong>実機では未確認</strong>です。</p>
 <h3>戻れないとき</h3>
 <p>次のときは何もせずに Manager に残り、お知らせの行に理由が出ます。</p>
 <table>

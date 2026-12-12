@@ -366,8 +366,8 @@ void mgr_ui_pad(void);                          /* one pad look (UI thread) */
    thread then runs mgr_back_run: the SD session is armed if it is not (read only), the DC TOOLBOX folder is looked up
    on the card (a NETGD-MGR.TAG folder whose image's IP.BIN title is MGR_SELF_TITLE_TOOLS, exactly one), its position
    for NetGD b4's `52 82 n` (netgd-menu's nm_fw_position), the session ended (DISARM: b4 refuses a disc switch while
-   armed), `52 82 n`, and the reboot (KOS arch_menu, as netgd-menu's launch).  The firmware's rstgrace (R242) keeps
-   that one reset from going to reset_goto, so the BIOS boots the DC TOOLBOX disc again.
+   armed), `52 82 n`, and the reboot (KOS arch_reboot, as the DC TOOLBOX menu's default launch, LOG R270).  The
+   firmware's rstgrace (R242) keeps that one reset from going to reset_goto, so the BIOS boots the DC TOOLBOX disc again.
    Refused: under dcload (`netgd end --exit` goes back to dcload-ip), while an approval waits or runs, while a job or an
    image job runs, once anything was written to the card (NetGD must read the card again: RESET), and unless the drive
    is known to be NetGD (mgr_fw_netgd: a stock GDEMU gets 52 00 and nothing else, also from the pad). */

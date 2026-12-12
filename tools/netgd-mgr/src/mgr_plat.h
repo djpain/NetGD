@@ -55,7 +55,8 @@ void mgr_plat_exit(void);
             The network cannot come back in this program (KOS 2.3: no second net_init).
    irqoff:  right after the GOOD `52 82 n`: interrupts off (no KOS handler may run once the BIOS has the machine) and
             a maple DMA in flight left to finish (no new one: they start from the vblank IRQ).  No lock, no log after it.
-   reboot:  KOS arch_menu (as netgd-menu's launch; arch_reboot if that returns).  KOS: never returns.
+   reboot:  KOS arch_reboot (as the DC TOOLBOX menu's default launch hand-off; arch_menu stays in the stock BIOS menu
+            when the Toolbox is the power-on menu, LOG R270).  KOS: never returns.
    Host: each counts its call and returns. */
 void mgr_plat_back_netdown(void);
 void mgr_plat_back_irqoff(void);

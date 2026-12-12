@@ -292,14 +292,21 @@ void mgr_plat_exit(void)
     exit(0);
 }
 
-/* "back" (mgr_back.c), right after the GOOD `52 82 n`: the same hand-off as netgd-menu's launch (nm_plat_handoff with its
-   default NM_HANDOFF_BIOS, HW R245 M1: the game chosen in netgd-menu started).  Under GDmenu's boot the BIOS menu call
-   ends in a Dreamcast reset (R242); rstgrace keeps that first DC_RSTn from going to reset_goto, and the BIOS boots the
-   disc mounted now.  No delay before it: rstgrace's window is 8 s from the GOOD. */
+/* "back" (mgr_back.c), right after the GOOD `52 82 n` and mgr_plat_back_irqoff: the restart, as the DC TOOLBOX build of
+   netgd-menu now launches by default (nm_plat_handoff NM_HANDOFF_REBOOT).  Its only caller is mgr_back_run.  Not arch_menu
+   any more: that is a reset only under GDmenu's boot (its vector hook, R242/R243); with the Toolbox as the power-on menu
+   (GDEMU.ini reset_goto = its folder) it stayed in the stock BIOS menu (LOG R270 B-2, B-5), while arch_reboot from the
+   Toolbox started the mounted game (R270 B-3).  rstgrace keeps the reset's first DC_RSTn from going to reset_goto, and
+   the BIOS boots the disc mounted now.  No delay before it: rstgrace's window is 8 s from the GOOD.
+   KOS 9ba0350f arch_reboot (kernel/arch/dreamcast/kernel/init.c): dbglog, irq_disable, then a jump to 0xA0000000 (P2,
+   the BIOS reset entry).  Like arch_menu (dbglog, then syscall_system_bios_menu through 0x8C0000E0) it runs no
+   arch_shutdown / atexit / dtors and stops nothing (no wdt_disable, ubc_shutdown, maple_dma_stop, PVR or SPU reset as
+   arch_abort does), so the preparation stays as it was: the network in mgr_plat_back_netdown, the interrupts and a
+   maple DMA in flight in mgr_plat_back_irqoff.  What differs: the jump target, and a second irq_disable (no effect).
+   Unverified on hardware for "back" (only netgd-menu's launch with the restart was seen, R270 B-3). */
 void mgr_plat_back_reboot(void)
 {
-    arch_menu();
-    arch_reboot();                              /* not reached */
+    arch_reboot();
 }
 
 /* Before `52 82`: the network as netgd-menu's tool teardown and mgr_plat_exit give it back (nm_net_shutdown: client,
@@ -312,21 +319,22 @@ void mgr_plat_back_reboot(void)
    (kernel/net/net_core.c) then calls if_shutdown itself = bba_hw_shutdown (receiver off, the G2 interrupt disabled and
    its handler removed) and returns before net_thd_init and the socket layers.  Left over is bba_if_start's RX thread
    blocked on its semaphore (if_stop is not called for a netif that never ran), with nothing to wake it; interrupts go
-   off before arch_menu anyway (mgr_plat_back_irqoff).  No BBA / no address / no net_init: nothing was started.
+   off before the reboot anyway (mgr_plat_back_irqoff).  No BBA / no address / no net_init: nothing was started.
    main_kos.c's loop runs only once the bring-up is final (net_init returned): never under a running net_init. */
 void mgr_plat_back_netdown(void)
 {
     nm_net_shutdown();
 }
 
-/* Right after the GOOD `52 82`, right before arch_menu.  KOS 9ba0350f arch_menu (kernel/arch/dreamcast/kernel/init.c)
-   is only syscall_system_bios_menu (hardware/syscalls.c: a jump through the BIOS system vector at 0x8C0000E0) - no
-   irq_disable, no arch_shutdown - so KOS's timer, vblank (maple) and other interrupts could still be taken on KOS's VBR
-   while the BIOS (or GDmenu's hook, R242) takes the machine over.  arch_reboot does irq_disable first for the same
-   reason; arch_abort and arch_shutdown (arch_auto_shutdown) as well.  Only the interrupts go off here, nothing is shut
-   down (the BIOS path is the one netgd-menu uses, R245 M1).  A maple DMA already started (maple_dma_in_progress,
-   hardware/maple/maple_utils.c) is left to finish: no new one starts without the vblank interrupt, and stopping one in
-   the middle (maple_dma_stop) is what arch_abort does in a panic, not needed here.  The wait is bounded. */
+/* Right after the GOOD `52 82`, right before the reboot (mgr_plat_back_reboot: arch_reboot).  Kept from the arch_menu
+   days: KOS 9ba0350f arch_menu (kernel/arch/dreamcast/kernel/init.c) is only syscall_system_bios_menu
+   (hardware/syscalls.c: a jump through the BIOS system vector at 0x8C0000E0) - no irq_disable - so KOS's timer, vblank
+   (maple) and other interrupts could be taken on KOS's VBR while the BIOS (or GDmenu's hook, R242) takes the machine
+   over.  arch_reboot does irq_disable itself (twice now, harmless); arch_abort and arch_shutdown (arch_auto_shutdown) as
+   well.  The maple wait below is what arch_reboot does not do.  Only the interrupts go off here, nothing is shut down.
+   A maple DMA already started (maple_dma_in_progress, hardware/maple/maple_utils.c) is left to finish: no new one
+   starts without the vblank interrupt, and stopping one in the middle (maple_dma_stop) is what arch_abort does in a
+   panic, not needed here.  The wait is bounded. */
 void mgr_plat_back_irqoff(void)
 {
     irq_disable();

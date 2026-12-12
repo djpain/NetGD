@@ -216,8 +216,8 @@ Y を押すと「BBA not found」と出て一覧に戻る。それ以外は 3.1 
 
 | 方式 | KOS | 利点 | 懸念 |
 |------|-----|------|------|
-| `NM_HANDOFF_BIOS`（**既定**） | `arch_menu()` | リセットを伴わない。`reset_goto` に触れない | BIOS の画面で「プレイ」を押す一手間。BIOS がメディアの入れ替わり（UNIT ATTENTION）を拾うかは実機で確認（§14 H2） |
-| `NM_HANDOFF_REBOOT` | `arch_reboot()` | 自動で起動する | 起動画面の時間。BIOS の再起動が G1 のハードリセットを出すなら、`reset_goto=1` のカードでは **メニューに戻ってしまい起動できない**（[コード] `ide.rs` の hard reset の経路は `reset_goto` を見る。SRST では動かない）。実機で確認（§14 H3） |
+| `NM_HANDOFF_BIOS`（**既定**。DC TOOLBOX ビルドを除く、§16） | `arch_menu()` | リセットを伴わない。`reset_goto` に触れない | BIOS の画面で「プレイ」を押す一手間。BIOS がメディアの入れ替わり（UNIT ATTENTION）を拾うかは実機で確認（§14 H2） |
+| `NM_HANDOFF_REBOOT`（DC TOOLBOX ビルドの既定、§16） | `arch_reboot()` | 自動で起動する | 起動画面の時間。BIOS の再起動が G1 のハードリセットを出すなら、`reset_goto=1` のカードでは **メニューに戻ってしまい起動できない**（[コード] `ide.rs` の hard reset の経路は `reset_goto` を見る。SRST では動かない）。実機で確認（§14 H3） |
 | 直接起動（v1 では作らない） | — | 最短 | openMenu の `gdmenu_loader` 相当が要る。出所・ライセンス・MIL-CD のスクランブル解除・ハードの後始末を調べてから、別の設計にする |
 
 既定は実機の結果（H2・H3）で決め直す。方式は情報画面（§7.2 の `INFO`）で切り替えられ、ビルド時の既定は `-DNM_HANDOFF_DEFAULT=`。
@@ -608,6 +608,8 @@ Dreamcast → PC：
 ## 16. Tools メニューと DC TOOLBOX ディスク（2026-12-10 の追加、設計書の本文は書き換えていない）
 
 一覧の X は情報画面でなく Tools メニュー（Information・SD / VMU Manager（netgd-mgr）・dcload-ip・Back）を開く。tool は `/NETGD/TOOLS/<NAME>.BIN`、無ければ組み込み版を KOS の `arch_exec` で起動する。起動の前に箱絵のファイル・軽いマウント・SD セッション・ネットワークをこの順に手放す。仕組み・制限・ビルドは `tools/netgd-menu/README_ja.md` の「Tools メニューと DC TOOLBOX ディスク」、実機の手順は `docs/research/hw-tools-disc.md`。
+
+渡し方の既定（2026-12-12、LOG R271）：DC TOOLBOX ビルド（`make TOOLS=1`、`NM_TOOLBOX=1`）は `NM_HANDOFF_REBOOT`（`arch_reboot()`）。根拠は LOG R270：Toolbox を電源投入のメニュー（`GDEMU.ini` の `reset_goto` が Toolbox のフォルダ）にすると GDmenu のベクタのフックが無く、`arch_menu()` は純正の BIOS メニューで止まった（B-2）。`arch_reboot()` はゲームを自動で起動した（B-3）。情報画面で今までどおり切り替えられる。START の「BIOS menu」はいつも `arch_menu()`。フォルダ 01 用の `make` の既定は `NM_HANDOFF_BIOS` のまま。netgd-mgr の「戻る」も `arch_reboot()` にした（`tools/netgd-mgr/src/plat_kos.c`）。GDmenu から起動したとき（`reset_goto=1`）の `arch_reboot()` と、「戻る」の `arch_reboot()` は実機では未確認。
 
 ## 15. 関連
 

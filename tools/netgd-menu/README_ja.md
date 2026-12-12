@@ -43,7 +43,7 @@ PowerShell からは `.\build.ps1 [-Debug] [-TcpFix] [-Cdi] [-Make 'NM_IP=0x...'
 - **NGTP の窓**（WANT の大きさ × 同時数）：既定は **16 KiB × 1**。KOS 2.3 の TCP は窓より大きいフレームでほぼ止まる（R178：32〜64 KiB で 4〜6 KB/s）ため。`make tcpfix` も当面 **16 KiB × 1**（64 KiB × 2 は g2netbench p4 と同じ形で実機の Dreamcast が 2 回止まった。原因は未解明で、この既定は止まる形を避けるだけ。`make tcpfix NM_WANT=65536 NM_DEPTH=2` で明示できる（素の TCP のビルドでは無視）。`tools/netgd-t2` と同じ仕組み：`$(KOS_BASE)/kernel/net/net_tcp.c` を写して `../kos-patches/net_tcp-rx-fix.patch` を当て、ここでコンパイルしてリンク。リンクマップで直した版が入り KOS の `net_tcp.o` が入っていないことを確かめる。DreamSDK は変更しない）。受信バッファ（= TCP の窓）は両方とも listen の前に 20480 B（`make NM_RCVBUF=…` で変更）。取り込み画面の 4 行目に `window 16 KiB x 1 (stock tcp)` のように出る。
 - `make NM_IP=0xC0A80A02`：固定 IP（既定 192.168.10.2）。数値だけ（引用符つきの `-D` は kos-cc を通らない）。
 - `make cdi` が使うツール（`sh-elf-objcopy`、`scramble`、`makeip`、`mkisofs`、`cdi4dc`）は変数で差し替えられる（`MKISOFS=... make cdi`）。**`mkisofs`・`cdi4dc` が DreamSDK に入っているかは未確認**（無ければ `mkdcdisc` に替える）。`ip.txt` の書式も実機の DreamSDK の `makeip` で確かめること。
-- `make NM_HANDOFF_DEFAULT=1`：既定の渡し方を再起動にする（0 = BIOS メニュー）。`make NM_SHOW_SLOT1=1`：フォルダ `01` も一覧に出す。
+- `make NM_HANDOFF_DEFAULT=1`：既定の渡し方を再起動にする（0 = BIOS メニュー。指定しなければ `make` は 0、`make TOOLS=1` は 1）。`make NM_SHOW_SLOT1=1`：フォルダ `01` も一覧に出す。
 - `make NM_HANDOFF_TUR=1`：BIOS に渡す前に TEST UNIT READY を 20 ms ごとに送って待つ（2 回続けて READY で渡す。実機試験 H2 の変種 B）。**既定（0）は送らず、`52 82` が成功した時点で BIOS に渡す**（変種 A）。ファームは UNIT ATTENTION を BIOS に残す設計なので、メニューの TUR がそれを消費すると、BIOS が古い目次のままになるおそれがある（R104 の指摘 3、推測）。
 
 - Tools メニューの組み込み版：`make NM_TOOL_NGMGR=<netgd-mgr.bin> NM_TOOL_DCLOAD=<dcload-ip の loader.bin>`（どちらも省ける。省いた tool は SD の `/NETGD/TOOLS/` にあるときだけ起動できる）。`make tools-bins`・`make toolsdisc` は下の「Tools メニュー」。
@@ -148,7 +148,7 @@ make toolsdisc TOOLS_CDI_VIA=ipbin TOOLS_CDI=DC-Toolbox-ipbin.cdi   # CDI を ma
 - **自分のフォルダを一覧に出さない**：カード全体で「`NETGD-MGR.TAG` があり、イメージ（.gdi → .cdi → .cue の順、ファームと同じ）の IP.BIN の題名が `DC TOOLBOX`」のフォルダがちょうど 1 つのときだけ（netgd-mgr の「戻る」が Toolbox を探す規則と同じ）。走査が終わってから決める（走査中は一瞬出る）。読めないフォルダ・一覧のあふれ・番号の重複・題名を読めない目印つきフォルダ（読み取りエラー、CUE）があれば分からないとして何も隠さない。フォルダ `01` も数える（`01` が Toolbox ならそれが自分）。CDI の IP.BIN は netgd-mgr の `mgr_cdi_boot` と同じ計算（`nm_scan.c`）。
 - **Tools の「GDmenu (folder 01)」**：一覧から開いたとき、`01` に .gdi/.cdi/.cue があり、`01` が DC TOOLBOX（またはその疑い）でないときだけ出る。A でゲームの起動と同じ道（b4 の位置の計算 → SD セッションの終了 → `52 82` → 情報画面で選んだ引き渡し）。失敗はゲームと同じダイアログ。純正 GDEMU（NetGD でない）には出ず、送るのは `52 00` だけのまま。
 - **「Reset: ...」の文**：`reset_goto` が自分のフォルダなら `Reset: back to this menu`、`1` なら `Reset: goes to folder 01 (GDmenu)`（`01` が上の行を出す条件のとき。そうでなければ `(GDmenu)` なし）。自分のフォルダが分からないうちは番号のまま。`make`（フォルダ 01 用のメニュー）の文は変えていない（`1` = このメニュー）。
-- 既定の引き渡し（BIOS メニューか再起動か）は変えていない（実機の測定待ち）。
+- 既定の引き渡し：`TOOLS=1` のビルドは**再起動**（`NM_HANDOFF_REBOOT`、`arch_reboot`。2026-12-12、LOG R271）。Toolbox を電源投入のメニューにすると GDmenu のフックが無く、`arch_menu` は純正の BIOS メニューで止まり、再起動ではゲームが自動で起動した（LOG R270 B-2・B-3、実機各 1 回）。情報画面の A で切り替えられる。START の「BIOS menu」はいつも `arch_menu`。`make`（フォルダ 01 用）の既定は BIOS メニューのまま。GDmenu から起動した Toolbox（`reset_goto=1`）での再起動の引き渡しは実機では未確認。
 - tool からメニューに戻る道は無い（リセット）。`TOOLS=1` と `TCPFIX=1` の組み合わせは作っていない。
 
 ## スタックの最高水位を読む（ファームの機能 `stack-hw`、実機未検証）

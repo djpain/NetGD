@@ -1500,7 +1500,7 @@ class BackTest(unittest.TestCase):
 
     def test_11_not_during_a_vmu_write_with_allow_all(self):
         # review: with "allow all" (START) a VMU write runs at once on the HTTP thread, without an approval: "back" must
-        # wait for it (arch_menu in the middle of a VMU write would corrupt the VMU)
+        # wait for it (the reboot in the middle of a VMU write would corrupt the VMU)
         import threading
         s = self.start()
         s.req("POST", "/api/test/vmu?slot=a1")

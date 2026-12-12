@@ -2852,6 +2852,24 @@ class TestToolboxDisc(UiBase):
         self.assertEqual(self.rows_of(run, 1)[7], "> Back             to the list")
         self.assertNotIn("GDmenu", NL.join(self.rows_of(run, 1)))
 
+    # ---- the hand-off ----
+
+    def test_game_hand_off_defaults_to_restart_and_start_stays_bios(self):
+        """LOG R270: as the power-on menu (reset_goto = its folder) there is no GDmenu vector hook, so arch_menu stays in the
+        stock BIOS menu (B-2) while arch_reboot started the game (B-3).  The Toolbox build starts with the restart; the
+        Information screen still switches it; START's "BIOS menu" is always arch_menu."""
+        img = self.lib(reset_goto=2)
+        run = self.run_tb(img, "scan A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual((run.n("mounted"), run.handoff), (3, ["reboot"]), run.text)
+        run = self.run_tb(img, "scan X A dump A dump B B A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual(run.screens[0][0]["state"], str(self.S_INFO), run.text)
+        self.assertEqual(self.rows_of(run, 0)[10], " Hand-off      restart the console", run.text)
+        self.assertEqual(self.rows_of(run, 1)[10], " Hand-off      BIOS menu", run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (3, ["bios"]), run.text)
+        run = self.run_tb(img, "scan S A t:2000", "--slots", "1,2,3,4")
+        self.assertEqual(run.handoff, ["bios"], run.text)
+        self.assertEqual([p for p in run.packets if p.startswith("52 8")], [], run.text)
+
     # ---- (2) "GDmenu (folder 01)" in the Tools menu ----
 
     def test_gdmenu_row_and_b4_launch_of_folder_01(self):
@@ -2863,27 +2881,27 @@ class TestToolboxDisc(UiBase):
                                      "  dcload-ip        not available", "> GDmenu (folder 01) start it as a game",
                                      "  Back             to the list"], run.text)
         self.assertEqual(rows[10], " Folder    01")
-        self.assertEqual(rows[11], " Hand-off  BIOS menu (Information: A switches)")
+        self.assertEqual(rows[11], " Hand-off  restart (Information: A switches)")      # the Toolbox's default (R270)
         self.assertEqual(rows[14], " A mounts folder 01 (52 82) as a game start does.")
         self.assertEqual(rows[15], " Reset: back to this menu")
         self.assertEqual(self.rows_of(run, 1)[8], "> Back             to the list")
-        # A: b4's position of 01 (1), after the SD session ended; the BIOS hand-off as for a game
+        # A: b4's position of 01 (1), after the SD session ended; the hand-off as for a game (the restart by default)
         mounts = [p for p in run.packets if p.startswith("52 8")]
         self.assertEqual(mounts, ["52 82 01 00 00 00 00 00 00 00 00 00"], run.text)
-        self.assertEqual((run.n("mounted"), run.handoff), (1, ["bios"]), run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (1, ["reboot"]), run.text)
         self.assertEqual(run.packets[run.packets.index(mounts[0]) - 1], self.DISARM, run.text)
         self.assertEqual((run.n("mount_in_session"), run.n("cmd_writes"), run.n("sector_writes")), (0, 0, 0), run.text)
         self.assert_fits(run)
 
     def test_gdmenu_launch_uses_the_chosen_hand_off(self):
         run = self.run_tb(self.lib(), "scan X A A B D D D dump A t:2000", "--fwlist", "1,2,3,4", *self.B4)
-        self.assertEqual(self.rows_of(run, 0)[11], " Hand-off  restart (Information: A switches)")
-        self.assertEqual((run.n("mounted"), run.handoff), (1, ["reboot"]), run.text)
+        self.assertEqual(self.rows_of(run, 0)[11], " Hand-off  BIOS menu (Information: A switches)")
+        self.assertEqual((run.n("mounted"), run.handoff), (1, ["bios"]), run.text)
 
     def test_gdmenu_launch_on_a_numbered_firmware(self):
         run = self.run_tb(self.lib(), "scan X D D D A t:2000", "--slots", "1,3,4")
         self.assertEqual([p for p in run.packets if p.startswith("52 8")], ["52 82 01 00 00 00 00 00 00 00 00 00"], run.text)
-        self.assertEqual((run.n("mounted"), run.handoff), (1, ["bios"]), run.text)
+        self.assertEqual((run.n("mounted"), run.handoff), (1, ["reboot"]), run.text)
 
     def test_gdmenu_refused_mount_is_the_launch_dialog(self):
         # the firmware refuses 52 82 01: the launch dialog, A goes back to the list (the menu's disc is still the mounted one)

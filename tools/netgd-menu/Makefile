@@ -57,7 +57,8 @@ FATFS_OBJS = $(addprefix $(OBJDIR)/ff_, ff.o ffunicode.o ffsystem.o)
 OBJS = $(MENU_OBJS) $(RECV_OBJS) $(FATFS_OBJS) $(FIX_OBJS)
 
 KOS_CFLAGS += -I src -I $(RECV)/src -I $(FATFS) -std=gnu11 -Wall -Wno-unused-function -Wno-format-truncation
-# a different default hand-off: make NM_HANDOFF_DEFAULT=1 (0 = BIOS menu, 1 = restart); NM_SHOW_SLOT1=1 lists folder 01 too
+# a different default hand-off: make NM_HANDOFF_DEFAULT=1 (0 = BIOS menu, 1 = restart; unset: 0, TOOLS=1: 1, src/nm_ui.h);
+# NM_SHOW_SLOT1=1 lists folder 01 too
 ifneq ($(NM_HANDOFF_DEFAULT),)
   KOS_CFLAGS += -DNM_HANDOFF_DEFAULT=$(NM_HANDOFF_DEFAULT)
 endif

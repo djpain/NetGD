@@ -4037,6 +4037,21 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 判定：自動起動する引き渡しがある → 段階 2（2a）に進める。
 - 信頼度：実機、各 1 回。カードは `reset_goto=2` のまま（(C) は未実施）。
 
+### R271
+
+- 日付：2026-12-12。担当：Opus（実装）。問い：R270 の結果から、DC TOOLBOX の起動の引き渡しと netgd-mgr の「戻る」を `arch_reboot` にする（`feat/toolbox-2a`）。
+- netgd-menu（`src/nm_ui.h`）：`NM_HANDOFF_DEFAULT` を指定しないとき、`NM_IS_TOOLBOX`（`make TOOLS=1`／`toolsdisc`）なら `NM_HANDOFF_REBOOT`（`arch_reboot`）、そうでなければ今までどおり `NM_HANDOFF_BIOS`。情報画面の A の切り替えはそのまま。START の「BIOS menu」と NOFW／NOSD の START は `NM_HANDOFF_BIOS` を直に渡すので `arch_menu` のまま（`nm_ui.c`）。`make NM_HANDOFF_DEFAULT=` は両方のビルドで今までどおり優先。
+- netgd-mgr（`src/plat_kos.c` `mgr_plat_back_reboot`）：`arch_menu(); arch_reboot();` → `arch_reboot();`。呼ぶのは `mgr_back.c` の `mgr_back_run` だけ（`grep` で確認。ホストは `host/plat_host.c` の数えるだけの関数）。Toolbox から起動した Manager も単体の Manager（`NETGD MANAGER`）も、Y の「戻る」は同じ関数なので両方とも `arch_reboot` になる。前の準備（`mgr_plat_back_netdown`＝網とBBAの停止、`mgr_plat_back_irqoff`＝`irq_disable` と maple の DMA の終わり待ち）は変えていない。
+- KOS 9ba0350f（DreamSDK の `kernel/arch/dreamcast/kernel/init.c`）で確かめたこと：`arch_reboot` は `dbglog` → `irq_disable` → 0xA0000000（P2、BIOS のリセットの入口）へ飛ぶだけ。`arch_menu` は `dbglog` → `syscall_system_bios_menu`（0x8C0000E0 のベクタ）だけ。どちらも `arch_shutdown`・atexit・デストラクタを呼ばず、`arch_abort` のような WDT・UBC・maple の DMA・PVR・SPU の停止もしない。違いは飛び先と、`arch_reboot` 自身の `irq_disable`（`mgr_plat_back_irqoff` の後なので 2 回目、効果なし）だけ。maple の DMA の終わり待ちは `arch_reboot` に無いので残す。
+- 直した文：`mgr.h`・`mgr_plat.h`・`plat_kos.c` の注釈、`test/test_http.py` の注釈 1 行、netgd-mgr と netgd-menu の README、設計書 `docs/design/menu-app.md`（§5.4 の表の「既定」、§16 に 1 段落）、利用者の手引き `docs/manual/parts/1-dc.html`（情報画面の Hand-off の行と切り替えの説明、Y で戻るの「実機で確かめたこと」は以前の版のものと書き足し）と `py -3 docs/manual/parts/assemble.py` で作り直した `docs/manual/index.html`。手引きの画面写真 `docs/manual/img/dc-info.png` は以前の既定（`BIOS menu`）のまま（キャプションで断った。作り直していない）。手引きのソースはリポジトリの中だけ（`parts/*.html` と `assemble.py`）。画面に出る文は変えていない（情報画面と GDmenu 行の Hand-off は今の値を出すだけ）。
+- 試験：netgd-menu `py -3 test/run_tests.py` 160 件 OK（+1：TOOLBOX ビルドでゲームの起動の既定が reboot、情報画面の表示 `restart the console` → A で `BIOS menu` に切り替わって bios、START → A は bios で `52 82` なし。`TestToolboxDisc` の 3 件の期待を既定の reboot に合わせた）。netgd-mgr `make -f Makefile.host test PYTHON="py -3"`：unit 552、store 27、fuzz 200,000、HTTP 51 件 OK（skip 1：単体の `netgd-mgr.cdi` が無い）。警告 0。
+- ビルド（DreamSDK、gcc 13.2.0、`tools/netgd-menu` で `make tools-bins && make clean && make && make toolsdisc`、ほかに `make -C ../netgd-mgr clean && make -C ../netgd-mgr`）：警告 0。
+  - `DC-Toolbox.cdi`（4,168,393 B）sha256 `ce257ba16ccc9156ae1fa3fcbf3add7ee84e986a6a118a7a309453bef24dc94f`（`build/sd/dc-toolbox/` の写しも同じ）。SD には入れていない。
+  - 組み込みの netgd-mgr `build/tools/NGMGR.BIN`（543,092 B）sha256 `69e934c7edd964732db5867700fd1d15633892abec594f5fcce6c7c4c7054979`（`netgd-tools.elf` の中にそのまま入っていることを確認）。`netgd-tools.elf` `3b41b83a…`、`netgd-menu.elf` `4d62d4bb…`、単体 `netgd-mgr.elf` `32f9abaa…`。
+  - 参考：R268 のときの `NGMGR.BIN` は 534,676 B だった。今回の変更の前の HEAD（`dd4810b1b`）を同じ手順でビルドしても 543,092 B（今回のものと 2 バイト違い）なので、大きさの差は今回の変更によらない（原因は調べていない）。
+- 信頼度：コード・KOS のソース・ホスト試験・ビルドは確認済み。**実機で確かめてあるのは、Toolbox を電源投入のメニューにしたときに情報画面で手で `restart the console` にした起動だけ（R270 B-3）。** 既定を reboot にした今回の CDI、Manager の「戻る」の `arch_reboot`（`reset_goto=2` でも `reset_goto=1` でも）、GDmenu から起動した Toolbox（`reset_goto=1`）での reboot の起動は実機では未確認。
+- Opus による検証：自分の実装。レビューはまだ。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
@@ -4142,3 +4157,4 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 | 2026-12-06 | ホストの `52 82` が GOOD で答えてから 8 s 以内の最初の DC_RSTn は `reset_goto` に戻さない（`b7ini::rst_skip`、`GD_GRACE_MS`）。印は落ちのたびに消す。`52 81`・失敗の `52 82` では印を付けない | netgd-menu の引き渡し（KOS の `arch_menu`／`arch_reboot`）がハードのリセットになり、GDmenu に戻っていた。2 回目からのリセットは今までどおり（R242） | Opus（2026-12-08 実機確認、R245） |
 | 2026-12-09 | CCD・MDS・ISO は**ファームを変えずに PC で変換**して送る（CCD・MDS → CDI、ISO → LBA 45000 なら GD の cue の組・MIL のセッションなら CDI、ほかは断る）。Mode 2 は 2,336 B で入れる。CDI の書き方は mksdcard と共用（`netgd_send/cdiwrite.py`）。カードに直接置く形には対応しない（R248） | ファームは `.gdi`・`.cdi`・`.cue` を読めて、2,352 B のデータは Mode 1 として 16 バイト目から出す。変換は毎回同じバイトなので再開・`NETGD.MF` が今のまま使える。ISO の置き場所は PVD で分かる場合だけ（推測しない） | Opus（実機未確認） |
 | 2026-12-10 | 02（dcload-ip）と 03（netgd-mgr）を **DC Toolbox** 1 枚にまとめる。土台は netgd-menu、01 の GDmenu は残す。名前はファームの NetGD と区別して「DC TOOLBOX」（R249・R250） | GDmenu は改造できない。01 に触らないので壊れても戻れる。フォルダ番号は決めない | ユーザー |
+| 2026-12-12 | DC TOOLBOX ビルドの起動の引き渡しの既定を **再起動**（`arch_reboot`）に、netgd-mgr の「戻る」も `arch_reboot` に。START の「BIOS menu」と、フォルダ 01 用の netgd-menu の既定は `arch_menu` のまま（R271） | Toolbox を電源投入のメニューにすると GDmenu のフックが無く `arch_menu` は純正の BIOS メニューで止まる。`arch_reboot` はゲームを自動で起動した（R270 B-2・B-3・B-5） | ユーザーの指示、Opus（実機未確認） |
