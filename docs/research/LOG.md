@@ -3989,6 +3989,14 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 信頼度：LOG と README の読み。実機・ビルド・試験は実行していない。Opus による検証：なし。
 - 関連：R219・R221・R245・R251・R256・R258・R261・R264。
 
+### R267
+
+- 日付：2026-12-12。担当：Sonnet。問い：GUI の PC 固有の初期値／次の段階（R257 の段階 1）の実機の段取り。
+- GUI：`netgd/gui/models.py` の `workbench_dir` の初期値を空にした（保存済みの `gui.json` の値は残る）。netgd PC 試験 504 件 OK（skip 1）。
+- 段階 1 の段取り（プログラムは変えない）：(A) 設定そのままで動画 2 本：GDmenu→CT、GDmenu→DC TOOLBOX→CT。(B) カードの `GDEMU.ini` を控えて `reset_goto=2`：電源投入で Toolbox／Toolbox→CT を `BIOS menu` と `restart the console` の両方で／ゲーム中の A+B+X+Y+START の行き先／Manager と「戻る」。(C) `reset_goto=1` に戻す。任意：`reset_goto=4` の電源投入（BIOS だけの時間の基準）。
+- 判定：(B) で自動起動する引き渡しがあれば段階 2（2a）へ。無ければ今の構成のまま。
+- 信頼度：段取りのみ。実機は未実施。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
