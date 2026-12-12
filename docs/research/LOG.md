@@ -4024,6 +4024,19 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 推論：Toolbox が電源投入時のメニューになれば、A からロゴまでは GDmenu と同程度（差 0.13 s）になる見込み。`reset_goto=2` での実機は未確認（段階 1 の (B) が必要）。
 - 信頼度：実機、各 2 回。分解能は約 1 コマ（33 ms）。
 
+### R270
+
+- 日付：2026-12-12。担当：ユーザー（実機）、Sonnet（記録）。問い：段階 1 (B)：`reset_goto=2`（DC TOOLBOX を電源投入のメニューにする）で何が起きるか。
+- 準備：`GDEMU.ini` は `reset_goto` だけを 1→2（控え `H:\DC\sd-backup-20261211\GDEMU.ini.before-reset_goto2`）。CDI は段階 0 のもの（2a の下準備は入っていない）。
+- B-1：電源投入で DC TOOLBOX が出た。
+- B-2：Toolbox で A（Crazy Taxi、引き渡しは既定の BIOS menu）→ 純正の BIOS メニュー。そこで「プレイ」→ Crazy Taxi が起動（`52 82` は効いている）。
+- B-3：Information で `restart the console`（`arch_reboot`）にして A → 追加の操作なしで Crazy Taxi が起動。
+- B-4：ゲーム中の A+B+X+Y+START → 純正の BIOS メニュー（Toolbox に戻らない）。
+- B-5：SD / VMU Manager で Y 長押し（戻る）→ 純正の BIOS メニュー。
+- 読み（推論）：`arch_menu` が再起動になっていたのは GDmenu のベクタのフックのため（R242・R243 と一致）。電源投入で Toolbox を出すとフックが無く、`arch_menu` は純正メニューになる。直し：Toolbox の既定の引き渡しと Manager の「戻る」を `arch_reboot` にする（B-3 が根拠。Manager の戻りは未確認）。ゲーム中の IGR はゲーム側の動きで、Toolbox では直せない。
+- 判定：自動起動する引き渡しがある → 段階 2（2a）に進める。
+- 信頼度：実機、各 1 回。カードは `reset_goto=2` のまま（(C) は未実施）。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
