@@ -4058,6 +4058,14 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
   - ビルド（同じ手順、ほかに netgd-t2 の `make` も：共有の `net_kos.c` のため）：警告 0。`DC-Toolbox.cdi`（4,168,393 B）sha256 `0ebd5552aaa56ddb1bee65e1a4aedd6311cbf5cd049d6c67609d8feb6e8c7d35`（`build/sd/dc-toolbox/` も同じ、SD には入れていない）。組み込みの `NGMGR.BIN`（543,092 B、`net_kos.c` の変更で変わった）sha256 `909cd7a2c08ab8fdf134856a00311c91212a2f3f661bb7b3fb32f6890ec00e83`（`netgd-tools.elf` の中にそのまま入っている）。`netgd-tools.elf` `cd1f69aa…`、`netgd-menu.elf` `f7dea2a1…`、`netgd-mgr.elf` `20e2c268…`。
   - 信頼度：ホスト試験とビルドのみ。網を止めてからの再起動の起動は実機では未確認。
 
+### R272
+
+- 日付：2026-12-12。担当：ユーザー（実機）、Sonnet（SD の入れ替えと記録）。問い：R271 の版（`8a8144ad1`、CDI sha256 `0ebd5552…`）は実機で動くか。
+- 準備：カードの `E:\02\DC-Toolbox.cdi` を入れ替えて sha256 を確認。古い版（`b268679e…`）は `H:\DC\sd-backup-20261211\DC-Toolbox-b268679e.cdi` に控えた。`reset_goto=2` のまま。
+- 結果（各 1 回）：(1) 電源投入の Toolbox で A（Crazy Taxi）→ 切り替えなしでそのまま起動。(2) SD / VMU Manager で Y 長押し → DC TOOLBOX に戻った。(3) 転送画面（Y）を開いて B で戻り、A → そのまま起動（ネットワークを止めてから再起動する道）。
+- 確かめていないこと：`reset_goto=1`（GDmenu から Toolbox を起動する構成）でのこの版。「GDmenu (folder 01)」の行。ゲーム中の A+B+X+Y+START はこの版でも変えていない（R270 B-4：純正メニュー）。
+- 信頼度：実機、各 1 回（利用者の報告）。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
