@@ -179,6 +179,7 @@ cdi: $(TARGET) ip.txt
 	mkdir -p $(CDIDIR)/root
 	$(OBJCOPY) -R .stack -O binary $(TARGET) $(CDIDIR)/$(CDINAME).bin
 	$(SCRAMBLE) $(CDIDIR)/$(CDINAME).bin $(CDIDIR)/root/1ST_READ.BIN
+	cp $(UI)/../fonts/OFL.txt $(CDIDIR)/root/OFL.TXT        # the screen font's licence goes with every copy (SIL OFL 1.1)
 ifeq ($(TOOLS),1)
 	sed 's/^Game Title    : .*/Game Title    : $(TOOLBOX_TITLE)/' ip.txt > $(CDIDIR)/ip.txt
 else
@@ -213,7 +214,7 @@ ifeq ($(TOOLS_CDI_VIA),ipbin)
 	$(MAKE) TOOLS=1 $(TOOL_VARS) cdi
 	mv -f netgd-tools.cdi $(TOOLS_CDI) 2>/dev/null || true
 else
-	$(MKDCDISC) -N -e netgd-tools.elf -o $(TOOLS_CDI) -n "$(TOOLBOX_TITLE)"
+	$(MKDCDISC) -N -e netgd-tools.elf -f $(UI)/../fonts/OFL.txt -o $(TOOLS_CDI) -n "$(TOOLBOX_TITLE)"
 endif
 	rm -rf $(TOOLS_SD)
 	mkdir -p $(TOOLS_SD)

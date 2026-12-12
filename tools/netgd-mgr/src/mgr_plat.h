@@ -34,6 +34,9 @@ int mgr_plat_rows(void);
 /* KOS: the screen renderer and its back buffer, once, before any other thread.  (It used to copy the BIOS font to RAM;
    the screen now draws from its own font atlas in RAM and reads nothing from the boot ROM.) */
 void mgr_plat_font_init(void);
+/* the waiting approval's whole question ("" = none), given before the rows of a frame: the rows split it at 50 columns,
+   the new look wraps it again in its own box (mgr_view.c) */
+void mgr_plat_prompt(const char *prompt);
 /* the end of one frame of mgr_ui_render (UI thread): KOS draws what changed; host: nothing */
 void mgr_plat_present(void);
 /* KOS only (main_kos.c's heartbeat thread): the heartbeat line painted straight into its own box (mgr_view.h

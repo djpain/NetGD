@@ -1156,6 +1156,7 @@ class HttpTest(unittest.TestCase):
         def shot():
             st, b = self.s.req("GET", "/api/test/shot")
             self.assertEqual((st, b["missing"]), (200, 0), b)
+            self.assertFalse([t for t in b["cut"] if t.startswith(("PUT ", "GET ", "POST ", "DELETE "))], b)   # the request whole
             return "\n".join(t.encode("latin-1").decode("utf-8") for t in b["texts"])
         texts = shot()
         for want in ("RESET THE", "DREAMCAST NOW", "Dreamcast をリセットしてください", "SD のセッションを終えました。カードに書き込みました：",
@@ -1167,7 +1168,8 @@ class HttpTest(unittest.TestCase):
         st, q = self.s.req("PUT", "/api/vmu/a1/file/NEWLOOK?fmt=raw", pattern(512, 9), {"If-Match": h["etag"]})
         self.assertEqual(st, 202, q)
         texts = shot()
-        for want in ("SD / VMU マネージャー", "dcload", "PC のブラウザーで開くアドレス", "http://127.0.0.1/", "すべて許可：オフ",
+        # (with a question the card is drawn without its label line; the last request keeps the whole width: R273 review)
+        for want in ("SD / VMU マネージャー", "dcload", "http://127.0.0.1/", "PUT /api/vmu/a1/file/NEWLOOK 202", "すべて許可：オフ",
                      "2 秒長押しで PC を解放", "Write to VMU a1 file NEWLOOK", "許可", "拒否",
                      "Dreamcast をリセットしてください（NetGD がカードを読み直します）"):
             self.assertIn(want, texts, texts)
@@ -1412,6 +1414,33 @@ class BackTest(unittest.TestCase):
         st, scr = s.req("GET", "/api/test/screen")
         self.assertEqual(scr["overflow"], 0, scr)
         return scr
+
+    def test_0_long_question_shown_whole(self):
+        # R273 review: the DC screen (new look, /api/test/shot) shows the question A approves whole and in order, also a
+        # name without blanks in the widest characters that fills the question to its last byte (MGR_PROMPT_LEN - 1)
+        # (the core itself names a folder with at most 40 characters, its "/" included, in this question: "%.40s", mgr_sd.c)
+        for name in ("W" * 17 + "M" * 17 + "-KEEP", "game-with-a-long-title-disc-1-of-3-jp", "MW" * 20 + "-title-disc-1-of-3-jp"):
+            s = self.start(extra={name: {"netgd-mgr.cdi": MANAGER}})
+            self.assertEqual(s.req("GET", "/api/sd/ls?path=/")[0], 200)
+            st, b = s.req("POST", "/api/sd/selftag?path=/" + quote(name))
+            self.assertEqual((st, b.get("pending")), (202, "approval"), b)
+            prompt = b["prompt"]                                   # what A approves (the 202 answer)
+            self.assertTrue(prompt.startswith("Protect /" + name[:20]), prompt)
+            st, shot = s.req("GET", "/api/test/shot")
+            self.assertEqual((st, shot["missing"]), (200, 0), shot)
+            texts = [t.encode("latin-1").decode("utf-8") for t in shot["texts"]]
+            cut = [t.encode("latin-1").decode("utf-8") for t in shot["cut"]]
+            self.assertIn(prompt, texts, texts)                    # one element, the whole question, in order
+            self.assertNotIn(prompt, cut, cut)                     # ... and its box holds all of it
+            if name.endswith("-KEEP"):
+                self.assertTrue(prompt.startswith("Protect /" + name + " as"), prompt)
+            # the longest question there can be (MGR_PROMPT_LEN - 1 = 99 bytes) in the widest characters, no blanks
+            for longest in ("W" * 99, "M" * 99, "WM" * 49 + "?"):
+                st, shot = s.req("GET", "/api/test/shot?prompt=" + longest)
+                self.assertIn(longest, shot["texts"], shot)
+                self.assertNotIn(longest, shot["cut"], shot)
+            s.req("POST", "/api/test/button?b=B")
+            s.wait_approval(b["approval"])
 
     def test_1_from_idle(self):
         s = self.start()

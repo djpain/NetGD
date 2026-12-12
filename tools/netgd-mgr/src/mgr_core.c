@@ -298,7 +298,7 @@ typedef struct {
     int used;
     char id[8];
     char op[24];
-    char prompt[100];
+    char prompt[MGR_PROMPT_LEN];
     char state[12];
     uint32_t t0;                /* mgr_ms() when it was made (diagnostics only) */
     uint32_t shown_ms;          /* how long the question has been on the screen: this is what expires it */

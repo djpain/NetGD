@@ -83,7 +83,7 @@ $(TARGET): $(OBJS)
 	kos-cc -o $(TARGET) $(OBJS) -lm
 
 cdi: rm-elf $(TARGET)
-	$(MKDCDISC) $(CDI_FLAGS) -e $(TARGET) -o $(CDI) -n "NETGD MANAGER"
+	$(MKDCDISC) $(CDI_FLAGS) -e $(TARGET) -f $(UI)/../fonts/OFL.txt -o $(CDI) -n "NETGD MANAGER"
 	rm -rf $(SDDIR)
 	mkdir -p $(SDDIR)
 	cp $(CDI) $(SDDIR)/netgd-mgr.cdi

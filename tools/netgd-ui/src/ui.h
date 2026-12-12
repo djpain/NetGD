@@ -86,6 +86,7 @@ enum {
     UI_E_BAR                                    /* progress: track c1, fill gradient UI_C_SEL0 -> UI_C_SEL1, val = 0..1000 */
 };
 enum { UI_AL_LEFT = 0, UI_AL_RIGHT, UI_AL_CENTER };
+#define UI_WRAP_CHARS 1                         /* UI_E_WRAP's align: break between any characters, never cut with "..." */
 
 #define UI_TEXT_MAX 112
 #define UI_EL_MAX 72
@@ -115,6 +116,9 @@ void ui_add_rect(ui_view_t *v, int x, int y, int w, int h, int radius, uint16_t 
 void ui_add_grad(ui_view_t *v, int x, int y, int w, int h, int radius, uint16_t c0, uint16_t c1);
 void ui_add_text(ui_view_t *v, int font, int x, int y, int w, int h, uint16_t c, int align, const char *text);
 void ui_add_wrap(ui_view_t *v, int font, int x, int y, int w, int h, int line_h, uint16_t c, const char *text);
+/* the same broken between any two characters (a name without blanks keeps every character in order; blanks stay as they
+   are) and never cut: the caller sizes the box for the longest text (ui_max_advance) */
+void ui_add_wrap_chars(ui_view_t *v, int font, int x, int y, int w, int h, int line_h, uint16_t c, const char *text);
 void ui_add_image(ui_view_t *v, int x, int y, int w, int h, int radius, const uint16_t *px, uint32_t key);
 void ui_add_tile(ui_view_t *v, int x, int y, int w, int h, const char *title);
 /* a pad button icon at (x, y) (22 px high) followed by its label in UI_F_BODY; returns the x after the label + gap */
@@ -129,7 +133,9 @@ int ui_key_width(const char *key);
 /* ---- text measures (the builders lay out with them) ---- */
 int ui_text_width(int font, const char *utf8);              /* pixels */
 int ui_font_height(int font);                               /* line height (ascent + descent) */
+int ui_max_advance(int font);                               /* the widest printable ASCII character (whole pixels, up) */
 int ui_wrap_lines(int font, int w, const char *utf8);       /* the lines UI_E_WRAP needs at width w */
+int ui_el_cut(const ui_el_t *e);                            /* 1: a text element does not show all of its text (tests) */
 uint32_t ui_hash(const char *s);                            /* FNV-1a, for tile colours and picture keys */
 int ui_glyph_missing(void);                                 /* characters drawn that the atlas lacked (tests: 0) */
 uint32_t ui_glyph_missing_last(void);                       /* the code point of the last one */

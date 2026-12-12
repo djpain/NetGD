@@ -1149,8 +1149,8 @@ void nm_ui_step(nm_ui_t *ui)
         else {
             if (ui->events & NM_BTN_UP) move_cursor(ui, -1, 0);
             if (ui->events & NM_BTN_DOWN) move_cursor(ui, 1, 0);
-            if (ui->events & (NM_BTN_LEFT | NM_BTN_LT)) move_cursor(ui, -LIST_ROWS, 1);
-            if (ui->events & (NM_BTN_RIGHT | NM_BTN_RT)) move_cursor(ui, LIST_ROWS, 1);
+            if (ui->events & (NM_BTN_LEFT | NM_BTN_LT)) move_cursor(ui, -NM_PAGE_ROWS, 1);
+            if (ui->events & (NM_BTN_RIGHT | NM_BTN_RT)) move_cursor(ui, NM_PAGE_ROWS, 1);
         }
         if (ui->state == NM_S_LIST || ui->state == NM_S_TOOLS || ui->state == NM_S_CONFIRM_BIOS) scan_frame(ui);
         if (ui->state == NM_S_LIST) art_frame(ui);

@@ -37,6 +37,7 @@
 #define MGR_MAX_NAME           127
 #define MGR_LS_PAGE            512
 #define MGR_DELETE_CONFIRM     64
+#define MGR_PROMPT_LEN 100                      /* an approval's question, terminator included (the DC screen holds all of it) */
 #define MGR_APPROVAL_TIMEOUT_S 60               /* of the question being on the DC screen (mgr_approval_prompt) */
 #define MGR_APPROVAL_CAP_S     300              /* a question the screen never (or hardly) showed is dropped after this */
 #define MGR_EVENTS_TIMEOUT_S   30

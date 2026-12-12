@@ -65,6 +65,23 @@ class MgrShots(th.BackTest):
         s.wait_approval(b2["approval"])
         self.shot(s, "mgr_06_reset_notice")
 
+    def test_long_question(self):
+        # R273 review: the question A approves, whole and in order, with a long name without blanks in wide characters
+        name = "W" * 17 + "M" * 17 + "-KEEP"         # the most the core puts in this question (%.40s with the "/")
+        s = self.start(extra={name: {"netgd-mgr.cdi": th.MANAGER}})
+        self.assertEqual(s.req("GET", "/api/sd/ls?path=/")[0], 200)
+        st, b = s.req("POST", "/api/sd/selftag?path=/" + quote(name))
+        self.assertEqual(st, 202, b)
+        self.shot(s, "mgr_12_long_question")
+        # the longest question there can be (99 bytes) in the widest characters, given to the route
+        self.shot(s, "mgr_14_longest_question", "&prompt=" + "WM" * 49 + "?")
+        name = "game-with-a-long-title-disc-1-of-3-jp"
+        s = self.start(extra={name: {"netgd-mgr.cdi": th.MANAGER}})
+        self.assertEqual(s.req("GET", "/api/sd/ls?path=/")[0], 200)
+        st, b = s.req("POST", "/api/sd/selftag?path=/" + quote(name))
+        self.assertEqual(st, 202, b)
+        self.shot(s, "mgr_13_question_dashes")
+
     def test_back(self):
         s = self.start()
         b = self.back(s)

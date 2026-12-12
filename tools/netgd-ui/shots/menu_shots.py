@@ -83,6 +83,8 @@ class MenuShots(rt.TestPush):
         self.shoot(img, "scan D t:400 shot:menu_03_list_tile D D D D shot:menu_04_list_incomplete D shot:menu_05_list_empty "
                         "D D D t:400 shot:menu_06_list_scrolled", "b", *self.SLOTS)
         self.shoot(img, "step shot:menu_01_boot", "c", *self.SLOTS)
+        # R273 review: R (a page) moves by the 7 rows shown, the window too: the next games, none skipped
+        self.shoot(img, "scan t:400 shot:menu_07_list_page1 RT t:400 shot:menu_08_list_page2", "page", *self.SLOTS)
         self.shoot(img, "scan X shot:menu_10_tools X D shot:menu_11_tools_manager D shot:menu_12_tools_dcload D shot:menu_13_tools_gdmenu "
                         "U U U A shot:menu_14_info A shot:menu_15_info_switched", "d", *self.SLOTS,
                    "--builtin", "ngmgr:543092", "--builtin", "dcload:24576")

@@ -59,7 +59,8 @@ static const ui_tr_t TR[] = {
     { "SD session LOST (*) after writing.", "書き込みの後で SD のセッションが切れました（*）。" },
     { "NetGD shows the new files only after a reset.", "NetGD はリセットするまで新しいファイルを見せません。" },
     { "Press RESET or power off/on, then pick the game.", "RESET を押すか電源を入れ直してから、ゲームを選んでください。" },
-    { "PC: *  (hold X 2 s: release)", "PC：*（X を 2 秒押し続けると解放）" },
+    { "PC: *", "PC：*" },                       /* "PC: x  (hold X 2 s: release)": two pieces (two blanks) */
+    { "(hold X 2 s: release)", "（X を 2 秒押し続けると解放）" },
 };
 
 static const ui_tr_t REPL[] = {
@@ -124,80 +125,105 @@ void mgr_view_build(const mgr_view_in_t *in, ui_view_t *v)
     char ja[256], url[64];
     const char *p;
     hint_t h[3];
-    int nh = 0, y, approval = in->rows[7][0] != 0, x;
+    int nh = 0, y, approval = in->rows[7][0] != 0, x, ch, rx;
     if (in->banner) { banner_view(in, v); return; }
     ui_view_begin(v, UI_BG_NAVY);
     header(v, in);
 
-    /* the card: the address to open on the PC (row 1), the owning PC (2), the SD session (3), the last request (4) */
-    ui_add_rect(v, UI_MX, UI_BODY_Y, UI_W - 2 * UI_MX, 100, 16, UI_C_PANEL);
-    ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 8, 300, 20, UI_C_DIM, UI_AL_LEFT, "PC のブラウザーで開くアドレス");
+    /* the card: the address to open on the PC (row 1), the owning PC (2), the SD session (3) and, the whole width, the last
+       request (4: method, path and HTTP status).  With a question on the screen it is drawn shorter (no label line), so
+       that the question, the notes and the logs fit above the status line. */
+    ch = approval ? 80 : 112;
+    ui_add_rect(v, UI_MX, UI_BODY_Y, UI_W - 2 * UI_MX, ch, 16, UI_C_PANEL);
+    y = UI_BODY_Y + (approval ? 2 : 26);
+    if (!approval) ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 6, 300, 20, UI_C_DIM, UI_AL_LEFT, "PC のブラウザーで開くアドレス");
     snprintf(url, sizeof url, "%s", in->rows[1]);
     {
         char *gap = strstr(url, "   ");
-        const char *mac = gap ? gap : "";
+        const char *mac = "";
         if (gap) { *gap = 0; mac = gap + 1; while (*mac == ' ') mac++; }
-        ui_add_text(v, UI_F_TITLE, UI_MX + 20, UI_BODY_Y + 28, 330, 36, UI_C_WHITE, UI_AL_LEFT, url);
-        if (gap) {
+        ui_add_text(v, UI_F_TITLE, UI_MX + 20, y, 330, 34, UI_C_WHITE, UI_AL_LEFT, url);
+        if (mac[0]) {
             char m[48];
             snprintf(m, sizeof m, "MAC %s", mac);
-            ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + 64, 300, 20, UI_C_DIM, UI_AL_LEFT, m);
+            ui_add_text(v, UI_F_SMALL, UI_MX + 20, y + 34, 300, 18, UI_C_DIM, UI_AL_LEFT, m);
         }
     }
     x = UI_MX + 350;
-    ui_add_text(v, UI_F_SMALL, x, UI_BODY_Y + 10, 60, 24, UI_C_DIM, UI_AL_LEFT, "PC");
+    rx = UI_W - UI_MX - 20 - x - 50;
+    ui_add_text(v, UI_F_SMALL, x, UI_BODY_Y + (approval ? 6 : 12), 60, 24, UI_C_DIM, UI_AL_LEFT, "PC");
     p = after(in->rows[2], "PC: ");
     mgr_view_tr(p ? p : in->rows[2], ja, sizeof ja);
-    ui_add_text(v, UI_F_BODY, x + 50, UI_BODY_Y + 10, UI_W - UI_MX - 20 - x - 50, 24, UI_C_INK, UI_AL_LEFT, ja);
-    ui_add_text(v, UI_F_SMALL, x, UI_BODY_Y + 36, 60, 24, UI_C_DIM, UI_AL_LEFT, "SD");
+    ui_add_text(v, UI_F_BODY, x + 50, UI_BODY_Y + (approval ? 6 : 12), rx, 24, UI_C_INK, UI_AL_LEFT, ja);
+    ui_add_text(v, UI_F_SMALL, x, UI_BODY_Y + (approval ? 30 : 40), 60, 24, UI_C_DIM, UI_AL_LEFT, "SD");
     p = after(in->rows[3], "SD session: ");
     mgr_view_tr(p ? p : in->rows[3], ja, sizeof ja);
-    ui_add_text(v, UI_F_BODY, x + 50, UI_BODY_Y + 36, UI_W - UI_MX - 20 - x - 50, 24,
+    ui_add_text(v, UI_F_BODY, x + 50, UI_BODY_Y + (approval ? 30 : 40), rx, 24,
                 p && !strncmp(p, "ARMED", 5) ? UI_C_OK : p && (!strcmp(p, "lost") || !strcmp(p, "ended")) ? UI_C_WARN : UI_C_INK, UI_AL_LEFT, ja);
-    ui_add_text(v, UI_F_SMALL, x, UI_BODY_Y + 62, 60, 24, UI_C_DIM, UI_AL_LEFT, "要求");
+    ui_add_text(v, UI_F_SMALL, UI_MX + 20, UI_BODY_Y + ch - 24, 50, 20, UI_C_DIM, UI_AL_LEFT, "要求");
     p = after(in->rows[4], "last: ");
-    ui_add_text(v, UI_F_SMALL, x + 50, UI_BODY_Y + 62, UI_W - UI_MX - 20 - x - 50, 24, UI_C_INK, UI_AL_LEFT, p ? p : in->rows[4]);
-    y = UI_BODY_Y + 108;
+    ui_add_text(v, UI_F_SMALL, UI_MX + 70, UI_BODY_Y + ch - 24, UI_W - 2 * UI_MX - 90, 20, UI_C_INK, UI_AL_LEFT, p ? p : in->rows[4]);
+    y = UI_BODY_Y + ch + 6;
 
-    /* the approval question (rows 7..10): A approves, B denies, no answer denies */
+    /* The approval question (rows 7..10; the whole question from mgr_plat_prompt): A approves, B denies, no answer denies.
+       What A approves is shown whole and in order: broken between any characters (a long name without blanks is not cut or
+       reordered) in a box that holds the longest question (MGR_PROMPT_LEN - 1 bytes) in the widest character, never "...". */
     if (approval) {
         unsigned left = 0;
-        char head[96], q[2 * MGR_UI_COLS + 2];
-        ui_add_rect(v, UI_MX, y, UI_W - 2 * UI_MX, 98, 16, UI_C_ALERT);
-        ui_add_rect(v, UI_MX, y, 6, 98, 3, UI_C_ACCENT);
+        char head[96], q[MGR_PROMPT_LEN + MGR_UI_COLS];
+        const int qw = UI_W - 2 * UI_MX - 40, lh = 19;
+        int lines = ((MGR_PROMPT_LEN - 1) * ui_max_advance(UI_F_BODY) + qw - 1) / qw, bh;
+        if (in->prompt[0]) snprintf(q, sizeof q, "%s", in->prompt);
+        else snprintf(q, sizeof q, "%s%s", in->rows[8], in->rows[9]);          /* no whole question given: the rows */
+        bh = 4 + 24 + lines * lh + 2 + 22 + 4;
+        ui_add_rect(v, UI_MX, y, UI_W - 2 * UI_MX, bh, 16, UI_C_ALERT);
+        ui_add_rect(v, UI_MX, y, 6, bh, 3, UI_C_ACCENT);
         if (sscanf(in->rows[7], "APPROVAL NEEDED (%u s left):", &left) == 1) snprintf(head, sizeof head, "承認が必要です（残り %u 秒）", left);
         else snprintf(head, sizeof head, "%s", in->rows[7]);
-        ui_add_text(v, UI_F_LISTB, UI_MX + 20, y + 6, UI_W - 2 * UI_MX - 40, 26, UI_C_WARN, UI_AL_LEFT, head);
-        snprintf(q, sizeof q, "%s%s%s", in->rows[8], in->rows[9][0] ? " " : "", in->rows[9]);
-        ui_add_wrap(v, UI_F_BODY, UI_MX + 20, y + 32, UI_W - 2 * UI_MX - 40, 40, 20, UI_C_WHITE, q);
+        ui_add_text(v, UI_F_LISTB, UI_MX + 20, y + 4, UI_W - 2 * UI_MX - 40, 24, UI_C_WARN, UI_AL_LEFT, head);
+        ui_add_wrap_chars(v, UI_F_BODY, UI_MX + 20, y + 28, qw, lines * lh, lh, UI_C_WHITE, q);
         if (strstr(in->rows[10], "A: approve")) {
-            int hx = ui_add_hint(v, UI_MX + 20, y + 72, "A", "許可", UI_C_WHITE);
-            hx = ui_add_hint(v, hx, y + 72, "B", "拒否", UI_C_WHITE);
-            ui_add_text(v, UI_F_SMALL, hx, y + 72, UI_W - UI_MX - 20 - hx, 22, UI_C_HINT, UI_AL_LEFT, "答えないと拒否になります");
-        } else ui_add_text(v, UI_F_SMALL, UI_MX + 20, y + 72, UI_W - 2 * UI_MX - 40, 22, UI_C_HINT, UI_AL_LEFT, in->rows[10]);
-        y += 104;
+            int hx = ui_add_hint(v, UI_MX + 20, y + 30 + lines * lh, "A", "許可", UI_C_WHITE);
+            hx = ui_add_hint(v, hx, y + 30 + lines * lh, "B", "拒否", UI_C_WHITE);
+            ui_add_text(v, UI_F_SMALL, hx, y + 30 + lines * lh, UI_W - UI_MX - 20 - hx, 22, UI_C_HINT, UI_AL_LEFT, "答えないと拒否になります");
+        } else ui_add_text(v, UI_F_SMALL, UI_MX + 20, y + 30 + lines * lh, UI_W - 2 * UI_MX - 40, 22, UI_C_HINT, UI_AL_LEFT, in->rows[10]);
+        y += bh + 4;
     }
 
     /* notes: the status message (5) and the G1 diagnostics (6, 11) */
     {
         static const int rows[3] = { 5, 6, 11 };
+        int nlh = approval ? 19 : 24;
         for (int k = 0; k < 3; k++) {
             const char *t = in->rows[rows[k]];
             if (!t[0]) continue;
             mgr_view_tr(t, ja, sizeof ja);
-            ui_add_rect(v, UI_MX, y + 6, 4, 12, 2, k ? UI_C_DIM : UI_C_ACCENT);
-            ui_add_text(v, k ? UI_F_SMALL : UI_F_BODY, UI_MX + 12, y, UI_W - 2 * UI_MX - 12, approval ? 22 : 24, k ? UI_C_DIM : UI_C_INK, UI_AL_LEFT, ja);
-            y += approval ? 22 : 24;
+            ui_add_rect(v, UI_MX, y + nlh / 2 - 6, 4, 12, 2, k ? UI_C_DIM : UI_C_ACCENT);
+            ui_add_text(v, k ? UI_F_SMALL : UI_F_BODY, UI_MX + 12, y, UI_W - 2 * UI_MX - 12, nlh, k ? UI_C_DIM : UI_C_INK, UI_AL_LEFT, ja);
+            y += nlh;
         }
     }
-    /* the logs: the network bring-up (15..17), later the last network line (16) and the VMUs (17) */
+    /* the logs: the network bring-up (15..17), later the last network line (16) and the VMUs (17).  Bottom-aligned in
+       the body; with a question on the screen they share one line, so that nothing reaches the status line. */
     {
-        int first = in->hb_on ? 16 : 15, ly = UI_BODY_END - (18 - first) * 18;
-        if (ly < y + 2) ly = y + 2;
-        for (int r = first; r < MGR_VIEW_ROWS; r++, ly += 18) {
-            if (!in->rows[r][0]) continue;
-            mgr_view_tr(in->rows[r], ja, sizeof ja);
-            ui_add_text(v, UI_F_SMALL, UI_MX, ly, UI_W - 2 * UI_MX, 18, r == 17 && in->hb_on ? UI_C_INK : UI_C_DIM, UI_AL_LEFT, ja);
+        int first = in->hb_on ? 16 : 15, ly;
+        if (approval) {
+            char line[3 * (MGR_UI_COLS + 4)] = "";
+            for (int r = first; r < MGR_VIEW_ROWS; r++) {
+                if (!in->rows[r][0]) continue;
+                mgr_view_tr(in->rows[r], ja, sizeof ja);
+                snprintf(line + strlen(line), sizeof line - strlen(line), "%s%s", line[0] ? "   " : "", ja);
+            }
+            ly = y > UI_BODY_END - 18 ? y : UI_BODY_END - 18;
+            ui_add_text(v, UI_F_SMALL, UI_MX, ly, UI_W - 2 * UI_MX, 18, UI_C_DIM, UI_AL_LEFT, line);
+        } else {
+            ly = UI_BODY_END - (18 - first) * 18;
+            if (ly < y + 2) ly = y + 2;
+            for (int r = first; r < MGR_VIEW_ROWS; r++, ly += 18) {
+                if (!in->rows[r][0]) continue;
+                mgr_view_tr(in->rows[r], ja, sizeof ja);
+                ui_add_text(v, UI_F_SMALL, UI_MX, ly, UI_W - 2 * UI_MX, 18, r == 17 && in->hb_on ? UI_C_INK : UI_C_DIM, UI_AL_LEFT, ja);
+            }
         }
     }
 

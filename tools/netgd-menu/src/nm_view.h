@@ -12,7 +12,8 @@
 struct nm_ui;
 
 typedef struct {
-    int top;                    /* the first list row shown (the view shows fewer rows than the core's page of 15) */
+    int top;                    /* the first list row shown (the view shows 7 rows, the grid 15) */
+    int last_cursor;            /* the cursor of the last list view: a jump of a whole page moves the window by a page */
     /* what the last view was built from (nm_view_update): the grid and the few things the grid does not show */
     int valid;
     nm_screen_t scr;
@@ -20,7 +21,7 @@ typedef struct {
     char art_folder[NM_FOLDER_MAX + 1];
 } nm_view_state_t;
 
-#define NM_VIEW_ROWS 7          /* list rows on the screen */
+#define NM_VIEW_ROWS NM_PAGE_ROWS   /* list rows on the screen = the page step of Left / Right, L / R (nm.h) */
 
 void nm_view_build(nm_view_state_t *vs, const struct nm_ui *ui, ui_view_t *v);
 /* nm_view_build only when the frame differs from the one the last view was built from (the grid, the state, the cursor,

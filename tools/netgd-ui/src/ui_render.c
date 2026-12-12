@@ -158,6 +158,14 @@ int ui_text_width(int font, const char *s)
     return (w4 + 3) / 4;
 }
 
+int ui_max_advance(int font)
+{
+    int m = 0;
+    if (font < 0 || font >= UI_F_COUNT) return 0;
+    for (uint32_t c = 0x20; c < 0x7F; c++) { int a = adv4_of(font, c); if (a > m) m = a; }
+    return (m + 3) / 4;
+}
+
 int ui_font_height(int font)
 {
     if (font < 0 || font >= UI_F_COUNT) return 0;
@@ -218,8 +226,9 @@ static int baseline_in(int fi, int y, int h)
 
 static int is_wide(uint32_t cp) { return cp >= 0x2E80; }
 
-/* the end (exclusive) of the line starting at s that fits w pixels; *next = where the next line starts */
-static const char *wrap_end(int fi, int w, const char *s, const char **next)
+/* the end (exclusive) of the line starting at s that fits w pixels; *next = where the next line starts.  chars: break
+   between any two characters (a text where every character counts, never at blanks only) */
+static const char *wrap_end(int fi, int w, const char *s, const char **next, int chars)
 {
     int w4 = 0, lim4 = w * 4;
     const char *p = s, *brk = NULL, *brk_next = NULL;
@@ -227,6 +236,12 @@ static const char *wrap_end(int fi, int w, const char *s, const char **next)
         const char *q = p;
         uint32_t cp = ui_utf8_next(&q);
         int a = adv4_of(fi, cp);
+        if (chars) {
+            if (w4 + a > lim4 && p != s) { *next = p; return p; }
+            w4 += a;
+            p = q;
+            continue;
+        }
         if (cp == ' ') { brk = p; brk_next = q; }
         else if (is_wide(cp) && p != s) { brk = p; brk_next = p; }
         if (w4 + a > lim4 && p != s) {
@@ -247,14 +262,14 @@ static const char *wrap_end(int fi, int w, const char *s, const char **next)
     return p;
 }
 
-int ui_wrap_lines(int font, int w, const char *s)
+static int wrap_lines(int font, int w, const char *s, int chars)
 {
     int n = 0;
     if (!s || font < 0 || font >= UI_F_COUNT || w <= 0) return 0;
-    while (*s == ' ') s++;
+    if (!chars) while (*s == ' ') s++;
     while (*s) {
         const char *next;
-        wrap_end(font, w, s, &next);
+        wrap_end(font, w, s, &next, chars);
         n++;
         if (next == s) break;
         s = next;
@@ -262,17 +277,29 @@ int ui_wrap_lines(int font, int w, const char *s)
     return n;
 }
 
+int ui_wrap_lines(int font, int w, const char *s) { return wrap_lines(font, w, s, 0); }
+
+int ui_el_cut(const ui_el_t *e)
+{
+    if (e->type == UI_E_TEXT) return ui_text_width(e->font, e->text) > e->w;
+    if (e->type == UI_E_WRAP) {
+        int lh = e->val > 0 ? e->val : ui_font_height(e->font);
+        return wrap_lines(e->font, e->w, e->text, e->align == UI_WRAP_CHARS) > e->h / lh;
+    }
+    return 0;
+}
+
 static uint32_t draw_wrap(uint16_t *fb, box_t clip, const ui_el_t *e)
 {
-    int lh = e->val > 0 ? e->val : ui_font_height(e->font), maxl = e->h / lh, line = 0;
+    int lh = e->val > 0 ? e->val : ui_font_height(e->font), maxl = e->h / lh, line = 0, chars = e->align == UI_WRAP_CHARS;
     const char *s = e->text;
     uint32_t px = 0;
-    while (*s == ' ') s++;
+    if (!chars) while (*s == ' ') s++;
     while (*s && line < maxl) {
         char buf[UI_TEXT_MAX];
-        const char *next, *end = wrap_end(e->font, e->w, s, &next);
+        const char *next, *end = wrap_end(e->font, e->w, s, &next, chars);
         size_t n = (size_t)(end - s);
-        int last = line == maxl - 1 && *next;
+        int last = !chars && line == maxl - 1 && *next;     /* by character: the box holds all of it, never "..." */
         if (n >= sizeof buf) n = sizeof buf - 1;
         memcpy(buf, s, n);
         buf[n] = 0;
@@ -539,6 +566,12 @@ void ui_add_wrap(ui_view_t *v, int font, int x, int y, int w, int h, int line_h,
     if (!text || !text[0]) return;
     e = ui_add(v, UI_E_WRAP, x, y, w, h);
     if (e) { e->font = (uint8_t)font; e->c0 = c; e->val = (int16_t)line_h; set_text(e, text); }
+}
+
+void ui_add_wrap_chars(ui_view_t *v, int font, int x, int y, int w, int h, int line_h, uint16_t c, const char *text)
+{
+    ui_add_wrap(v, font, x, y, w, h, line_h, c, text);
+    if (v->n && v->el[v->n - 1].type == UI_E_WRAP && text && text[0]) v->el[v->n - 1].align = UI_WRAP_CHARS;
 }
 
 void ui_add_image(ui_view_t *v, int x, int y, int w, int h, int radius, const uint16_t *px, uint32_t key)

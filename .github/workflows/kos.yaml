@@ -58,5 +58,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dreamcast-elfs
-          path: out/*.elf
+          # the screens' font atlas is rendered from Noto Sans JP: its licence (SIL OFL 1.1) goes with the binaries
+          path: |
+            out/*.elf
+            tools/netgd-ui/fonts/OFL.txt
           if-no-files-found: error

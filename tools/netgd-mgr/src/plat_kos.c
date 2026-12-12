@@ -127,6 +127,7 @@ void mgr_pc_close(int fd) { close(fd); }
    element touches, with ui_paint_line: no lock, no shared state but the back buffer inside that box. */
 
 static char s_rows[MGR_VIEW_ROWS][MGR_UI_COLS + 1];
+static char s_prompt[MGR_PROMPT_LEN];
 static int s_banner, s_banner_jp;
 static char s_big[2][24], s_small[5][MGR_UI_COLS + 1];
 static uint16_t s_fb[UI_W * UI_H] __attribute__((aligned(32)));        /* 600 KiB */
@@ -156,6 +157,8 @@ void mgr_plat_draw(int row, const char *text)
 
 int mgr_plat_rows(void) { return MGR_VIEW_ROWS; }
 
+void mgr_plat_prompt(const char *prompt) { snprintf(s_prompt, sizeof s_prompt, "%s", prompt ? prompt : ""); }
+
 void mgr_plat_banner(int on, const char *big0, const char *big1, const char *const small[5], int jp)
 {
     s_banner = on;
@@ -171,6 +174,7 @@ void mgr_plat_present(void)
     static mgr_view_in_t in;
     if (!s_ready) return;
     memcpy(in.rows, s_rows, sizeof in.rows);
+    memcpy(in.prompt, s_prompt, sizeof in.prompt);
     in.banner = s_banner;
     in.jp = s_banner_jp;
     memcpy(in.big, s_big, sizeof in.big);

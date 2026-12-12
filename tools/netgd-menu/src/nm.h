@@ -27,6 +27,9 @@
 
 #define NM_COLS         53
 #define NM_ROWS         20
+/* Left / Right, L / R move the cursor by this many games: the rows the screen shows (nm_view.h NM_VIEW_ROWS, the new look
+   shows 7).  The grid keeps its 15 list rows (nm_ui.c LIST_ROWS); a page of 15 skipped games the screen never showed (R273). */
+#define NM_PAGE_ROWS    7
 
 /* buttons: the bits nm_plat_buttons() returns */
 #define NM_BTN_UP     0x0001u

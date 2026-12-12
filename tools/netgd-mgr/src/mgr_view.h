@@ -12,6 +12,7 @@
 
 typedef struct {
     char rows[MGR_VIEW_ROWS][MGR_UI_COLS + 1];  /* as mgr_plat_draw got them (row MGR_HB_ROW: the heartbeat when hb_on) */
+    char prompt[MGR_PROMPT_LEN];                /* the waiting approval's whole question (mgr_plat_prompt; "" = none) */
     int banner, jp;                             /* the end-of-session notice is up (mgr_plat_banner) */
     char big[2][24];
     char small[5][MGR_UI_COLS + 1];

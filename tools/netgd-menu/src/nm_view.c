@@ -402,7 +402,10 @@ static void list_view(nm_view_state_t *vs, const nm_ui_t *ui, ui_view_t *v)
     if (ui->scan.state == NM_SCAN_DONE || l->count) snprintf(right, sizeof right, "%d 本%s%s", l->count, fw[0] ? "  ·  " : "", fw);
     else snprintf(right, sizeof right, "%s", fw);
     header(v, ui, NULL, right);
-    /* the rows shown: the cursor stays inside, the window moves as little as it can */
+    /* the rows shown: a page step (Left / Right, L / R) moves the window by the same page, so the next 7 games are the
+       ones shown; otherwise the cursor stays inside and the window moves as little as it can */
+    if (ui->cursor - vs->last_cursor == NM_PAGE_ROWS || vs->last_cursor - ui->cursor == NM_PAGE_ROWS) vs->top += ui->cursor - vs->last_cursor;
+    vs->last_cursor = ui->cursor;
     if (ui->cursor < vs->top) vs->top = ui->cursor;
     if (ui->cursor >= vs->top + NM_VIEW_ROWS) vs->top = ui->cursor - NM_VIEW_ROWS + 1;
     if (vs->top > l->count - NM_VIEW_ROWS) vs->top = l->count - NM_VIEW_ROWS;

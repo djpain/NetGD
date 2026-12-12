@@ -184,6 +184,9 @@ int mgr_plat_rows(void) { return 20; }
 /* the new look is drawn on the Dreamcast only; the host makes it on request (host_card.c, /api/test/shot) */
 void mgr_plat_present(void) {}
 
+char host_prompt[100];          /* the whole question (mgr_plat_prompt), for /api/test/shot */
+void mgr_plat_prompt(const char *prompt) { snprintf(host_prompt, sizeof host_prompt, "%s", prompt ? prompt : ""); }
+
 /* the end-of-session notice: "BIG:" rows 0 and 1, the small lines in rows 2..6, the rest cleared; host_banner = on */
 int host_banner, host_banner_jp;
 char host_banner_big[2][24], host_banner_small[5][64];

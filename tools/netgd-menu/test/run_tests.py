@@ -348,10 +348,11 @@ class TestListAndInfo(UiBase):
         self.assertEqual(run.head["count"], "298", run.text)         # 0000 is a named folder without an image, 0001 is the menu
         run = self.ui(img, "scan U dump")
         self.assertEqual((run.head["cursor"], run.head["top"]), ("0", "0"))      # no wrap at the top
+        # a page is the 7 rows the screen shows (NM_PAGE_ROWS, R273), not the grid's 15
         run = self.ui(img, "scan RT dump")
-        self.assertEqual((run.head["cursor"], run.head["top"]), ("15", "15"))
-        self.assertTrue(run.rows[2].startswith(">") and "0017" in run.rows[2], run.rows[2])
-        run = self.ui(img, "scan RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT RT dump")
+        self.assertEqual((run.head["cursor"], run.head["top"]), ("7", "7"))
+        self.assertTrue(run.rows[2].startswith(">") and "0009" in run.rows[2], run.rows[2])
+        run = self.ui(img, " ".join(["scan"] + ["RT"] * 43 + ["dump"]))
         self.assertEqual(run.head["cursor"], "297", run.text)                    # clamped at the end
         self.assertEqual(int(run.head["top"]), 298 - 15)
         run = self.ui(img, "scan hold:D:1000 dump")
@@ -3052,6 +3053,20 @@ class TestView(UiBase):
         finally:
             self.exe = EXE
         self.check(run, "DC TOOLBOX", "GDmenu（フォルダ 01）")
+
+    def test_paging_shows_every_game(self):
+        # Left / Right, L / R step by the rows the screen shows: paging down then up shows each game in a list row once,
+        # none is skipped (R273: a page of 15 with 7 rows on the screen never showed 7..14, 22..29, ...)
+        img = self.card({"/%02d/DISC.GDI" % n: GDI3 for n in range(2, 32)})
+        script = ["scan", "view"] + ["RT", "view"] * 5 + ["LT", "view"] * 5
+        run = self.ui(img, " ".join(script), "--slots", ",".join(str(n) for n in range(2, 32)))
+        seen = set()
+        for blk in re.findall(r"^VIEW .*\n((?:V\d\d\|.*\n)*)VEND$", run.text, re.M):
+            for line in blk.splitlines():
+                t = line.split("|", 3)[3]
+                if re.fullmatch(r"\d\d · GDI", t):
+                    seen.add(int(t[:2]))
+        self.assertEqual(seen, set(range(2, 32)), run.text[-3000:])
 
     def test_unchanged_frames_are_not_drawn_again(self):
         img = self.card(self.lib())

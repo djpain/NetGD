@@ -31,6 +31,11 @@ static int shot_write(const char *path, int hb, const mgr_req_t *rq)
             if (rq_query(rq, key, t, sizeof t) == 1) snprintf(in.rows[r], sizeof in.rows[r], "%s", t);
         }
     }
+    snprintf(in.prompt, sizeof in.prompt, "%s", host_prompt);
+    {
+        char t[sizeof in.prompt];                   /* a question the host cannot make (the longest one): given */
+        if (rq_query(rq, "prompt", t, sizeof t) == 1) snprintf(in.prompt, sizeof in.prompt, "%s", t);
+    }
     in.banner = host_banner;
     in.jp = host_banner_jp;
     for (int i = 0; i < 2; i++) snprintf(in.big[i], sizeof in.big[i], "%s", host_banner_big[i]);
@@ -243,6 +248,10 @@ void mgr_host_route(mgr_req_t *rq, mgr_resp_t *rs, int *handled)
         jw_arr(j, "texts");
         for (int i = 0; i < shot_view.n; i++)
             if (shot_view.el[i].text[0]) jw_str(j, NULL, shot_view.el[i].text);
+        jw_end(j);
+        jw_arr(j, "cut");                           /* the texts that do not show whole (ellipsis, lines past the box) */
+        for (int i = 0; i < shot_view.n; i++)
+            if (shot_view.el[i].text[0] && ui_el_cut(&shot_view.el[i])) jw_str(j, NULL, shot_view.el[i].text);
         jw_end(j);
     } else if (!strcmp(rq->seg[2], "screen")) {
         mgr_ui_render();

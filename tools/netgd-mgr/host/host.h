@@ -12,6 +12,7 @@ extern int host_banner;                 /* mgr_plat_banner is up */
 extern char host_banner_big[2][24];     /* ... its texts as given (the new look's view, /api/test/shot) */
 extern char host_banner_small[5][64];
 extern int host_banner_jp;
+extern char host_prompt[100];           /* mgr_plat_prompt (MGR_PROMPT_LEN) */
 extern int host_overflow;               /* texts drawn that are wider than the Dreamcast screen (want 0) */
 extern char host_overflow_text[96];     /* the last of them */
 extern uint32_t host_buttons;

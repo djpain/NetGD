@@ -186,6 +186,7 @@ void mgr_ui_render(void)
     memcpy(diag, u_diag, sizeof diag);
     unlock_st();
     have_prompt = mgr_approval_prompt(prompt, sizeof prompt, &left_s);
+    mgr_plat_prompt(have_prompt ? prompt : "");
     if (!have_prompt && end_banner(st, note, diag[1])) { mgr_plat_present(); return; }
     mgr_plat_banner(0, NULL, NULL, NULL, 0);
     snprintf(l, sizeof l, "%s %s  %s", MGR_TITLE, MGR_VERSION, g_mgr.mode == MODE_DCLOAD ? "(dcload)" : "(standalone)");
