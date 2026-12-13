@@ -41,8 +41,7 @@ def find_ogfput_elf():
     if env:
         return env if os.path.exists(env) else None
     cands = [os.path.join(launch.REPO_TOOLS, "netgd-ogfput", "netgd-ogfput.elf")]
-    if launch.exe_dir():
-        cands.insert(0, os.path.join(launch.exe_dir(), "netgd-ogfput.elf"))
+    cands[0:0] = launch._beside_exe("netgd-ogfput.elf")     # next to the exe, or one folder up (release zip)
     for p in cands:
         if os.path.exists(p):
             return p
