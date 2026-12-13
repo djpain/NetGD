@@ -4281,6 +4281,11 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 配布物に KallistiOS の `banner.o` が持つビルドした人の名前と PC 名が入っていた。`tools/netgd-ui/src/ui_banner.c` で置き換えた。作り直した CDI に個人の名前・パスが無いことを確かめ、Flycast で起動を確認した（NetGD が無いので「firmware not found」の画面）。実機で確かめた版との違いはこの置き換えだけで、作り直した版は実機では起動していない。
 - ci-local：OK 45 FAIL 1（`tools-netgd-fwupd`、DreamSDK の python と `TMPDIR=/tmp` の組み合わせ。`TMPDIR` を `C:/` にして再実行すると 1001 checks 通過）。
 
+### R284 公開版の DC-Toolbox.cdi を実機で起動（2026-12-13、利用者）
+
+- Release `v2026.12.13` の `DC-Toolbox.cdi`（sha256 `7d1fd40e…`）を SD のフォルダ `02` に入れ、利用者が「起動した」と確認した。Release の説明をそう直した。
+- 公開した `netgd-firmware.zip` のファイルそのものは実機に書いていない（未確認のまま）。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
