@@ -765,18 +765,27 @@ def put(client, local, remote, overwrite=False, force=False, progress=None, on_a
     return client.put_file(local, target, overwrite, force, progress, on_approval)
 
 
-def get(client, remote, local=None, progress=None):
+def get(client, remote, local=None, progress=None, overwrite=False):
     """Download an SD file.  local: a file path, a folder, or None (current folder).  Returns the local path.
-    A partial download is removed."""
+    A partial download is removed.  An existing PC file is replaced only with overwrite (else cl.Exists, nothing
+    downloaded), as `put` / `mv` / `vmu push` refuse to replace without --overwrite."""
     remote = paths.norm_path(remote)
     name = paths.split(remote)[1]
     if local is None:
         local = name
     elif os.path.isdir(local):
         local = os.path.join(local, name)
+
+    def refuse():
+        if os.path.isdir(local):
+            raise cl.Conflict(local, code="is_a_dir", body={"path": local})
+        if not overwrite and os.path.lexists(local):
+            raise cl.Exists(local, code="exists", body={"path": local})
+    refuse()
     tmp = local + ".part"
     try:
         client.get_file(remote, tmp, progress)
+        refuse()                                # made while the file came
         os.replace(tmp, local)
     finally:
         if os.path.exists(tmp):

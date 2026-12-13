@@ -52,7 +52,7 @@ py -3 -m netgd info
 | `install-mgr [netgd-mgr.cdi] [--slot auto\|N \| --name 名前]` | **netgd-mgr 自身を SD に入れる**：CDI を送り（`send` と同じ。既にあれば送らない）、そのフォルダに自身の目印 `NETGD-MGR.TAG` を付ける（**Dreamcast で A**）。CDI の既定は `NETGD_MGR_CDI`、無ければ `tools/netgd-mgr/netgd-mgr.cdi`。下の「netgd-mgr を SD に入れる」 |
 | `install-mgr --untag /NN` | そのフォルダの目印を外す（Dreamcast で A）。外すと普通のフォルダとして消せる |
 | `ls [PATH] [-l]` | 一覧（`-l`：大きさ、日時、イメージの状態 complete/partial/other、保護） |
-| `get REMOTE [LOCAL]` | SD から取得（範囲ごとに CRC を確かめる） |
+| `get REMOTE [LOCAL] [--overwrite]` | SD から取得（範囲ごとに CRC を確かめる）。PC に同じ名前のファイルがあると断る（置き換えるなら `--overwrite`） |
 | `put LOCAL REMOTE [--overwrite]` | SD へ書く（`~NGTMP.$$$` に書いてから名前を変える。範囲ごとに CRC、切れても再送） |
 | `rm PATH [-r] [-y]` | 削除（確認あり。64 ファイルを超える再帰削除は Dreamcast で A） |
 | `mv SRC DST [--overwrite]` | 名前変更・移動 |

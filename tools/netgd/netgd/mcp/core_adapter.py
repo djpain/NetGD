@@ -139,7 +139,7 @@ class CoreBackend(object):
     @_guarded
     def sd_get(self, path, local_path, progress: Progress = None):
         from netgd import ops
-        out = ops.get(self.c, path, local_path, progress)
+        out = ops.get(self.c, path, local_path, progress, overwrite=True)   # tools.sd_get checked overwrite (_pc_out)
         return {"path": path, "local_path": out, "bytes": os.path.getsize(out)}
 
     @_guarded

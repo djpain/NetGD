@@ -190,6 +190,15 @@ class FileOpsTest(DcTest):
         with open(out, "rb") as f:
             self.assertEqual(f.read(), pattern(7000, 4))
         self.assertFalse(os.path.exists(out + ".part"))
+        with open(out, "wb") as f:                          # an existing PC file: refused unless overwrite
+            f.write(b"mine")
+        with self.assertRaises(cl.Exists):
+            ops.get(self.c, "/DOCS/hello.bin", self.tmp)
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), b"mine")
+        self.assertEqual(ops.get(self.c, "/DOCS/hello.bin", self.tmp, overwrite=True), out)
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), pattern(7000, 4))
         with self.assertRaises(cl.NotFound):
             ops.get(self.c, "/DOCS/none.bin", self.path("none.bin"))
         self.assertFalse(os.path.exists(self.path("none.bin")))

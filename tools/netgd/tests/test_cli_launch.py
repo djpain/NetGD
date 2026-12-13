@@ -75,6 +75,16 @@ class CliTest(DcTest):
         self.assertEqual(self.run_cli("get", "/DOCS/f2.txt", dst)[0], 0)
         with open(dst, "rb") as f:
             self.assertEqual(f.read(), b"hello netgd")
+        with open(dst, "wb") as f:                                         # a PC file of the same name stays
+            f.write(b"mine")
+        code, out, err = self.run_cli("get", "/DOCS/f2.txt", dst)
+        self.assertEqual(code, 1)
+        self.assertIn("既にあります", err)
+        with open(dst, "rb") as f:
+            self.assertEqual(f.read(), b"mine")
+        self.assertEqual(self.run_cli("get", "/DOCS/f2.txt", dst, "--overwrite")[0], 0)
+        with open(dst, "rb") as f:
+            self.assertEqual(f.read(), b"hello netgd")
         code, out, _ = self.run_cli("rm", "-r", "/DOCS", inp="")        # no answer (stdin closed) is a no
         self.assertEqual(code, 3)
         self.assertEqual(self.run_cli("end")[0], 0)                      # after `end`, `arm` starts the session again

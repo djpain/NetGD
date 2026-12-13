@@ -100,6 +100,7 @@ py -3 -m netgd send D:\games\mygame\game.gdi            # 空いている番号�
 py -3 -m netgd send D:\games\mygame\game.gdi --slot 12  # 12 番のフォルダへ / into folder 12
 py -3 -m netgd send D:\games\mygame\game.cdi --name SHMUP/MYGAME --title "My Game"
 py -3 -m netgd get /02/game.gdi C:\temp\game.gdi         # SD から取り出す / fetch from the SD card
+py -3 -m netgd get /02/game.gdi C:\temp\game.gdi --overwrite   # PC の同じ名前のファイルを置き換える / replace the PC file
 py -3 -m netgd put notes.txt /02/notes.txt               # 普通のファイルを書く / write an ordinary file
 py -3 -m netgd verify /02                                # 送ったフォルダを確かめる / check a sent folder
 ```

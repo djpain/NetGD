@@ -596,7 +596,7 @@ py -3 -m netgd.gui</code></pre>
 <p class="en" lang="en">Put <code>py -3 -m netgd</code> in front of each. <code>C:\work</code> and <code>C:\games</code> are examples; use your own folders. Paths on the SD card start with <code>/</code> and use ASCII characters only.</p>
 <table>
 <tr><th>やりたいこと<span class="en" lang="en">Task</span></th><th>コマンドの例<span class="en" lang="en">Example command</span></th></tr>
-<tr><td>SD から PC へ取り出す<span class="en" lang="en">Copy from SD to PC</span></td><td><code>get /02/name.txt C:\work\name.txt</code></td></tr>
+<tr><td>SD から PC へ取り出す<span class="en" lang="en">Copy from SD to PC</span></td><td><code>get /02/name.txt C:\work\name.txt</code>（PC の同じ名前のファイルを置き換えるときは <code>--overwrite</code>）<span class="en" lang="en">Add <code>--overwrite</code> to replace a PC file of the same name</span></td></tr>
 <tr><td>PC から SD へ書く<span class="en" lang="en">Copy from PC to SD</span></td><td><code>put C:\work\memo.txt /memo.txt</code>（同じ名前を上書きするときは <code>--overwrite</code>）<span class="en" lang="en">Add <code>--overwrite</code> to replace a file of the same name</span></td></tr>
 <tr><td>ゲームイメージを送る<span class="en" lang="en">Send a game image</span></td><td><code>send C:\games\sample.gdi</code>（止まったら同じコマンドで続きから）<span class="en" lang="en">If it stops, the same command resumes</span></td></tr>
 <tr><td>終了する<span class="en" lang="en">End the session</span></td><td><code>end</code></td></tr>

@@ -194,7 +194,7 @@ def cmd_ls(c):
 
 
 def cmd_get(c):
-    local = ops.get(c.client, c.a.remote, c.a.local, progress=c.progress())
+    local = ops.get(c.client, c.a.remote, c.a.local, progress=c.progress(), overwrite=c.a.overwrite)
     c.p(t("get_done", local=local, size=human(os.path.getsize(local))))
     return EXIT_OK
 
@@ -454,6 +454,7 @@ def build_parser():
     p = sub.add_parser("get", help="download an SD file")
     p.add_argument("remote")
     p.add_argument("local", nargs="?")
+    p.add_argument("--overwrite", action="store_true", help="replace a PC file of the same name")
     p.set_defaults(func=cmd_get)
 
     p = sub.add_parser("put", help="upload a file to the SD card")
