@@ -12,6 +12,8 @@
 #include "crc32.h"
 #include "ff.h"
 #include "vmucore.h"
+#include "ui_tr.h"
+#include "ui.h"
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -149,6 +151,16 @@ static void t_head(void)
     strcpy(h, "GET /api/sd/ls?path=%zz HTTP/1.1\r\n");
     CHECK(mgr_parse_head(h, &rq) == 0 && rq_query(&rq, "path", v, sizeof v) == -1);
     strcpy(h, "GET /api/x HTTP/1.1\r\nContent-Length: 12a\r\n");
+    CHECK(mgr_parse_head(h, &rq) == 400);
+    strcpy(h, "PUT /api/x HTTP/1.1\r\nContent-Length: 00000000000000000000000000000005 \r\n");
+    CHECK(mgr_parse_head(h, &rq) == 0 && rq.has_len && rq.clen == 5);     /* not cut to its first digits */
+    strcpy(h, "PUT /api/x HTTP/1.1\r\nContent-Length: 5\r\nContent-Length: 7\r\n");
+    CHECK(mgr_parse_head(h, &rq) == 400);                                 /* two lengths that differ */
+    strcpy(h, "PUT /api/x HTTP/1.1\r\nContent-Length: 5\r\ncontent-length: 5\r\n");
+    CHECK(mgr_parse_head(h, &rq) == 0 && rq.clen == 5);
+    strcpy(h, "PUT /api/x HTTP/1.1\r\nContent-Length: 4294967296\r\n");
+    CHECK(mgr_parse_head(h, &rq) == 413);
+    strcpy(h, "PUT /api/x HTTP/1.1\r\nContent-Length:  \r\n");
     CHECK(mgr_parse_head(h, &rq) == 400);
     strcpy(h, "GARBAGE\r\n");
     CHECK(mgr_parse_head(h, &rq) != 0);
@@ -1316,8 +1328,58 @@ static void t_back_pad(void)
     CHECK(strlen("dcload: 'netgd end --exit' on the PC ends it") <= MGR_UI_COLS);
 }
 
+/* a Japanese text cut by a too-small buffer ends on a whole character (netgd-ui ui_tr.c), never inside one */
+static int utf8_whole(const char *s)
+{
+    while (*s) {
+        unsigned char c = (unsigned char)*s;
+        int n = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+        if (n < 0) return 0;
+        s++;
+        for (int i = 0; i < n; i++, s++)
+            if (((unsigned char)*s & 0xC0) != 0x80) return 0;
+    }
+    return 1;
+}
+
+static void t_tr_cut(void)
+{
+    static const ui_tr_t tab[] = {
+        { "Hello", "\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF" },        /* 5 x 3 bytes */
+        { "File *", "\xE3\x83\x95\xE3\x82\xA1\xE3\x82\xA4\xE3\x83\xAB *" },
+        { "ab", "\xE3\x81\x82" },
+    };
+    char out[64];
+    int lang = ui_lang;
+    ui_lang = UI_LANG_JA;
+    for (size_t on = 1; on <= 17; on++) {
+        ui_tr_one(tab, 3, "Hello", out, on);
+        CHECK(utf8_whole(out) && strlen(out) < on && strlen(out) == (on - 1) / 3 * 3);
+        ui_tr_one(tab, 3, "File \xE5\x90\x8D", out, on);                     /* a captured part cut too */
+        CHECK(utf8_whole(out) && strlen(out) < on);
+        ui_tr_line(tab, 3, "Hello  Hello", out, on);
+        CHECK(utf8_whole(out) && strlen(out) < on);
+        ui_tr_replace(tab, 3, "abababab", out, on);
+        CHECK(utf8_whole(out) && strlen(out) < on && strlen(out) % 3 == 0);
+        ui_trim("  \xE3\x81\x82\xE3\x81\x84\xE3\x81\x86  ", out, on);
+        CHECK(utf8_whole(out) && strlen(out) < on);
+    }
+    ui_tr_one(tab, 3, "Hello", out, sizeof out);
+    CHECK(!strcmp(out, tab[0].ja));
+    {   /* a text cut inside its last character before it reaches the view: that character goes (no U+FFFD box) */
+        static ui_view_t v;
+        ui_view_begin(&v, 0);
+        ui_add_text(&v, 0, 0, 0, 100, 20, 0, 0, "ab\xE3\x81\x82\xE3\x81");
+        ui_add_text(&v, 0, 0, 0, 100, 20, 0, 0, "ab\xE3\x81\x82");
+        ui_add_text(&v, 0, 0, 0, 100, 20, 0, 0, "\xF0\x9F\x98");
+        CHECK(v.n == 3 && !strcmp(v.el[0].text, "ab\xE3\x81\x82") && !strcmp(v.el[1].text, "ab\xE3\x81\x82") && !v.el[2].text[0]);
+    }
+    ui_lang = lang;
+}
+
 int main(int argc, char **argv)
 {
+    t_tr_cut();
     t_crc_slices();
     t_crc_combine();
     t_crc_combine_random();
