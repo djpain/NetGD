@@ -463,7 +463,13 @@ class NetgdClient(object):
             want = self.range_bytes if length is None else min(self.range_bytes, length - done)
             if want <= 0 and length is not None:
                 break
-            data, size = self.read_range(path, pos, want)
+            data, now = self.read_range(path, pos, want)
+            # the file must not change size under a download, nor answer nothing before its end: either would
+            # leave a short copy that looks finished
+            if (size is not None and now != size) or (not data and pos < now and length is None):
+                raise ProtocolError("GET %s: the file changed or ended early during the download (%d of %d bytes)"
+                                    % (path, pos, now))
+            size = now
             out.write(data)
             done += len(data)
             pos += len(data)
