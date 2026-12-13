@@ -606,6 +606,19 @@ class HttpTest(unittest.TestCase):
         self.assertEqual((st, b["session"]["state"]), (200, "armed"))
         self.assertEqual(self.s.req("GET", "/api/sd/stat?path=/20")[0], 200)
 
+    def test_09b_arm_without_info(self):
+        # an ARM whose INFO does not answer: the error says so (it printed an uninitialised INFO's why before)
+        self.assertEqual(self.s.req("POST", "/api/session/arm")[0], 200)
+        self.assertEqual(self.s.req("POST", "/api/test/lose_arm")[1]["state"], "lost")
+        self.s.req("POST", "/api/test/sim?refuse_arm=1&info_fail_unarmed=1")
+        try:
+            st, b = self.s.req("POST", "/api/session/arm")
+            self.assertEqual((st, b["error"], b["why"]), (503, "arm_failed", "no_info"), b)
+        finally:
+            self.s.req("POST", "/api/test/sim?refuse_arm=0&info_fail_unarmed=0")
+        st, b = self.s.req("POST", "/api/session/arm")
+        self.assertEqual((st, b["session"]["state"]), (200, "armed"), b)
+
     def test_10_vmu(self):
         st, ev = self.s.req("GET", "/api/events")
         seq = ev["seq"]

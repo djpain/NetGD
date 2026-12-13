@@ -391,7 +391,8 @@ int mgr_session_arm(mgr_resp_t *rs)
         return -1;
     }
     armed = fw_sdw_arm(MGR_ARM_TIMEOUT_S, &sense) == 0;
-    if (fw_sdw_info(&in) != 0 || !(in.flags & FW_SDW_INFO_ARMED)) {
+    if (fw_sdw_info(&in) != 0) return arm_fail(rs, armed, "no_info", "NetGD does not answer INFO after ARM");
+    if (!(in.flags & FW_SDW_INFO_ARMED)) {
         char w[32];
         snprintf(w, sizeof w, "why=%u", (unsigned)in.why);
         /* not armed: device 1 is never touched */
