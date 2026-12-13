@@ -436,6 +436,15 @@ def make_variants(outdir, small=False, force=False, only=None):
     return manifest
 
 
+def _nested(a, b):
+    """a contains b or b contains a.  Paths on different drives (Windows) never do: os.path.commonpath raises
+    ValueError for them."""
+    try:
+        return os.path.commonpath([a, b]) in (a, b)
+    except ValueError:
+        return False
+
+
 def make_card(outdir, menu=None, dcload=None, small=False, force=False):
     if os.path.exists(outdir) and os.listdir(outdir) and not force:
         raise SystemExit('error: %s is not empty (use --force to write into it)' % outdir)
@@ -457,7 +466,7 @@ def make_card(outdir, menu=None, dcload=None, small=False, force=False):
         src, dst = os.path.normcase(os.path.realpath(menu)), os.path.normcase(os.path.realpath(d01))
         if src == dst:
             pass        # --menu OUTDIR/01: the menu is in place already (it used to be deleted before the copy)
-        elif os.path.commonpath([src, dst]) in (src, dst):
+        elif _nested(src, dst):
             raise SystemExit('error: --menu %s and %s contain one another' % (menu, d01))
         else:
             if os.path.exists(d01):

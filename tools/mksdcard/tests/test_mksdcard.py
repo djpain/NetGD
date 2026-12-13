@@ -272,6 +272,43 @@ class CardTests(unittest.TestCase):
             self.assertNotEqual(rc, 0)
             self.assertEqual(open(os.path.join(out, '01', 'disc.gdi')).read(), 'menu')
 
+    def test_menu_on_another_drive(self):
+        """--menu on another drive than the output: os.path.commonpath raised ValueError (Windows) instead of copying"""
+        from unittest import mock
+        if os.name == 'nt':
+            self.assertFalse(m._nested('C:\\menu', 'H:\\card\\01'))
+        top = os.path.abspath(os.sep + 'card')
+        self.assertTrue(m._nested(top, os.path.join(top, '01')))
+        self.assertFalse(m._nested(top, os.path.abspath(os.sep + 'menu')))
+        with tempfile.TemporaryDirectory() as t:
+            menu, out = os.path.join(t, 'menu'), os.path.join(t, 'card')
+            os.makedirs(menu)
+            open(os.path.join(menu, 'disc.gdi'), 'w').write('menu')
+            # what Windows' commonpath does for two drives, on any host
+            with mock.patch.object(m.os.path, 'commonpath', side_effect=ValueError("Paths don't have the same drive")):
+                rc, _ = run([out, '--small', '--menu', menu])
+            self.assertEqual(rc, 0)
+            self.assertEqual(open(os.path.join(out, '01', 'disc.gdi')).read(), 'menu')
+
+    @unittest.skipUnless(os.name == 'nt', 'drive letters')
+    def test_menu_on_another_drive_real(self):
+        """the same with a real second drive (the temp folder's and this file's drive), when they differ"""
+        here_drive = os.path.splitdrive(HERE)[0].upper()
+        with tempfile.TemporaryDirectory() as t:
+            if os.path.splitdrive(os.path.realpath(t))[0].upper() == here_drive:
+                self.skipTest('the temp folder is on the same drive')
+            menu = os.path.join(t, 'menu')
+            os.makedirs(menu)
+            open(os.path.join(menu, 'disc.gdi'), 'w').write('menu')
+            out = tempfile.mkdtemp(dir=os.path.join(HERE, '..'), prefix='~card')
+            try:
+                rc, _ = run([out, '--small', '--force', '--menu', menu])
+                self.assertEqual(rc, 0)
+                self.assertEqual(open(os.path.join(out, '01', 'disc.gdi')).read(), 'menu')
+            finally:
+                import shutil
+                shutil.rmtree(out, ignore_errors=True)
+
 
 class VariantTests(unittest.TestCase):
     """--set variants: 08 / 09 (GDI) and 10 (CDI with a Mode 1 data track, R137 g)."""
