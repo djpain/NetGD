@@ -587,6 +587,31 @@ class VmulTest(VmulBase):
         self.assertEqual(b["last_file"], "A1_00102.BIN")
         self.close(s)
 
+    def test_12b_held_dpad_repeats(self):
+        """UP / DOWN held on the list moves the cursor again and again (as netgd-menu's list: after 300 ms, then every
+        80 ms); one press moves it once; LEFT / RIGHT (pages) do not repeat"""
+        files = {"A1_%05u.BIN" % n: b"x" for n in range(1, 31)}
+        c = self.card(extra={"NETGD/VMU": files})
+        s = c.start()
+        s.req("POST", "/api/test/vmu?slot=a1")
+        b = self.open_list(s)
+        self.assertEqual(b["cursor"], 0)
+        b = self.key(s, "DOWN")
+        self.assertEqual(b["cursor"], 1)
+        b = self.hold(s, "DOWN", ms=200)            # shorter than the delay: one step
+        self.assertEqual(b["cursor"], 2)
+        b = self.hold(s, "DOWN", ms=1000)           # 1 + (1000 - 300) / 80 steps or so
+        self.assertGreaterEqual(b["cursor"], 2 + 8, b["cursor"])
+        self.assertLessEqual(b["cursor"], 2 + 11, b["cursor"])
+        top = b["cursor"]
+        b = self.hold(s, "UP", ms=1000)
+        self.assertLessEqual(b["cursor"], top - 8, b["cursor"])
+        b = self.hold(s, "RIGHT", ms=1000)
+        here = b["cursor"]
+        b = self.key(s, "LEFT")
+        self.assertEqual(b["cursor"], max(0, here - 9))
+        self.close(s)
+
     def test_14_translation_table_order(self):
         # every entry of the screen's table is the one picked for its own text (no earlier pattern takes it)
         c = self.card()

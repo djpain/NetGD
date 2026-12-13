@@ -70,6 +70,7 @@ static struct {
     uint32_t hold_since, hold_ms, hold_btn;
     int holding;                                /* hold_since is set (it may be 0: the clock reads 0 too) */
     int need_release, fired;
+    uint32_t rep_btn, rep_next;                 /* UP / DOWN pressed on a list, held: moves again at rep_next */
     /* the SD session */
     int armed_here, from_idle, wrote, dirty;
     uint32_t last_ka, last_poll, last_frame, last_draw;
@@ -1122,6 +1123,22 @@ void mgr_vmul_pad(uint32_t pad, uint32_t buttons, uint32_t now)
             V.fired = 0;
         }
         if (V.hold_btn == 0) V.hold_btn = MGR_BTN_A;
+    }
+    /* auto-repeat (as netgd-menu's list, nm_input.c): UP or DOWN alone, pressed on a list and still held, moves again
+       after MGR_VMUL_REPEAT_DELAY_MS and then every MGR_VMUL_REPEAT_PERIOD_MS.  Only the press that started on the list
+       counts: a button held into it from another screen does not run */
+    {
+        uint32_t dir = lev;
+        int list = st == VL_LIST || st == VL_TARGET;
+        if (!list || (dir != MGR_BTN_UP && dir != MGR_BTN_DOWN)) {
+            V.rep_btn = 0;
+        } else if (press & dir) {
+            V.rep_btn = dir;
+            V.rep_next = now + MGR_VMUL_REPEAT_DELAY_MS;
+        } else if (V.rep_btn == dir && (int32_t)(now - V.rep_next) >= 0) {
+            V.rep_next = now + MGR_VMUL_REPEAT_PERIOD_MS;
+            press |= dir;
+        }
     }
     if (press & MGR_BTN_B) press_b();
     else if (press & MGR_BTN_A) press_a();

@@ -198,6 +198,8 @@ static int self_under(const char *p)          /* one of them is p or inside it *
 
 void mgr_guard_set_busy_folder(const char *norm) { snprintf(g_busy_folder, sizeof g_busy_folder, "%s", norm ? norm : ""); }
 int mgr_guard_in_busy_folder(const char *norm) { return g_busy_folder[0] && mgr_path_under(norm, g_busy_folder); }
+/* the image job's folder is norm or inside it: a delete / rename of norm would take the files the job writes by sector */
+int mgr_guard_holds_busy_folder(const char *norm) { return g_busy_folder[0] && mgr_path_under(g_busy_folder, norm); }
 int mgr_guard_busy_folder_set(void) { return g_busy_folder[0] != 0; }
 
 /* is `p` (normalized) one of the things G2..G5 keep? reason or NULL */

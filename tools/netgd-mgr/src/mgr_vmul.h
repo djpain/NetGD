@@ -28,6 +28,8 @@
 #define MGR_VMUL_WARN      100          /* more than this: the list says so */
 #define MGR_VMUL_HOLD_MS   2000u        /* A (or X) held this long confirms a VMU write */
 #define MGR_VMUL_LIST_ROWS 9            /* rows 2..10 */
+#define MGR_VMUL_REPEAT_DELAY_MS  300u  /* UP / DOWN held on a list: again after this (netgd-menu NM_REPEAT_DELAY_MS) */
+#define MGR_VMUL_REPEAT_PERIOD_MS 80u   /* ... and then every this (NM_REPEAT_PERIOD_MS) */
 #define MGR_VMUL_SEQ_MAX   99999u
 
 /* the screens (row 0: "VMU BACKUP: <name>") */

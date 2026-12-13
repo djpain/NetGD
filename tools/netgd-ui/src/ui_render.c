@@ -547,6 +547,14 @@ static void set_text(ui_el_t *e, const char *t)
     if (n >= sizeof e->text) {                          /* never cut inside a UTF-8 sequence */
         n = sizeof e->text - 1;
         while (n && ((unsigned char)t[n] & 0xC0) == 0x80) n--;
+    } else if (n) {
+        /* a text an earlier buffer cut inside its last character (a long translation): that character goes, instead of
+           a U+FFFD box at the end */
+        size_t k = n;
+        unsigned char c;
+        while (k && n - k < 3 && ((unsigned char)t[k - 1] & 0xC0) == 0x80) k--;
+        c = k ? (unsigned char)t[k - 1] : 0;
+        if (c >= 0xC0 && n - (k - 1) < (size_t)((c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4)) n = k - 1;
     }
     memcpy(e->text, t ? t : "", n);
     e->text[n] = 0;
