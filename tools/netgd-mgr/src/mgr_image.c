@@ -468,7 +468,13 @@ void api_image_begin(mgr_req_t *rq, mgr_resp_t *rs)
         fail("stopped", mgr_session_card_error() ? "card_error" : "rearm_needed", "SD card error or session lost while preparing the image");
         goto out;
     }
-    mgr_session_refused_base(&im.refused_base);
+    if (mgr_session_refused_base(&im.refused_base) != 0) {
+        /* no base: the commit's refused compare would use a stale one (the last job's, or 0) */
+        mgr_session_lost("io");
+        jw_str(rs_err(rs, 409, "rearm_needed", "NetGD does not answer INFO; POST /api/session/arm, then resume"), "reason", "io");
+        fail("stopped", "rearm_needed", "NetGD does not answer INFO");
+        goto out;
+    }
     mgr_guard_set_busy_folder(im.folder);
     progress();
     if (im.next >= im.m.nfiles) set_state("written");
