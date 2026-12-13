@@ -277,6 +277,7 @@ void mgr_guard_detect_mounted(char *out, size_t n, const char **how);
 /* the folder of an active image job (modifications inside: 409 busy); "" none */
 void mgr_guard_set_busy_folder(const char *norm);
 int mgr_guard_in_busy_folder(const char *norm);
+int mgr_guard_holds_busy_folder(const char *norm);  /* the image job's folder is norm or below it */
 int mgr_guard_busy_folder_set(void);            /* 1 while an image job has a folder */
 
 /* ------------------------------------------------------------------ SD routes (mgr_sd.c, mgr_image.c) */

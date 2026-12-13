@@ -515,6 +515,29 @@ class HttpTest(unittest.TestCase):
         st, j = self.s.req("POST", "/api/sd/image", {"manifest": manifest("23", bad, "disc.cue", "cue")})
         self.assertEqual((st, j["error"]), (422, "bad_manifest"))
 
+    def test_05d_parent_of_a_busy_image_folder(self):
+        """an image job writes its files by sector: a folder that HOLDS its folder may not be deleted or renamed while
+        the job takes data (the freed clusters would be written by the next range), only the job's own folder was
+        refused before"""
+        files = [("disc.gdi", b"2\n"), ("track01.bin", pattern(300000, 3))]
+        jid, j = self._send_image("24/sub", files, "disc.gdi", stop_after=1)
+        self.assertEqual(j["state"], "transfer", j)
+        st, j2 = self.s.req("DELETE", "/api/sd/file?path=/24&recursive=1")
+        self.assertEqual((st, j2.get("error")), (409, "busy"), j2)
+        st, j2 = self.s.req("POST", "/api/sd/rename", {"from": "/24", "to": "/24x"})
+        self.assertEqual((st, j2.get("error")), (409, "busy"), j2)
+        st, j2 = self.s.req("DELETE", "/api/sd/file?path=/24/sub/track01.bin")
+        self.assertEqual((st, j2.get("error")), (409, "busy"), j2)
+        # the job's files are untouched: stopped and resumed, it finishes and verifies
+        st, j2 = self.s.req("DELETE", "/api/jobs/" + jid)
+        self.assertEqual(j2["state"], "stopped")
+        jid, j = self._send_image("24/sub", files, "disc.gdi")
+        self.assertTrue(j["resumed"])
+        self.assertEqual(j["state"], "complete", j)
+        self.assertTrue(j["result"]["verified"])
+        st, j2 = self.s.req("DELETE", "/api/sd/file?path=/24&recursive=1")
+        self.assertEqual(st, 200, j2)
+
     def test_06_image_pc_and_resume(self):
         a, b = pattern(500000, 5), pattern(200000, 6)
         os.makedirs(os.path.join(self.pc, "g"), exist_ok=True)

@@ -139,7 +139,9 @@ int sd_guard(mgr_resp_t *rs, const char *norm, int op, int force, int *needs_cfg
         if (!force) { jw_str(rs_err(rs, 403, "readonly", "GDEMU config files need force=1 and the DC's A"), "path", norm); return -1; }
         if (needs_cfg_approval) *needs_cfg_approval = 1;
     }
-    if (mgr_guard_in_busy_folder(norm)) {
+    /* a remove (delete, the source of a rename) of a folder that HOLDS the job's folder too: the job writes its files
+       by sector, the next range would land in freed clusters */
+    if (mgr_guard_in_busy_folder(norm) || (op == GUARD_REMOVE && mgr_guard_holds_busy_folder(norm))) {
         rs_err(rs, 409, "busy", "an image job is writing this folder");
         return -1;
     }
