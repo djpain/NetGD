@@ -1,7 +1,7 @@
 # 導入方法 / Installation
 
-NetGD を GDEMU 6.0 に入れるまでの手順です。ビットストリームとファームウェアは**自分でビルド**します（配布はしません）。
-How to get NetGD onto a GDEMU 6.0. You **build the bitstream and the firmware yourself**; nothing is distributed.
+NetGD を GDEMU 6.0 に入れるまでの手順です。ビルド済みのファイルは [Releases](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest) にあります。`netgd-firmware.zip` と `netgd-sd.zip` を使う場合は §3 と §4 を飛ばせます。
+How to get NetGD onto a GDEMU 6.0. Prebuilt files are on [Releases](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest); with `netgd-firmware.zip` and `netgd-sd.zip` you can skip §3 and §4.
 
 関連 / See also: [使い方 / Usage](usage.md) ・ [パソコンソフト / PC software](pc-software.md) ・ [README](../../README.md)
 
@@ -11,12 +11,12 @@ How to get NetGD onto a GDEMU 6.0. You **build the bitstream and the firmware yo
 > **NetGD を入れると、基板の純正ファームウェアは消えます。二度と元に戻せません。**
 > GDEMU 6.0 のマイコン（ATSAM3U2E）は、純正ファームウェアが「ロック」をかけているため、そのままでは書き込めません。書き込むには、先にマイコンを **ERASE（全消去）** します。ERASE は純正ファームウェアを含むフラッシュ全体を消し、純正ファームウェアは吸い出せないので復元できません。
 > 壊れても構わない基板だけで試してください。予備の基板を 1 枚持つことをおすすめします。
-> 純正ファームウェア、ゲームのダンプ、BIOS、IP.BIN、FPGA ビットストリームのバイト列は、このプロジェクトでは配布していません。ここでも、ほかの場所でも、配布元を案内することはありません。
+> 純正ファームウェア、ゲームのダンプ、BIOS は、このプロジェクトでは配布していません。ここでも、ほかの場所でも、配布元を案内することはありません。
 >
 > **Installing NetGD erases the board's stock firmware, and it can never be restored.**
 > The GDEMU 6.0's microcontroller (ATSAM3U2E) is locked by the stock firmware, so it cannot be written as it is. To write it you first **ERASE** the chip. ERASE wipes the whole flash including the stock firmware, and the stock firmware cannot be dumped, so it cannot be brought back.
 > Only try this on a board you can afford to lose; a spare board is a good idea.
-> Stock firmware, game dumps, BIOS, IP.BIN and FPGA bitstream bytes are not distributed by this project, and this guide does not point you to any source for them.
+> Stock firmware, game dumps and BIOS are not distributed by this project, and this guide does not point you to any source for them.
 
 NetGD は **ホームブリュー（自作ソフト）向け**の実験的なソフトウェアです。実機での確認は GDEMU 6.0 で行っています（詳しい状態は [README の「状況」](../../README.md#状況--status)）。
 NetGD is experimental software **for homebrew**. It has been verified on a GDEMU 6.0 (current state: see "Status" in the [README](../../README.md#状況--status)).

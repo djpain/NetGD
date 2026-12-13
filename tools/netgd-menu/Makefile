@@ -54,7 +54,7 @@ MENU_OBJS = $(addprefix $(OBJDIR)/, nm_text.o nm_slot.o nm_cfgparse.o nm_ipbin.o
               nm_tools.o tools_kos.o tools_embed.o nm_view.o view_kos.o)
 # the new look (docs/design/ui-a.md): the renderer and font atlas shared with netgd-mgr (../netgd-ui/src)
 UI = ../netgd-ui/src
-UI_OBJS = $(addprefix $(OBJDIR)/ui_, ui_render.o ui_tr.o ui_font_data.o)
+UI_OBJS = $(addprefix $(OBJDIR)/ui_, ui_render.o ui_tr.o ui_font_data.o ui_banner.o)
 RECV_OBJS = $(addprefix $(OBJDIR)/recv_, crc32.o manifest.o diskio.o ngblk.o ngfs.o fwctl.o recv_core.o dev_kos.o fwxfer_kos.o)
 FATFS_OBJS = $(addprefix $(OBJDIR)/ff_, ff.o ffunicode.o ffsystem.o)
 OBJS = $(MENU_OBJS) $(UI_OBJS) $(RECV_OBJS) $(FATFS_OBJS) $(FIX_OBJS)

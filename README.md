@@ -13,11 +13,11 @@ It is developed **for homebrew**: running your own disc images, GDmenu, dcload-i
 > [!WARNING]
 > **実験的なソフトウェアです。** GDEMU 6.0（ATSAM3U2E + EP2C5）では、電源投入から GDmenu、GDI / CDI イメージ、CD 音声、dcload-ip、市販ゲームの起動、ボタンでのディスク切替、`GDEMU.ini` まで実機（Dreamcast + GDEMU 6.0）で動いています（2026-12-03）。読み込みの速さは純正とほぼ同じ（大きな読みの平均で約 97 %。測り方は同じではありません）ですが、できないことも多くあります（下の「状況」）。
 > **書き込むと純正ファームウェアは消えます。** 純正ファームは吸い出せないので、元に戻す方法はありません。壊れても構わない基板以外には書き込まないでください。
-> 純正ファームウェア、ゲームのダンプ、BIOS、IP.BIN、FPGA ビットストリームのバイト列は、このリポジトリにも issue にも載せないでください（配布しません）。
+> 純正ファームウェア、ゲームのダンプ、BIOS のバイト列は、このリポジトリにも issue にも載せないでください（配布しません）。ビルド済みの NetGD は下の「ダウンロード」にあります。
 >
 > **Experimental software.** On the GDEMU 6.0 (ATSAM3U2E + EP2C5) it boots to GDmenu at power-on, serves GDI and CDI images, plays CD audio, runs dcload-ip, boots commercial games, switches discs with the board button and reads `GDEMU.ini`, all verified on a real Dreamcast with a GDEMU 6.0 board (2026-12-03). Reads are about as fast as the stock firmware (about 97 % on the average of large reads, measured under different conditions), but many things are not done (see "Status" below).
 > **Flashing erases the stock firmware for good.** It cannot be dumped, so there is no way back. Only flash a board you can afford to lose.
-> Never post stock firmware, game dumps, BIOS, IP.BIN or FPGA bitstream bytes in this repository or its issues; none of them are distributed here.
+> Never post stock firmware, game dumps or BIOS bytes in this repository or its issues; none of them are distributed here. Prebuilt NetGD files are under "Download" below.
 
 ## 状況 / Status
 
@@ -77,9 +77,26 @@ The plan and priorities for what remains (image formats, `CD_READ` variants, rob
 - [使い方 / Using it with the Dreamcast](docs/guide/usage.md) — SD の置き方、イメージの形式、GDmenu、ボタン、`GDEMU.ini`、既知の制限 / SD layout, image formats, GDmenu, the button, `GDEMU.ini`, known limits
 - [パソコンソフトの使い方 / PC software](docs/guide/pc-software.md) — `netgd` のコマンド・GUI・MCP、VMU、トラブルシューティング / the `netgd` command, GUI and MCP, VMUs, troubleshooting
 
-画面写真つきの操作ガイド（Dreamcast の画面と PC ソフト、日本語と英語）：[docs/manual/index.html](docs/manual/index.html)（GitHub 上では HTML のソースが表示されます。clone か ZIP で取得してブラウザで開いてください）。
+画面写真つきの操作ガイド（Dreamcast の画面と PC ソフト、日本語と英語）：**https://iwa-kasoutuuuuuka.github.io/NetGD/manual/**（ソースは [docs/manual/index.html](docs/manual/index.html)）。
 
-The operation manual with screen pictures (Dreamcast screens and PC software, in Japanese and English) is [docs/manual/index.html](docs/manual/index.html). GitHub shows the HTML source, so clone or download the ZIP and open it in a browser.
+The operation manual with screen pictures (Dreamcast screens and PC software, in Japanese and English): **https://iwa-kasoutuuuuuka.github.io/NetGD/manual/** (source: [docs/manual/index.html](docs/manual/index.html)).
+
+## ダウンロード / Download
+
+ビルド済みのファイル（[Releases](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest)）。 / Prebuilt files ([Releases](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest)).
+
+| ファイル / File | 中身 / Contents |
+|---|---|
+| [**netgd-sd.zip**](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/netgd-sd.zip) | SD カードの中身一式：`NETGD.BIT`、`GDEMU.ini`、DC TOOLBOX（フォルダ `02`）。展開して FAT32 のカードのルートに置き、ゲームを `03` 以降に足します。 / The SD card contents: `NETGD.BIT`, `GDEMU.ini` and DC TOOLBOX (folder `02`). Extract to the root of a FAT32 card and add games as `03` onwards. |
+| [**netgd-firmware.zip**](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/netgd-firmware.zip) | マイコンに SWD で書くファーム（`resident.elf`・`app.elf`）、更新用の `NETGD.OGF`、組になる `NETGD.BIT`。 / The firmware to flash over SWD (`resident.elf`, `app.elf`), `NETGD.OGF` for later updates and the matching `NETGD.BIT`. |
+| [**DC-Toolbox.cdi**](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/DC-Toolbox.cdi) | DC TOOLBOX のディスクだけ（すでに NetGD を使っている人向け）。 / The DC TOOLBOX disc alone (if you already run NetGD). |
+| [**netgd-pc-windows.zip**](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/netgd-pc-windows.zip) | PC 用ソフト（`netgd-gui.exe`・`netgd.exe`、Windows）。任意。 / The PC software (`netgd-gui.exe`, `netgd.exe`; Windows). Optional. |
+| [SHA256SUMS.txt](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/SHA256SUMS.txt) | 照合用 / checksums |
+
+> [!WARNING]
+> **ファームを書くと、基板の純正ファームウェアは永久に消えます。** 対象は GDEMU 6.0（ATSAM3U2E + AG16K）だけです。書き込む前に[導入方法](docs/guide/install.md)を最後まで読んでください。
+>
+> **Flashing erases the board's stock firmware for good.** GDEMU 6.0 (ATSAM3U2E + AG16K) only. Read the whole [installation guide](docs/guide/install.md) before flashing.
 
 ## クイックスタート / Quick start
 
@@ -89,9 +106,9 @@ The operation manual with screen pictures (Dreamcast screens and PC software, in
 
 ### 1. FPGA ビットストリーム v55r / The FPGA bitstream (v55r)
 
-ビットストリームはリポジトリに入っていません（配布しません）。[`fpga/v55r-ep2c5/`](fpga/v55r-ep2c5/README.md) のソースから Quartus II 13.0 SP1 で作ります（手順は同じ README の §4）。出力 `NETGD.BIT`（= `.rbf`）を SD カードのルートに置きます。
+ビットストリームはリポジトリに入っていません。ビルド済みの `NETGD.BIT` は[ダウンロード](#ダウンロード--download)の zip に入っています。自分で作る場合は [`fpga/v55r-ep2c5/`](fpga/v55r-ep2c5/README.md) のソースから Quartus II 13.0 SP1 で作り（手順は同じ README の §4）、出力 `NETGD.BIT`（= `.rbf`）を SD カードのルートに置きます。
 
-The bitstream is not in the repository. Build it from [`fpga/v55r-ep2c5/`](fpga/v55r-ep2c5/README.md) with Quartus II 13.0 SP1 (see §4 of that README; the file is Japanese) and put the resulting `NETGD.BIT` (the `.rbf`) in the SD card root.
+The bitstream is not in the repository. A prebuilt `NETGD.BIT` is in the [download](#ダウンロード--download) zips; to build your own, use [`fpga/v55r-ep2c5/`](fpga/v55r-ep2c5/README.md) with Quartus II 13.0 SP1 (see §4 of that README; the file is Japanese) and put the resulting `NETGD.BIT` (the `.rbf`) in the SD card root.
 
 ### 2. ファーム b7v6 / The firmware (b7v6)
 

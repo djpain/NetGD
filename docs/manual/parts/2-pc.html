@@ -21,8 +21,8 @@
 <section id="pc-gui">
 <h2>PC の操作：GUI（NetGD マネージャー） / <span lang="en">PC: the GUI (NetGD Manager)</span></h2>
 <h3>アプリを用意する / <span lang="en">Getting the app</span></h3>
-<p>このリポジトリには exe を置いていません。<a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD のリポジトリ</a>を clone して、PC で作ります。このガイドのコマンドは、特に書いていなければ PowerShell で<strong>リポジトリの一番上のフォルダ</strong>（clone してできたフォルダ）に移動してから打ちます。Python 3.10 以上が必要です。</p>
-<p class="en" lang="en">The repository contains no exe. Clone the <a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD repository</a> and build it on your PC. Unless stated otherwise, type the commands in this guide in PowerShell from <strong>the top folder of the repository</strong> (the folder the clone made). Python 3.10 or later is required.</p>
+<p>ビルド済みの Windows 版は <a href="https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/netgd-pc-windows.zip">netgd-pc-windows.zip</a> です。展開して <code>netgd-gui.exe</code> を開きます。自分で作る場合は、<a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD のリポジトリ</a>を clone して、PC で作ります。このガイドのコマンドは、特に書いていなければ PowerShell で<strong>リポジトリの一番上のフォルダ</strong>（clone してできたフォルダ）に移動してから打ちます。Python 3.10 以上が必要です。</p>
+<p class="en" lang="en">A prebuilt Windows version is <a href="https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest/download/netgd-pc-windows.zip">netgd-pc-windows.zip</a>: extract it and open <code>netgd-gui.exe</code>. To build it yourself, clone the <a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD repository</a> and build on your PC. Unless stated otherwise, type the commands in this guide in PowerShell from <strong>the top folder of the repository</strong> (the folder the clone made). Python 3.10 or later is required.</p>
 <pre><code>py -3 -m pip install PySide6 pyinstaller
 powershell -ExecutionPolicy Bypass -File tools\netgd\packaging\build_exe.ps1</code></pre>
 <p>できあがった <code>tools\netgd\dist\netgd\netgd-gui.exe</code> をダブルクリックで開きます。exe を作らずに、次のように Python から起動することもできます（<code>pyinstaller</code> は不要です）。</p>

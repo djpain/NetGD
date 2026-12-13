@@ -4274,6 +4274,13 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 確かめていない：VMU の書き戻しと失敗時の画面（手順 10）、複数枚のまとめ（該当のゲームがカードに無い）、スクロールバー（3 本では出ない）、名前順で並びが変わること（この 3 本は番号順と同じ）。
 - 利用者の判断：「動作確認は問題ない」。README と操作ガイドを日英併記で更新する。
 
+### R283 配布（GitHub Releases と Pages）の準備（2026-12-13、利用者の指示）
+
+- 利用者の指示：ほかの人がすぐ使えるように、必要なファイルをビルドして Release に載せる。README に直リンク、操作ガイドは GitHub Pages で読めるようにする。
+- 方針の変更：これまで「FPGA のビットストリームと IP.BIN を含むものは配布しない」としていたが、`NETGD.BIT` と `DC-Toolbox.cdi`（mkdcdisc の IP.BIN を含む）は Release で配布する。純正ファームウェア・ゲーム・BIOS は引き続き配布しない。
+- 配布物に KallistiOS の `banner.o` が持つビルドした人の名前と PC 名が入っていた。`tools/netgd-ui/src/ui_banner.c` で置き換えた。作り直した CDI に個人の名前・パスが無いことを確かめ、Flycast で起動を確認した（NetGD が無いので「firmware not found」の画面）。実機で確かめた版との違いはこの置き換えだけで、作り直した版は実機では起動していない。
+- ci-local：OK 45 FAIL 1（`tools-netgd-fwupd`、DreamSDK の python と `TMPDIR=/tmp` の組み合わせ。`TMPDIR` を `C:/` にして再実行すると 1001 checks 通過）。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |

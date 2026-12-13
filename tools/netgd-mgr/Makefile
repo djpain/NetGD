@@ -35,7 +35,7 @@ SM_SRCS   = vmucore vmuapi store
 MENU_SRCS = net_kos nm_netup nm_text nm_fwpos nm_slot
 # the new look of the DC screen (docs/design/ui-a.md): the renderer and font atlas shared with netgd-menu
 UI        = ../netgd-ui/src
-UI_SRCS   = ui_render ui_tr ui_font_data
+UI_SRCS   = ui_render ui_tr ui_font_data ui_banner
 
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MGR_SRCS))) \
        $(addprefix $(B)/recv_,$(addsuffix .o,$(RECV_SRCS))) \
