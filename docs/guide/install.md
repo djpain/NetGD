@@ -249,12 +249,14 @@ Format the card as **FAT32** (MBR, one partition) and lay it out like this:
 - 番号は **2〜4 桁の数字**（`01`〜`9999`）です。 / Folder names are **2-4 digit numbers** (`01`-`9999`).
 - GDmenu、IP.BIN、ゲームのデータは**自分で用意**します。 / You **supply** GDmenu, IP.BIN and the game data yourself.
 - `GDEMU.ini` の書き方、イメージの形式、ボタンの使い方は [使い方](usage.md) にあります。 / `GDEMU.ini`, image formats and the button are in the [usage guide](usage.md).
+- **Releases の `netgd-sd.zip` を使う場合：** zip の中身をカードのルートに展開すると、`NETGD.BIT`、`GDEMU.ini`（`reset_goto = 2`）、フォルダ `02`（DC TOOLBOX）が入ります。このカードでは電源投入とリセットで `02` の DC TOOLBOX が起動するので、ゲームは `03` 以降に入れます。GDmenu を使う場合は `01` に入れます（`01` が空のカードは実機で未確認です）。 / **With `netgd-sd.zip` from Releases:** extracting it to the card root gives `NETGD.BIT`, `GDEMU.ini` (`reset_goto = 2`) and folder `02` (DC TOOLBOX). Such a card boots DC TOOLBOX in `02` at power-on and reset, so games go in `03` and up. If you use GDmenu, put it in `01` (a card with an empty `01` is not verified on hardware).
 
 ## 9. 初めての電源投入 / First power-on
 
 1. 基板に SD カードを入れ、プローブの配線を外す（または外に出したままにする）。 / Insert the SD card; remove the probe wires (or leave them routed out).
 2. Dreamcast の電源を入れます。 / Power the Dreamcast on.
 3. 基板は SD カードを読み、`NETGD.BIT` を FPGA に読み込み、フォルダ `01` を出します。GDmenu が起動すれば成功です。操作や Start の押下は要りません。 / The board reads the SD card, loads `NETGD.BIT` into the FPGA and presents folder `01`. If GDmenu comes up, it worked; no arming or Start press is needed.
+   `netgd-sd.zip` のカード（`reset_goto = 2`）では、GDmenu ではなく `02` の DC TOOLBOX が出れば成功です。 / With a `netgd-sd.zip` card (`reset_goto = 2`), DC TOOLBOX from `02` comes up instead of GDmenu.
 
 ### 逃げ道（ドライブを動かさない）/ Escapes (drive stays off)
 
