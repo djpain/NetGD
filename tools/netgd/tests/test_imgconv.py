@@ -463,6 +463,36 @@ class InputTest(Tmp):
             f.write(text.replace("Session=1", "Session=01").replace("Session=2", "Session=02"))
         self.assertEqual([t.session for t in imgconv.read_ccd(src).tracks()], [1, 2])
 
+    def test_hostile_descriptors_are_conv_errors(self):
+        """track positions before the image's start (negative offsets / LBAs) were OSError / ValueError, not ConvError"""
+        def ccd(d, t2lba, lead=100):
+            os.makedirs(d)
+            with open(os.path.join(d, "G.img"), "wb") as f:
+                f.write(bytes(RAW * lead))
+            lines = ["[CloneCD]", "[Disc]", "Sessions=1",
+                     "[Entry 0]", "Session=1", "Point=0xa2", "ADR=1", "Control=0", "PLBA=%d" % lead,
+                     "[Entry 1]", "Session=1", "Point=1", "ADR=1", "Control=0", "PLBA=0",
+                     "[Entry 2]", "Session=1", "Point=2", "ADR=1", "Control=4", "PLBA=%d" % t2lba,
+                     "[TRACK 1]", "MODE=0", "INDEX 1=0", "[TRACK 2]", "MODE=1", "INDEX 1=%d" % t2lba]
+            p = os.path.join(d, "G.ccd")
+            with open(p, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            return p
+        for v in (-100, -200, -5000):
+            with self.subTest(ccd=v), self.assertRaises(imgconv.ConvError):
+                imgconv.read_ccd(ccd(self.p("ccd%d" % -v), v))
+        _ref, tracks = direct_cdi(self.p("ref"))
+        tb = 88 + 48
+        for what, at, fmt, val in (("lba", tb + 7 * 80 + 36, "<i", -1000), ("lba1", tb + 3 * 80 + 36, "<i", -400),
+                                   ("offset", tb + 7 * 80 + 40, "<Q", 1 << 62)):
+            with self.subTest(mds=what):
+                src = write_mds(self.p("m_" + what), tracks)
+                with open(src, "r+b") as f:
+                    f.seek(at)
+                    f.write(struct.pack(fmt, val))
+                with self.assertRaises(imgconv.ConvError):
+                    imgconv.read_mds(src)
+
     def test_bad_input_creates_no_folder(self):
         iso = write_iso(self.p("p", "plain.iso"), 0, vss=64)
         with self.assertRaises(imgconv.ConvError):

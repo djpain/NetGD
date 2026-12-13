@@ -144,10 +144,20 @@ def _check_data(t):
     t.mode = mode
 
 
+def _check_lba(t):
+    if t.lba < 0:
+        raise ConvError("track %d starts at LBA %d, before the disc's first sector" % (t.number, t.lba))
+
+
 def _check_sizes(disc, size_of):
+    """every track inside its file (a hostile descriptor may place one before the file's start)"""
     for t in disc.tracks():
         if t.count < 1:
             raise ConvError("track %d has no sectors" % t.number)
+        _check_lba(t)
+        if t.offset < 0:
+            raise ConvError("track %d would start %d bytes before the start of %s"
+                            % (t.number, -t.offset, os.path.basename(t.path)))
         end = t.offset + t.count * t.stride
         if end > size_of(t.path):
             raise ConvError("%s is truncated: track %d needs %d bytes, the file has %d"
@@ -276,6 +286,7 @@ def read_ccd(path):
                 t.offset = off
         d = Disc("ccd", path, [r for r, _i, _l in rows], [path, img])
         try:
+            _check_sizes(d, os.path.getsize)
             for t in d.tracks():
                 if not t.audio:
                     _check_data(t)
@@ -351,6 +362,7 @@ def read_mds(path):
         raise ConvError("%s: the image file %s is missing" % (base, os.path.basename(mdf)))
     size = os.path.getsize(mdf)
     for t in [t for r in rows for t in r]:
+        _check_lba(t)
         start_offset, pregap = t.offset
         # A track's pregap is in the .mdf in front of its start_offset, except for track 1 (as libmirage reads
         # the format); for a data track the header of its first sector settles it either way.
