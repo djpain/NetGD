@@ -632,6 +632,24 @@ class ControllerSdTest(Base):
         self.ctl.verify(self.view.tree.find("03"))
         self.assertIn("OK", self.view.infos[-1])
 
+    def test_download_asks_before_replacing_pc_files(self):
+        """a download over an existing PC file / folder of the same name replaced it without a word"""
+        self.connect()
+        dest = os.path.join(self.tmp, "dl-replace")
+        mine = os.path.join(dest, "03", "disc.cdi")
+        os.makedirs(os.path.dirname(mine))
+        with open(mine, "wb") as f:
+            f.write(b"my own file")
+        self.view.confirms = [False]
+        self.assertFalse(self.ctl.download(self.view.tree.find("03"), dest))
+        self.assertEqual(self.view.log[-1][0], "confirm")
+        with open(mine, "rb") as f:
+            self.assertEqual(f.read(), b"my own file")
+        self.view.confirms = [True]
+        self.ctl.download(self.view.tree.find("03"), dest)
+        with open(mine, "rb") as f:
+            self.assertNotEqual(f.read(), b"my own file")
+
     def test_busy_guard(self):
         self.connect()
         self.ctl.busy = True

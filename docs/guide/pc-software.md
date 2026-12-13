@@ -30,16 +30,16 @@ PC  ----- LAN ケーブル / LAN cable ----- BBA (Dreamcast) : netgd-mgr
 | PySide6 | GUI を使うときだけ / Only for the GUI: `py -3 -m pip install PySide6` |
 | `mcp` | MCP サーバーを使うときだけ / Only for the MCP server: `py -3 -m pip install "mcp>=2"` |
 | DreamSDK の `dc-tool-ip` | dcload-ip と話す PC 側のツール / The PC side of dcload-ip |
-| `netgd-mgr.elf`（と、できれば `netgd-mgr.cdi`）| `tools/netgd-mgr` を DreamSDK でビルドして作ります（`.\build.ps1`、`.\build.ps1 -Cdi`）。配布はしていません / Build it from `tools/netgd-mgr` with DreamSDK (`.\build.ps1`, `.\build.ps1 -Cdi`); not distributed |
-| dcload-ip | 各自で用意し、GDmenu から起動できる形にします / You supply it, as something GDmenu can start |
+| `netgd-mgr.elf`（と、できれば `netgd-mgr.cdi`）| DC TOOLBOX から起動するなら不要です。`netgd start` で送る場合は、Releases の `netgd-pc-windows.zip` に入っている `netgd-mgr.elf` を使うか、`tools/netgd-mgr` を DreamSDK でビルドします（`.\build.ps1`、`.\build.ps1 -Cdi`）。`netgd-mgr.cdi` は配布していません / Not needed when you start it from DC TOOLBOX. For `netgd start`, use the `netgd-mgr.elf` in `netgd-pc-windows.zip` on Releases, or build it from `tools/netgd-mgr` with DreamSDK (`.\build.ps1`, `.\build.ps1 -Cdi`). `netgd-mgr.cdi` is not distributed |
+| dcload-ip | DC TOOLBOX に入っています（IP `192.168.10.2` 固定）。別の dcload-ip を使う場合は各自で用意し、GDmenu から起動できる形にします / Built into DC TOOLBOX (fixed IP `192.168.10.2`). To use another dcload-ip, supply it yourself as something GDmenu can start |
 
 PySide6 を入れたくない、または Python のない PC で使いたいときは、GUI とコマンドを 1 つのフォルダにまとめた exe が作れます（§8）。
 If you would rather not install PySide6, or the PC has no Python, you can build an exe folder with the GUI and the command (§8).
 
 ## 3. はじめて使う：netgd-mgr を Dreamcast で動かす / Starting netgd-mgr on the Dreamcast
 
-netgd-mgr の起動のしかたは 2 つあります。
-There are two ways to start netgd-mgr.
+Releases の `netgd-sd.zip` でカードを作った場合は、Dreamcast で **DC TOOLBOX → X → SD / VMU Manager** を選ぶのがいちばん簡単です（dcload-ip も `dc-tool-ip` も要りません）。そのほかに次の 2 つの起動のしかたがあります。
+With a card made from `netgd-sd.zip` on Releases, the simplest way is **DC TOOLBOX → X → SD / VMU Manager** on the Dreamcast (no dcload-ip and no `dc-tool-ip` needed). There are also two other ways to start netgd-mgr.
 
 ### 3.1 dcload-ip から（`netgd start`）/ From dcload-ip (`netgd start`)
 
@@ -55,6 +55,9 @@ There are two ways to start netgd-mgr.
 
 `netgd-mgr.elf` と `dc-tool-ip` は、環境変数（`NETGD_MGR_ELF`、`DC_TOOL_IP`）、オプション（`--elf`、`--dc-tool`）、exe の隣のファイル、DreamSDK のフォルダの順に探します。
 `netgd-mgr.elf` and `dc-tool-ip` are looked up through environment variables (`NETGD_MGR_ELF`, `DC_TOOL_IP`), the options (`--elf`, `--dc-tool`), files next to the exe, and the DreamSDK folder.
+
+v2026.12.13 の `netgd-pc-windows.zip` では `netgd-mgr.elf` が `netgd` フォルダの外にあり、その版の `netgd.exe` / `netgd-gui.exe` は見つけられません（`no_elf`）。`netgd-mgr.elf` を `netgd.exe` と同じフォルダに移すか、`--elf` で指定してください。
+In `netgd-pc-windows.zip` of v2026.12.13, `netgd-mgr.elf` sits outside the `netgd` folder, where that version of `netgd.exe` / `netgd-gui.exe` does not look (`no_elf`). Move `netgd-mgr.elf` next to `netgd.exe`, or name it with `--elf`.
 
 ### 3.2 SD カードから単体で / Standalone from the SD card
 

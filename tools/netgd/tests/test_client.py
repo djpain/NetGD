@@ -71,6 +71,18 @@ class FileTest(DcTest):
         self.c.read_file("/A.BIN", out, offset=5000, length=3000)
         self.assertEqual(out.getvalue(), data[5000:8000])
 
+    def test_download_of_a_file_that_shrinks_is_refused(self):
+        """a file that changes size between ranges used to end the download early, short but 'complete'"""
+        data = pattern(10000, 5)
+        self.c.write_file("/S.BIN", data, len(data))
+        node = self.dc.node("/S.BIN")
+
+        def cut(done, _total):
+            if done >= 4096:
+                node.data = node.data[:6000]
+        with self.assertRaises(cl.ProtocolError):
+            self.c.read_file("/S.BIN", io.BytesIO(), progress=cut)
+
     def test_first_range_of_a_large_file_waits_longer(self):
         # R231: netgd-mgr allocates a file of 1 MiB or more in one run at offset 0, so that range gets
         # IMAGE_BEGIN_TIMEOUT; the other ranges (and small files) keep the client's timeout

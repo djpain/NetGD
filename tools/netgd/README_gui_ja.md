@@ -11,7 +11,7 @@ SD カードのゲームフォルダと VMU のセーブを、BBA で直結し�
 > 削除、「ファームウェア更新」の「同じファームなので何も書かない」場合（R245）。
 > それ以外（ドラッグ＆ドロップの送信、VMU の書き込み、ジャーナルの再開、通知、GUI からの実際のファーム書き込みなど）は実機未確認。
 
-![メイン画面（スクリーンショット予定）](docs/img/gui-main.png)
+![メイン画面](../../docs/manual/img/pc-gui-main.png)
 
 ## 必要なもの
 
@@ -67,7 +67,7 @@ VMU Workbench のフォルダと URL）。メニュー「ファイル → 設定
 
 ### SD カード（左）
 
-![SD カードのツリー（スクリーンショット予定）](docs/img/gui-sd.png)
+![SD カードのツリー](../../docs/manual/img/pc-gui-sd.png)
 
 - 番号フォルダ（`01`〜`9999`）を数字の順に表示。ゲーム名はまずフォルダの `name.txt`、一覧のあとで裏で 1 フォルダずつ `GET /api/sd/title`（IP.BIN の題名、無ければ name.txt）を聞いて差し替える（処理中は止め、中身が変わっていないフォルダは聞き直さない）、サイズ、空き容量。
 - 保護されている項目（`01` メニュー、`NETGD.BIT`/`NETGD.OGF`、マウント中のフォルダ、`GDEMU.ini` など）は**灰色＋錠前のアイコン**。
@@ -160,7 +160,7 @@ NetGD b4 の `52 82 n` は位置で起動するので、番号を詰めても**�
 
 ### VMU（右）
 
-![VMU（スクリーンショット予定）](docs/img/gui-vmu.png)
+![VMU](../../docs/manual/img/pc-gui-vmu.png)
 
 - スロット A1〜D2 と、選んだ VMU のファイル（**アイコン**、名前、ブロック数、コピー禁止、説明）。
 - **アイコンと説明**：各セーブの VMS ヘッダ（データファイルは先頭、ゲームファイルは 2 ブロック目 = 0x200）から
@@ -182,7 +182,7 @@ NetGD b4 の `52 82 n` は位置で起動するので、番号を詰めても**�
 GDEMU 6.0 の NetGD（b4、BBA 更新つき）のファームウェアを、BBA 経由で `tools/netgd-ogfput`（`netgd-ogfput.elf`）を使って入れ替える。
 今まで手で `dc-tool-ip -x netgd-ogfput.elf` していた作業を、ファイルの検査から結果の表示まで 1 つの窓で行う。
 
-![ファームウェア更新（スクリーンショット予定）](docs/img/gui-fw.png)
+![ファームウェア更新](../../docs/manual/img/pc-gui-fw.png)
 
 1. **更新ファイル（.ogf）を選ぶ**：PC 側で netgd-ogfput と同じ検査をする（`netgd/ogf.py`、`ogfput.c` `ogp_check_image` の移植：
    形式 3・16 KB 配置・SAM3U2E のアプリ 1 個・長さが上限 0x1BE00 以下・ヘッダ / データ / 記述子 NGAP / 末尾の CRC・
