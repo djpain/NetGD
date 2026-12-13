@@ -4,6 +4,7 @@
      key&b=A|B|X|Y|START|UP|DOWN|LEFT|RIGHT     one press and release on the screen
      hold&b=A|X&ms=N         the button held N ms (then released)
      fault&fail_block=k&pull_block=k            the next VMU commit fails / loses its VMU at its k-th block (-1 never)
+     clock&vt=N              the virtual pad time (below) from now on: N
      vmu_get&slot=a1         the VMU's image (binary);  vmu_set&slot=a1 (PUT, 131072 bytes): a VMU holding it
      state                   the screen (rows, the core's info)
    The screen's pad time is virtual here (it starts far from 0 and only moves with the presses), so the 2 s hold costs no
@@ -126,6 +127,9 @@ void host_vmul_route(mgr_req_t *rq, mgr_resp_t *rs)
         rq_query(rq, "b", v, sizeof v);
         rq_query_u64(rq, "ms", &m);
         feed(button(v), (uint32_t)m);
+    } else if (!strcmp(op, "clock")) {        /* the screen's virtual pad time from now on (vt=N, 32-bit: its wrap) */
+        uint64_t m = 0;
+        if (rq_query_u64(rq, "vt", &m) > 0) vt = (uint32_t)m;
     } else if (!strcmp(op, "fault")) {
         if (rq_query(rq, "fail_block", v, sizeof v) > 0) host_vmu_fail_block = atoi(v);
         if (rq_query(rq, "pull_block", v, sizeof v) > 0) host_vmu_pull_block = atoi(v);
@@ -157,7 +161,7 @@ void host_vmul_route(mgr_req_t *rq, mgr_resp_t *rs)
         jw_str(j, "last", bad);
         return;
     } else if (strcmp(op, "state")) {
-        rs_err(rs, 400, "bad_param", "op=open|main_down|key|hold|fault|vmu_get|vmu_set|state");
+        rs_err(rs, 400, "bad_param", "op=open|main_down|key|hold|raw|clock|fault|vmu_get|vmu_set|state");
         return;
     }
     state_json(rs, code);

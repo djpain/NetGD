@@ -68,6 +68,7 @@ static struct {
     ng_btnguard_t g[9];
     uint32_t prev;                              /* the levels of the last look (edges) */
     uint32_t hold_since, hold_ms, hold_btn;
+    int holding;                                /* hold_since is set (it may be 0: the clock reads 0 too) */
     int need_release, fired;
     /* the SD session */
     int armed_here, from_idle, wrote, dirty;
@@ -270,6 +271,7 @@ static void vl_message(int st, const char *head, const char *text)
     memcpy(V.lines, w, sizeof w);
     V.need_release = 1;
     V.hold_since = V.hold_ms = 0;
+    V.holding = 0;
     V.fired = 0;
     vl_publish();
 }
@@ -280,6 +282,7 @@ static void vl_state(int st)
     V.state = st;
     V.need_release = 1;
     V.hold_since = V.hold_ms = 0;
+    V.holding = 0;
     V.fired = 0;
     vl_publish();
 }
@@ -1106,7 +1109,7 @@ void mgr_vmul_pad(uint32_t pad, uint32_t buttons, uint32_t now)
         if (V.need_release) {
             if (!(lev & (MGR_BTN_A | MGR_BTN_X))) V.need_release = 0;
         } else if (hb) {
-            if (!V.hold_since || V.hold_btn != hb) { V.hold_since = now ? now : 1; V.hold_btn = hb; V.fired = 0; }
+            if (!V.holding || V.hold_btn != hb) { V.holding = 1; V.hold_since = now; V.hold_btn = hb; V.fired = 0; }
             V.hold_ms = now - V.hold_since;
             if (!V.fired && V.hold_ms >= MGR_VMUL_HOLD_MS) {
                 V.fired = 1;
@@ -1115,6 +1118,7 @@ void mgr_vmul_pad(uint32_t pad, uint32_t buttons, uint32_t now)
             }
         } else {
             V.hold_since = V.hold_ms = 0;
+            V.holding = 0;
             V.fired = 0;
         }
         if (V.hold_btn == 0) V.hold_btn = MGR_BTN_A;

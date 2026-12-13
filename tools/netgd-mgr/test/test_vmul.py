@@ -372,6 +372,27 @@ class VmulTest(VmulBase):
         self.assertEqual(b["list"][b["cursor"]].split()[0], "00001", (b["cursor"], b["list"]))
         self.close(s)
 
+    def test_05c_hold_starting_at_clock_zero(self):
+        """a hold of A that starts when the 32-bit millisecond clock reads 0 still needs its 2 s (it used to count as held
+        for 2^32 - 1 ms: the VMU write started on one press)"""
+        c = self.card()
+        s = c.start()
+        old, new = self._prepare(s)
+        self._restore_to_confirm(s)
+        # "hold" first sees A released for 8 looks of 20 ms, then A down 20 ms later: that look at 0
+        self.vl(s, "clock", vt=2 ** 32 - 180)
+        b = self.hold(s, "A", 0, keep=True)
+        self.assertEqual(b["state"], "CONFIRM", b)
+        self.assertIn("hold A: 0.0 / 2.0 s", b["rows"][12])
+        self.assertEqual(self.vmu(s), new)
+        b = self.vl(s, "raw", b="A", ms=1000)
+        self.assertEqual(b["state"], "CONFIRM", b)
+        self.assertIn("hold A: 1.0 / 2.0 s", b["rows"][12])
+        b = self.vl(s, "raw", b="A", ms=1000)
+        self.assertEqual(b["state"], "DONE", b)       # 2 s across the wrap
+        self.assertEqual(self.vmu(s), old)
+        self.close(s)
+
     def test_06_identical_writes_nothing(self):
         c = self.card()
         s = c.start()
