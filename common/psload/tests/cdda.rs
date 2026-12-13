@@ -82,6 +82,30 @@ fn step_laps() {
     assert_eq!((r, o), (3, 0));
 }
 
+/// A CD_SEEK inside an active play moves its start back; a move that would
+/// make the lap longer than `MAX_PLAY_SECTORS` (whose bytes no longer fit
+/// `lap()`'s u32) stops the play instead (a crafted CDI with a track far out).
+#[test]
+fn seek_never_makes_a_lap_too_long() {
+    let mut hd = h::hdisc_cdi(1, 1);
+    hd.push(HTrk::cd(1, 0, 2352, 0, 2_000_000, h::TM_AUDIO, 1)).unwrap();
+    let mut d = drv_gd();
+    let mut pl = PLAY0;
+    let start = 1_100_000;
+    let end = 1_900_000;
+    assert_eq!(plan_au(&mut pl, &mut d, &hd, h::PACKET, &play_fad(start, end, 0)).map(|r| r.1), Some(Ev::Start));
+    // Within the bound: paused there.
+    let to = end - MAX_PLAY_SECTORS;
+    let seek = pkt(&[0x21, PT_FAD, (to >> 16) as u8, (to >> 8) as u8, to as u8]);
+    assert_eq!(plan_au(&mut pl, &mut d, &hd, h::PACKET, &seek).map(|r| r.1), Some(Ev::Pause));
+    assert_eq!(pl.lap(), MAX_PLAY_SECTORS * SEC);
+    // Past it (FAD 150: 1.9 M sectors from the end): standby, never a lap
+    // that wraps.
+    let seek = pkt(&[0x21, PT_FAD, 0, 0, 150]);
+    assert_eq!(plan_au(&mut pl, &mut d, &hd, h::PACKET, &seek).map(|r| r.1), Some(Ev::Stop));
+    assert_eq!((pl.au, d.head), (Au::Standby, 150));
+}
+
 #[test]
 fn stream_pieces() {
     let (hd, _) = disc();

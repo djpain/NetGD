@@ -255,7 +255,9 @@ pub fn plan_au(pl: &mut Play, d: &mut Drv, hd: &HDisc, cmd: u8, p: &[u8; 12]) ->
                 let fad = addr(p[2], p[3], p[4], pt == PT_MSF);
                 let was = pl.active();
                 d.drv = h::DRIVE_PAUSE;
-                if was && fad < pl.end {
+                // (A lap longer than MAX_PLAY_SECTORS would overflow `lap()`:
+                // such a seek stops the play, as one past its end.)
+                if was && fad < pl.end && pl.end - fad <= MAX_PLAY_SECTORS {
                     // The paused position moves there; a resume plays on to
                     // the old end (flycast: StartAddr = CurrAddr = fad).
                     pl.au = Au::Paused;
