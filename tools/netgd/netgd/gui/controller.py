@@ -470,6 +470,10 @@ class Controller(object):
 
     def download(self, entry, dest_dir=None):
         dest = dest_dir or self.settings["download_dir"]
+        # backend.download replaces PC files of the same name (a folder: every file in it): ask first
+        local = os.path.join(dest, entry.path.rsplit("/", 1)[-1])
+        if os.path.exists(local) and not self.view.confirm(tr("sd.download"), tr("sd.download.replace", path=local)):
+            return False
         os.makedirs(dest, exist_ok=True)
         tr_ = m.TransferTracker(entry.path)
         p = self._make_progress(tr_)
