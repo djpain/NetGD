@@ -1,161 +1,179 @@
 <section id="pc-ready">
-<h2>PC の操作：はじめに</h2>
-<p>PC から Dreamcast の SD カードと VMU を触る方法は、画面で操作する <strong>GUI</strong> と、文字を打つ <strong>netgd コマンド</strong> の 2 つです。どちらも BBA（ブロードバンドアダプタ）経由で、Dreamcast 側の管理プログラム <code>netgd-mgr</code>（画面の名前は <code>SD / VMU Manager</code>）と通信します。</p>
+<h2>PC の操作：はじめに / <span lang="en">PC: getting started</span></h2>
+<p>PC から Dreamcast の SD カードと VMU を触る方法は、画面で操作する <strong>GUI</strong> と、文字を打つ <strong>netgd コマンド</strong> の 2 つです。どちらも BBA（ブロードバンドアダプタ）経由で、Dreamcast 側の管理プログラム <code>netgd-mgr</code>（画面の名前は <code>SD / VMU マネージャー</code>）と通信します。</p>
+<p class="en" lang="en">There are two ways to work with the Dreamcast's SD card and VMUs from a PC: the <strong>GUI</strong>, and the <strong>netgd command</strong> you type. Both talk over the BBA (Broadband Adapter) to the Dreamcast-side program <code>netgd-mgr</code> (shown on screen as <code>SD / VMU Manager</code>).</p>
 <table>
-<tr><th>項目</th><th>値</th></tr>
-<tr><td>Dreamcast の IP（機器の番地）</td><td><code>192.168.10.2</code></td></tr>
-<tr><td>PC の IP</td><td><code>192.168.10.1</code></td></tr>
+<tr><th>項目<span class="en" lang="en">Item</span></th><th>値<span class="en" lang="en">Value</span></th></tr>
+<tr><td>Dreamcast の IP（機器の番地）<span class="en" lang="en">Dreamcast IP address</span></td><td><code>192.168.10.2</code></td></tr>
+<tr><td>PC の IP<span class="en" lang="en">PC IP address</span></td><td><code>192.168.10.1</code></td></tr>
 </table>
 <p>netgd-mgr の起動のしかたは 2 つあります。</p>
+<p class="en" lang="en">There are two ways to start netgd-mgr.</p>
 <table>
-<tr><th>起動のしかた</th><th>PC 側でやること</th></tr>
-<tr><td>Dreamcast のメニューから起動（DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU マネージャー</code>）</td><td>GUI の「接続」を押す。コマンドは何もせずそのまま使える</td></tr>
-<tr><td>Dreamcast は dcload-ip（PC からプログラムを受け取る待ち受け画面）で、PC から送る</td><td><code>netgd start</code>（GUI では「起動 (dc-tool-ip)」）</td></tr>
+<tr><th>起動のしかた<span class="en" lang="en">How it is started</span></th><th>PC 側でやること<span class="en" lang="en">What to do on the PC</span></th></tr>
+<tr><td>Dreamcast のメニューから起動（DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU マネージャー</code>）<span class="en" lang="en">From the Dreamcast menu (DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU Manager</code>)</span></td><td>GUI の「接続」を押す。コマンドは何もせずそのまま使える<span class="en" lang="en">Press "Connect" in the GUI. Commands work as they are.</span></td></tr>
+<tr><td>Dreamcast は dcload-ip（PC からプログラムを受け取る待ち受け画面）で、PC から送る<span class="en" lang="en">The Dreamcast is in dcload-ip (waiting to receive a program) and the PC sends it</span></td><td><code>netgd start</code>（GUI では「起動 (dc-tool-ip)」）<span class="en" lang="en"><code>netgd start</code> ("Start (dc-tool-ip)" in the GUI)</span></td></tr>
 </table>
-<div class="note danger">SD カードに何か書いたときは、作業の最後に必ず「セッション終了」（コマンドは <code>end</code>）をして、そのあと Dreamcast をリセットします。GDEMU がカードを読み直すためです。書き込み中は電源を切らないでください。</div>
+<div class="note danger">SD カードに何か書いたときは、作業の最後に必ず「セッション終了」（コマンドは <code>end</code>）をして、そのあと Dreamcast をリセットします。GDEMU がカードを読み直すためです。書き込み中は電源を切らないでください。
+<span class="en" lang="en">Whenever anything was written to the SD card, always finish by ending the session ("End session / Reset", or the <code>end</code> command) and then reset the Dreamcast, so that GDEMU reads the card again. Do not turn the power off while writing.</span></div>
 </section>
 
 <section id="pc-gui">
-<h2>PC の操作：GUI（NetGD マネージャー）</h2>
-<h3>アプリを用意する</h3>
+<h2>PC の操作：GUI（NetGD マネージャー） / <span lang="en">PC: the GUI (NetGD Manager)</span></h2>
+<h3>アプリを用意する / <span lang="en">Getting the app</span></h3>
 <p>このリポジトリには exe を置いていません。<a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD のリポジトリ</a>を clone して、PC で作ります。このガイドのコマンドは、特に書いていなければ PowerShell で<strong>リポジトリの一番上のフォルダ</strong>（clone してできたフォルダ）に移動してから打ちます。Python 3.10 以上が必要です。</p>
+<p class="en" lang="en">The repository contains no exe. Clone the <a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD repository</a> and build it on your PC. Unless stated otherwise, type the commands in this guide in PowerShell from <strong>the top folder of the repository</strong> (the folder the clone made). Python 3.10 or later is required.</p>
 <pre><code>py -3 -m pip install PySide6 pyinstaller
 powershell -ExecutionPolicy Bypass -File tools\netgd\packaging\build_exe.ps1</code></pre>
 <p>できあがった <code>tools\netgd\dist\netgd\netgd-gui.exe</code> をダブルクリックで開きます。exe を作らずに、次のように Python から起動することもできます（<code>pyinstaller</code> は不要です）。</p>
+<p class="en" lang="en">Double-click the resulting <code>tools\netgd\dist\netgd\netgd-gui.exe</code>. You can also run it from Python without building an exe (<code>pyinstaller</code> is then not needed):</p>
 <pre><code>cd tools\netgd
 py -3 -m netgd.gui</code></pre>
 <div class="note">
 <ul>
-<li>exe は同じ場所の <code>_internal</code> フォルダが必要です。exe だけを別の場所にコピーしても動きません。</li>
-<li>「起動 (dc-tool-ip)」は、Dreamcast が dcload-ip の画面で待っているときに使います。送るプログラム <code>netgd-mgr.elf</code> が必要です（作り方は「PC の操作：netgd コマンド」）。exe 版では <code>netgd-gui.exe</code> と同じフォルダに置きます（ボタンからの起動は未確認）。Dreamcast のメニューから <code>SD / VMU Manager</code> を起動した場合は、「起動」は不要で「接続」を押すだけです。</li>
-<li>Dreamcast をつながずに画面を試すときは、<code>--demo</code> を付けて起動します（Python 版は <code>py -3 -m netgd.gui --demo</code>、exe 版は <code>.\tools\netgd\dist\netgd\netgd-gui.exe --demo</code>）。</li>
-<li>詳しくは <a href="../../tools/netgd/README_gui_ja.md">GUI の説明</a>を見てください。</li>
+<li>exe は同じ場所の <code>_internal</code> フォルダが必要です。exe だけを別の場所にコピーしても動きません。<span class="en" lang="en">The exe needs the <code>_internal</code> folder next to it. Copying the exe alone elsewhere does not work.</span></li>
+<li>「起動 (dc-tool-ip)」は、Dreamcast が dcload-ip の画面で待っているときに使います。送るプログラム <code>netgd-mgr.elf</code> が必要です（作り方は「PC の操作：netgd コマンド」）。exe 版では <code>netgd-gui.exe</code> と同じフォルダに置きます（ボタンからの起動は未確認）。Dreamcast のメニューから <code>SD / VMU マネージャー</code> を起動した場合は、「起動」は不要で「接続」を押すだけです。<span class="en" lang="en">"Start (dc-tool-ip)" is for when the Dreamcast is waiting on the dcload-ip screen. It needs the program to send, <code>netgd-mgr.elf</code> (see "PC: the netgd command" for how to build it). With the exe version, put it in the same folder as <code>netgd-gui.exe</code> (starting from that button is unverified). If you started <code>SD / VMU Manager</code> from the Dreamcast menu, "Start" is not needed; just press "Connect".</span></li>
+<li>Dreamcast をつながずに画面を試すときは、<code>--demo</code> を付けて起動します（Python 版は <code>py -3 -m netgd.gui --demo</code>、exe 版は <code>.\tools\netgd\dist\netgd\netgd-gui.exe --demo</code>）。<span class="en" lang="en">To try the window without a Dreamcast, start it with <code>--demo</code> (Python: <code>py -3 -m netgd.gui --demo</code>; exe: <code>.\tools\netgd\dist\netgd\netgd-gui.exe --demo</code>).</span></li>
+<li>詳しくは <a href="../../tools/netgd/README_gui_ja.md">GUI の説明</a>を見てください。<span class="en" lang="en">For details see the <a href="../../tools/netgd/README_gui_ja.md">GUI notes (in Japanese)</a>. The GUI itself can be switched to English from its language menu.</span></li>
 </ul>
 </div>
 
-<h3>つないで終わるまで</h3>
+<h3>つないで終わるまで / <span lang="en">From connecting to finishing</span></h3>
 <ol class="steps">
-<li>Dreamcast で netgd-mgr を起動します。</li>
-<li>GUI（<code>netgd-gui.exe</code>、または <code>py -3 -m netgd.gui</code>）を開きます。</li>
-<li>上の欄の IP が <code>192.168.10.2</code> であることを確かめ、「接続」を押します（前回つながった相手には自動でつながります）。</li>
-<li>左の SD カード、右の VMU で作業します。下には転送の進み具合が出ます。上の <code>ARM: 書き込み可</code> は「SD に書ける状態（SD セッション中）」という意味です。</li>
-<li>終わったら「セッション終了 / リセット」を押します。</li>
-<li>案内に従って Dreamcast をリセットします。</li>
+<li>Dreamcast で netgd-mgr を起動します。<span class="en" lang="en">Start netgd-mgr on the Dreamcast.</span></li>
+<li>GUI（<code>netgd-gui.exe</code>、または <code>py -3 -m netgd.gui</code>）を開きます。<span class="en" lang="en">Open the GUI (<code>netgd-gui.exe</code>, or <code>py -3 -m netgd.gui</code>).</span></li>
+<li>上の欄の IP が <code>192.168.10.2</code> であることを確かめ、「接続」を押します（前回つながった相手には自動でつながります）。<span class="en" lang="en">Check that the IP at the top is <code>192.168.10.2</code> and press "Connect" (it reconnects automatically to the last one).</span></li>
+<li>左の SD カード、右の VMU で作業します。下には転送の進み具合が出ます。上の <code>ARM: 書き込み可</code> は「SD に書ける状態（SD セッション中）」という意味です。<span class="en" lang="en">Work with the SD card on the left and the VMUs on the right; transfer progress is shown below. <code>ARM: writable</code> at the top means the SD card can be written (an SD session is open).</span></li>
+<li>終わったら「セッション終了 / リセット」を押します。<span class="en" lang="en">When done, press "End session / Reset".</span></li>
+<li>案内に従って Dreamcast をリセットします。<span class="en" lang="en">Reset the Dreamcast as instructed.</span></li>
 </ol>
-<figure class="shot"><img src="img/pc-gui-main.png" alt="NetGD マネージャーのメイン画面"><figcaption>メイン画面。左が SD カード、右が VMU（デモ表示。ゲーム名やフォルダの並びは架空で、実際の SD とは違います）</figcaption></figure>
+<figure class="shot"><img src="img/pc-gui-main.png" alt="NetGD マネージャーのメイン画面 / NetGD Manager main window"><figcaption>メイン画面。左が SD カード、右が VMU（デモ表示。ゲーム名やフォルダの並びは架空で、実際の SD とは違います）<span class="en" lang="en">Main window: SD card on the left, VMUs on the right (demo mode; game names and folders are made up)</span></figcaption></figure>
 
-<h3>SD カードの操作</h3>
+<h3>SD カードの操作 / <span lang="en">Working with the SD card</span></h3>
 <ul>
-<li>番号フォルダ（<code>01</code>、<code>02</code> …）とゲーム名、大きさ、空き容量が出ます。</li>
-<li><code>GDmenu #</code> の列は、GDmenu の一覧で何番目になるかです。黄色の <code>6 (≠07)</code> は「フォルダは 07 だが GDmenu では 6 番目」という意味です。</li>
-<li>右クリックで、名前の変更、削除、新しいフォルダ、PC にダウンロード、検証（CRC：中身が壊れていないかの確認）ができます。</li>
-<li>灰色で錠前の付いたもの（メニューの <code>01</code>、<code>NETGD.OGF</code> など）は保護されていて、変えられません。</li>
-<li>「番号の整理...」で、フォルダ番号の空きを詰めたり並べ替えたりできます。</li>
+<li>番号フォルダ（<code>01</code>、<code>02</code> …）とゲーム名、大きさ、空き容量が出ます。<span class="en" lang="en">Shows the numbered folders (<code>01</code>, <code>02</code> …), game names, sizes and free space.</span></li>
+<li><code>GDmenu #</code> の列は、GDmenu の一覧で何番目になるかです。黄色の <code>6 (≠07)</code> は「フォルダは 07 だが GDmenu では 6 番目」という意味です。<span class="en" lang="en">The <code>GDmenu #</code> column is the position in GDmenu's list. A yellow <code>6 (≠07)</code> means the folder is 07 but it is 6th in GDmenu.</span></li>
+<li>右クリックで、名前の変更、削除、新しいフォルダ、PC にダウンロード、検証（CRC：中身が壊れていないかの確認）ができます。<span class="en" lang="en">Right-click to rename, delete, make a folder, download to the PC, or verify (CRC: check that the contents are intact).</span></li>
+<li>灰色で錠前の付いたもの（メニューの <code>01</code>、<code>NETGD.OGF</code> など）は保護されていて、変えられません。<span class="en" lang="en">Grey entries with a padlock (the menu in <code>01</code>, <code>NETGD.OGF</code>, …) are protected and cannot be changed.</span></li>
+<li>「番号の整理...」で、フォルダ番号の空きを詰めたり並べ替えたりできます。<span class="en" lang="en">"Renumber..." closes gaps in the folder numbers or reorders them.</span></li>
 </ul>
-<figure class="shot"><img src="img/pc-gui-sd.png" alt="SD カードの一覧"><figcaption>SD カードの一覧（デモ表示）</figcaption></figure>
+<figure class="shot"><img src="img/pc-gui-sd.png" alt="SD カードの一覧 / SD card list"><figcaption>SD カードの一覧（デモ表示）<span class="en" lang="en">SD card list (demo mode)</span></figcaption></figure>
 
-<h3>ゲームイメージを送る</h3>
+<h3>ゲームイメージを送る / <span lang="en">Sending a game image</span></h3>
 <p>イメージとは、ディスクの中身をファイルにしたものです（<code>.gdi</code>、<code>.cdi</code>、<code>.cue</code> など）。</p>
+<p class="en" lang="en">An image is a disc's contents stored as files (<code>.gdi</code>, <code>.cdi</code>, <code>.cue</code> and so on).</p>
 <ol class="steps">
-<li>エクスプローラーから、イメージのファイルを SD の一覧にドラッグ＆ドロップします（「イメージを送る...」ボタンでもできます）。一覧の空いた所に落とすと、次の空き番号のフォルダに入ります。ゲームのフォルダの上に落とすと<strong>そのフォルダ</strong>に入るので、新しく追加するときは空いた所に落としてください。</li>
-<li>大きさと予想時間を確かめて、「はい」を選びます。</li>
-<li>下の進み具合が「完了」になるまで待ちます。</li>
-<li>途中で止まったら「再開」を押すと、続きから送れます。</li>
+<li>エクスプローラーから、イメージのファイルを SD の一覧にドラッグ＆ドロップします（「イメージを送る...」ボタンでもできます）。一覧の空いた所に落とすと、次の空き番号のフォルダに入ります。ゲームのフォルダの上に落とすと<strong>そのフォルダ</strong>に入るので、新しく追加するときは空いた所に落としてください。<span class="en" lang="en">Drag the image file from Explorer onto the SD list (or use "Send image..."). Dropped on empty space, it goes into a folder with the next free number. Dropped on a game folder it goes into <strong>that folder</strong>, so drop on empty space when adding a new game.</span></li>
+<li>大きさと予想時間を確かめて、「はい」を選びます。<span class="en" lang="en">Check the size and estimated time and choose "Yes".</span></li>
+<li>下の進み具合が「完了」になるまで待ちます。<span class="en" lang="en">Wait until the progress below shows "Done".</span></li>
+<li>途中で止まったら「再開」を押すと、続きから送れます。<span class="en" lang="en">If it stops partway, "Resume" continues from where it was.</span></li>
 </ol>
-<figure class="shot"><img src="img/pc-gui-send.png" alt="イメージを送っている画面"><figcaption>イメージの送信（デモ表示）</figcaption></figure>
-<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。</p>
+<figure class="shot"><img src="img/pc-gui-send.png" alt="イメージを送っている画面 / Sending an image"><figcaption>イメージの送信（デモ表示）<span class="en" lang="en">Sending an image (demo mode)</span></figcaption></figure>
+<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。<span class="en" lang="en">Sending an image from the GUI window is not verified on hardware (the <code>send</code> command is). What was checked on hardware with the GUI: the <code>GDmenu #</code> column, the VMU listing, renumbering, deleting, and the firmware update window (same-version case).</span></p>
 
-<h3>VMU（メモリーカード）の操作</h3>
+<h3>VMU（メモリーカード）の操作 / <span lang="en">Working with VMUs (memory cards)</span></h3>
 <ol class="steps">
-<li>右の欄で VMU の場所を選びます（A1～D2。A～D は本体の 4 つのコントローラー端子、1 と 2 はコントローラーの 2 つのスロットで、1 は VMU の画面が見えるほう）。</li>
-<li>「PC にバックアップ」を押すと、VMU の中身が丸ごと PC に保存されます（保存先は「ファイル」→「設定...」で確認できます）。</li>
-<li>「バックアップから復元...」「セーブを追加...」「ファイルを削除...」は、確認のあと Dreamcast の画面に質問が出ます。コントローラーの <kbd>A</kbd> で実行、<kbd>B</kbd> で取り消しです。約 60 秒答えないと、何も変えずに終わります。</li>
+<li>右の欄で VMU の場所を選びます（A1～D2。A～D は本体の 4 つのコントローラー端子、1 と 2 はコントローラーの 2 つのスロットで、1 は VMU の画面が見えるほう）。<span class="en" lang="en">Choose the VMU position on the right (A1–D2: A–D are the console's four controller ports, 1 and 2 the controller's two slots; slot 1 is the one where the VMU screen is visible).</span></li>
+<li>「PC にバックアップ」を押すと、VMU の中身が丸ごと PC に保存されます（保存先は「ファイル」→「設定...」で確認できます）。<span class="en" lang="en">"Back up to PC" saves the whole VMU on the PC (see "File" → "Settings..." for where).</span></li>
+<li>「バックアップから復元...」「セーブを追加...」「ファイルを削除...」は、確認のあと Dreamcast の画面に質問が出ます。コントローラーの <kbd>A</kbd> で実行、<kbd>B</kbd> で取り消しです。約 60 秒答えないと、何も変えずに終わります。<span class="en" lang="en">"Restore backup...", "Add save..." and "Delete file..." ask for confirmation and then show a question on the Dreamcast screen. <kbd>A</kbd> on the controller carries it out, <kbd>B</kbd> cancels. With no answer for about 60 seconds nothing is changed.</span></li>
 </ol>
-<figure class="shot"><img src="img/pc-gui-vmu.png" alt="VMU の欄"><figcaption>VMU のセーブ一覧（デモ表示）</figcaption></figure>
+<figure class="shot"><img src="img/pc-gui-vmu.png" alt="VMU の欄 / VMU pane"><figcaption>VMU のセーブ一覧（デモ表示）<span class="en" lang="en">Saves on a VMU (demo mode)</span></figcaption></figure>
 
-<h3>ファームウェア更新</h3>
+<h3>ファームウェア更新 / <span lang="en">Firmware update</span></h3>
 <p>ファームウェアは、GDEMU 本体の中で動いているプログラムです。必要なときだけ「ファイル」→「ファームウェア更新...」を使います。窓に出る手順（Dreamcast で DCLOAD-IP を起動 →「開始」→ 書き込み → <kbd>A</kbd> 長押し）に従ってください。<kbd>B</kbd> を押すと、次に電源を入れたときに適用されます。</p>
+<p class="en" lang="en">The firmware is the program running inside the GDEMU board. Use "File" → "Firmware update..." only when needed, and follow the steps in the window (start DCLOAD-IP on the Dreamcast → "Start" → writing → hold <kbd>A</kbd>). Pressing <kbd>B</kbd> instead applies it at the next power-on.</p>
 <ul>
-<li>窓には「GDmenu で DCLOAD-IP を起動」と出ますが、このガイドの SD の並びでは DC TOOLBOX → <kbd>X</kbd> → <code>dcload-ip</code> です。</li>
-<li><code>netgd-ogfput.elf</code> は DreamSDK のシェルで <code>tools/netgd-ogfput</code> に移動して <code>make</code> で作ります。リポジトリから Python 版の GUI を起動した場合は自動で見つかります。欄が空のとき（exe 版など）は「参照...」でその <code>netgd-ogfput.elf</code> を選びます。</li>
-  <li>書き込む更新ファイル <code>NETGD.OGF</code> の作り方は <a href="../../tools/netgd-ogfput/README_ja.md">tools/netgd-ogfput の説明</a>を見てください。</li>
+<li>窓には「GDmenu で DCLOAD-IP を起動」と出ますが、このガイドの SD の並びでは DC TOOLBOX → <kbd>X</kbd> → <code>dcload-ip</code> です。<span class="en" lang="en">The window says to start DCLOAD-IP from GDmenu; with the card layout in this guide it is DC TOOLBOX → <kbd>X</kbd> → <code>dcload-ip</code>.</span></li>
+<li><code>netgd-ogfput.elf</code> は DreamSDK のシェルで <code>tools/netgd-ogfput</code> に移動して <code>make</code> で作ります。リポジトリから Python 版の GUI を起動した場合は自動で見つかります。欄が空のとき（exe 版など）は「参照...」でその <code>netgd-ogfput.elf</code> を選びます。<span class="en" lang="en">Build <code>netgd-ogfput.elf</code> with <code>make</code> in <code>tools/netgd-ogfput</code> from the DreamSDK shell. The Python GUI started from the repository finds it automatically. If the field is empty (for example with the exe), choose it with "Browse...".</span></li>
+  <li>書き込む更新ファイル <code>NETGD.OGF</code> の作り方は <a href="../../tools/netgd-ogfput/README_ja.md">tools/netgd-ogfput の説明</a>を見てください。<span class="en" lang="en">For making the update file <code>NETGD.OGF</code>, see the <a href="../../tools/netgd-ogfput/README_ja.md">tools/netgd-ogfput notes (in Japanese)</a>.</span></li>
 </ul>
-<figure class="shot"><img src="img/pc-gui-fw.png" alt="ファームウェア更新の窓"><figcaption>ファームウェア更新の窓（デモ表示）</figcaption></figure>
-<div class="note danger">書き込み中とインストール中は、Dreamcast と GDEMU の電源を切らないでください。実機では「同じ版なので何もしない」場合だけ、この窓から確認しています。新しい版を書き込むところは、この窓からは未確認です。</div>
+<figure class="shot"><img src="img/pc-gui-fw.png" alt="ファームウェア更新の窓 / Firmware update window"><figcaption>ファームウェア更新の窓（デモ表示）<span class="en" lang="en">Firmware update window (demo mode)</span></figcaption></figure>
+<div class="note danger">書き込み中とインストール中は、Dreamcast と GDEMU の電源を切らないでください。実機では「同じ版なので何もしない」場合だけ、この窓から確認しています。新しい版を書き込むところは、この窓からは未確認です。
+<span class="en" lang="en">Do not turn off the Dreamcast or GDEMU while writing or installing. On hardware, this window has only been checked in the "same version, nothing to do" case; writing a new version from it is unverified.</span></div>
 </section>
 
 <section id="pc-cli">
-<h2>PC の操作：netgd コマンド</h2>
+<h2>PC の操作：netgd コマンド / <span lang="en">PC: the netgd command</span></h2>
 <p>コマンドは PowerShell（文字で命令する Windows の画面）に打ちます。最初に 1 回、リポジトリの一番上のフォルダから次の場所へ移動します。</p>
+<p class="en" lang="en">Commands are typed in PowerShell (the Windows text console). Once at the start, change from the top folder of the repository to:</p>
 <pre><code>cd tools\netgd</code></pre>
 <p>「アプリを用意する」で exe を作った場合は、下の例の <code>py -3 -m netgd</code> を <code>.\dist\netgd\netgd.exe</code> に置き換えられます。</p>
+<p class="en" lang="en">If you built the exe in "Getting the app", you can replace <code>py -3 -m netgd</code> in the examples with <code>.\dist\netgd\netgd.exe</code>.</p>
 
-<h3>基本の流れ</h3>
+<h3>基本の流れ / <span lang="en">Basic flow</span></h3>
 <ol class="steps">
-<li>netgd-mgr を起動します。Dreamcast のメニューから起動済みなら、この手順は不要です。dcload-ip の画面で待っているときは次を打ちます。
+<li>netgd-mgr を起動します。Dreamcast のメニューから起動済みなら、この手順は不要です。dcload-ip の画面で待っているときは次を打ちます。<span class="en" lang="en">Start netgd-mgr. Skip this if it was already started from the Dreamcast menu. If the Dreamcast is waiting on the dcload-ip screen, type:</span>
 <pre><code>py -3 -m netgd start</code></pre></li>
-<li>状態（版、空き容量、VMU）を確かめます。
+<li>状態（版、空き容量、VMU）を確かめます。<span class="en" lang="en">Check the status (version, free space, VMUs).</span>
 <pre><code>py -3 -m netgd info</code></pre></li>
-<li>SD の一覧を見ます。<code>-l</code> を付けると大きさや日時も出ます。
+<li>SD の一覧を見ます。<code>-l</code> を付けると大きさや日時も出ます。<span class="en" lang="en">List the SD card. <code>-l</code> adds sizes and dates.</span>
 <pre><code>py -3 -m netgd ls / -l</code></pre></li>
-<li>必要な作業をします（下の表）。</li>
-<li>終わらせます。SD に書いたときは、このあと Dreamcast をリセットします。
+<li>必要な作業をします（下の表）。<span class="en" lang="en">Do what you need (table below).</span></li>
+<li>終わらせます。SD に書いたときは、このあと Dreamcast をリセットします。<span class="en" lang="en">Finish. If the SD card was written, reset the Dreamcast afterwards.</span>
 <pre><code>py -3 -m netgd end</code></pre></li>
 </ol>
-<div class="note"><code>netgd start</code> が送る <code>netgd-mgr.elf</code> は、先に DreamSDK のシェルで <code>tools/netgd-mgr</code> に移動して <code>make</code> で作ります（<code>tools\netgd-mgr\netgd-mgr.elf</code> ができ、自動で見つかります。別の場所のものは <code>--elf</code> で指定します。exe 版の <code>netgd.exe</code> では exe と同じフォルダに置くか <code>--elf</code> を使います）。dcload-ip からの起動は実機で確認していますが、自分でビルドした版がそのまま実機で動くかは未確認として扱ってください。</div>
+<div class="note"><code>netgd start</code> が送る <code>netgd-mgr.elf</code> は、先に DreamSDK のシェルで <code>tools/netgd-mgr</code> に移動して <code>make</code> で作ります（<code>tools\netgd-mgr\netgd-mgr.elf</code> ができ、自動で見つかります。別の場所のものは <code>--elf</code> で指定します。exe 版の <code>netgd.exe</code> では exe と同じフォルダに置くか <code>--elf</code> を使います）。dcload-ip からの起動は実機で確認していますが、自分でビルドした版がそのまま実機で動くかは未確認として扱ってください。
+<span class="en" lang="en">The <code>netgd-mgr.elf</code> that <code>netgd start</code> sends must first be built with <code>make</code> in <code>tools/netgd-mgr</code> from the DreamSDK shell (this makes <code>tools\netgd-mgr\netgd-mgr.elf</code>, which is found automatically; use <code>--elf</code> for one elsewhere; with <code>netgd.exe</code> put it next to the exe or use <code>--elf</code>). Starting from dcload-ip is verified on hardware, but treat a build of your own as unverified on hardware.</span></div>
 
-<h3>よく使うコマンド</h3>
+<h3>よく使うコマンド / <span lang="en">Common commands</span></h3>
 <p>どれも先頭に <code>py -3 -m netgd</code> を付けます。<code>C:\work</code> や <code>C:\games</code> は例なので、自分の PC のフォルダに置き換えます。SD 側のパス（場所）は <code>/</code> で始め、英数字（ASCII）だけを使います。</p>
+<p class="en" lang="en">Put <code>py -3 -m netgd</code> in front of each. <code>C:\work</code> and <code>C:\games</code> are examples; use your own folders. Paths on the SD card start with <code>/</code> and use ASCII characters only.</p>
 <table>
-<tr><th>やりたいこと</th><th>コマンドの例</th></tr>
-<tr><td>SD から PC へ取り出す</td><td><code>get /02/name.txt C:\work\name.txt</code></td></tr>
-<tr><td>PC から SD へ書く</td><td><code>put C:\work\memo.txt /memo.txt</code>（同じ名前を上書きするときは <code>--overwrite</code>）</td></tr>
-<tr><td>ゲームイメージを送る</td><td><code>send C:\games\sample.gdi</code>（止まったら同じコマンドで続きから）</td></tr>
-<tr><td>終了する</td><td><code>end</code></td></tr>
-<tr><td>終了して dcload-ip の画面に戻る</td><td><code>end --exit</code>（<code>start</code> で起動したときだけ）</td></tr>
-<tr><td>終了後にもう一度書く</td><td><code>arm</code></td></tr>
-<tr><td>詳しい使い方を見る</td><td><code>--help</code>、<code>put --help</code> など</td></tr>
+<tr><th>やりたいこと<span class="en" lang="en">Task</span></th><th>コマンドの例<span class="en" lang="en">Example command</span></th></tr>
+<tr><td>SD から PC へ取り出す<span class="en" lang="en">Copy from SD to PC</span></td><td><code>get /02/name.txt C:\work\name.txt</code></td></tr>
+<tr><td>PC から SD へ書く<span class="en" lang="en">Copy from PC to SD</span></td><td><code>put C:\work\memo.txt /memo.txt</code>（同じ名前を上書きするときは <code>--overwrite</code>）<span class="en" lang="en">Add <code>--overwrite</code> to replace a file of the same name</span></td></tr>
+<tr><td>ゲームイメージを送る<span class="en" lang="en">Send a game image</span></td><td><code>send C:\games\sample.gdi</code>（止まったら同じコマンドで続きから）<span class="en" lang="en">If it stops, the same command resumes</span></td></tr>
+<tr><td>終了する<span class="en" lang="en">End the session</span></td><td><code>end</code></td></tr>
+<tr><td>終了して dcload-ip の画面に戻る<span class="en" lang="en">End and return to the dcload-ip screen</span></td><td><code>end --exit</code>（<code>start</code> で起動したときだけ）<span class="en" lang="en">Only when started with <code>start</code></span></td></tr>
+<tr><td>終了後にもう一度書く<span class="en" lang="en">Write again after ending</span></td><td><code>arm</code></td></tr>
+<tr><td>詳しい使い方を見る<span class="en" lang="en">Show detailed help</span></td><td><code>--help</code>、<code>put --help</code> など<span class="en" lang="en">and so on</span></td></tr>
 </table>
 <p>相手の IP を変えるときの <code>--host</code> は、命令の名前より前に書きます（例 <code>py -3 -m netgd --host 192.168.10.2 info</code>）。</p>
+<p class="en" lang="en">To use a different IP, put <code>--host</code> before the command name (for example <code>py -3 -m netgd --host 192.168.10.2 info</code>).</p>
 
-<h3>VMU のバックアップと書き戻し</h3>
+<h3>VMU のバックアップと書き戻し / <span lang="en">Backing up and restoring VMUs</span></h3>
 <ol class="steps">
-<li>挿してある VMU を確かめます。
+<li>挿してある VMU を確かめます。<span class="en" lang="en">Check which VMUs are plugged in.</span>
 <pre><code>py -3 -m netgd vmu ls</code></pre></li>
-<li>バックアップします。場所を指定しないと、挿さっている VMU を全部保存します。
+<li>バックアップします。場所を指定しないと、挿さっている VMU を全部保存します。<span class="en" lang="en">Back up. Without a position, every VMU plugged in is saved.</span>
 <pre><code>py -3 -m netgd vmu backup a1</code></pre></li>
-<li>画面に出た保存先（ふつうは <code>%LOCALAPPDATA%\netgd\vmu-backup</code> の中の <code>.bin</code> ファイル）を控えます。前回と同じ中身なら、新しくは保存されません。</li>
-<li>書き戻すときは、場所とそのファイルを指定します。
+<li>画面に出た保存先（ふつうは <code>%LOCALAPPDATA%\netgd\vmu-backup</code> の中の <code>.bin</code> ファイル）を控えます。前回と同じ中身なら、新しくは保存されません。<span class="en" lang="en">Note where it was saved (normally a <code>.bin</code> file under <code>%LOCALAPPDATA%\netgd\vmu-backup</code>). If the contents are the same as last time, no new file is saved.</span></li>
+<li>書き戻すときは、場所とそのファイルを指定します。<span class="en" lang="en">To restore, give the position and that file.</span>
 <pre><code>py -3 -m netgd vmu restore a1 "控えたファイルの場所.bin"</code></pre></li>
-<li><code>[y/N]</code> と聞かれたら <kbd>y</kbd> と <kbd>Enter</kbd> を押します。</li>
-<li>Dreamcast の画面に質問が出たら <kbd>A</kbd> を押します。</li>
+<li><code>[y/N]</code> と聞かれたら <kbd>y</kbd> と <kbd>Enter</kbd> を押します。<span class="en" lang="en">When asked <code>[y/N]</code>, press <kbd>y</kbd> and <kbd>Enter</kbd>.</span></li>
+<li>Dreamcast の画面に質問が出たら <kbd>A</kbd> を押します。<span class="en" lang="en">When the question appears on the Dreamcast, press <kbd>A</kbd>.</span></li>
 </ol>
-<div class="note danger">書き戻し（restore）は VMU の中身を丸ごと置き換えます。書く前に PC が自動でバックアップを取りますが、場所（a1 など）とファイルをよく確かめてください。</div>
-<p>PC が無いときは、Dreamcast だけで SD カードに VMU の控えを取ることもできます（「PC なしの VMU バックアップ」の項目、実機未確認）。SD カードの <code>NETGD/VMU/</code> の控え（<code>A1_00001.BIN</code> など）は、上と同じ形の VMU の中身なので、PC に写せば <code>netgd vmu restore</code> でも書き戻せます。なお、Dreamcast で VMU バックアップの画面を開いている間は、PC からの SD と VMU の操作は断られます（画面を B で閉じてから）。</p>
+<div class="note danger">書き戻し（restore）は VMU の中身を丸ごと置き換えます。書く前に PC が自動でバックアップを取りますが、場所（a1 など）とファイルをよく確かめてください。
+<span class="en" lang="en">Restore replaces the whole contents of the VMU. The PC takes a backup automatically first, but check the position (such as a1) and the file carefully.</span></div>
+<p>PC が無いときは、Dreamcast だけで SD カードに VMU の控えを取ることもできます（「PC なしの VMU バックアップ」の項目。実機で確かめたのは A1 のバックアップだけ）。SD カードの <code>NETGD/VMU/</code> の控え（<code>A1_00001.BIN</code> など）は、上と同じ形の VMU の中身なので、PC に写せば <code>netgd vmu restore</code> でも書き戻せます（この書き戻しは実機未確認）。なお、Dreamcast で VMU バックアップの画面を開いている間は、PC からの SD と VMU の操作は断られます（画面を B で閉じてから）。</p>
+<p class="en" lang="en">Without a PC, the Dreamcast alone can back up a VMU to the SD card (see "VMU backup without a PC"; only the backup of A1 is verified on hardware). The files in <code>NETGD/VMU/</code> (such as <code>A1_00001.BIN</code>) have the same format as above, so once copied to a PC they can also be written back with <code>netgd vmu restore</code> (that restore is not verified on hardware). While the VMU backup screen is open on the Dreamcast, SD and VMU operations from the PC are refused (close it with B first).</p>
 </section>
 
 <section id="pc-send">
-<h2>PC の操作：自分のプログラムを送る（dc-tool-ip）</h2>
+<h2>PC の操作：自分のプログラムを送る（dc-tool-ip） / <span lang="en">PC: sending your own programs (dc-tool-ip)</span></h2>
 <p><code>dc-tool-ip</code> は、プログラム（<code>.elf</code> ファイル）を Dreamcast に送って実行する道具です。文字の出力（ログ）も PC に表示されます。</p>
+<p class="en" lang="en"><code>dc-tool-ip</code> sends a program (an <code>.elf</code> file) to the Dreamcast and runs it. Its text output (log) is shown on the PC.</p>
 <ol class="steps">
-<li>Dreamcast で dcload-ip を起動し、IP アドレスが出るのを待ちます。</li>
-<li>ほかの dc-tool-ip が残っていないか確かめます。何も出なければ大丈夫です。何か出たときは、前の作業が続いていないか確かめます。Dreamcast を dcload-ip の画面に戻したあとも残っている場合は、<code>Stop-Process -Name dc-tool-ip</code> で閉じてから送ります。
+<li>Dreamcast で dcload-ip を起動し、IP アドレスが出るのを待ちます。<span class="en" lang="en">Start dcload-ip on the Dreamcast and wait for the IP address to appear.</span></li>
+<li>ほかの dc-tool-ip が残っていないか確かめます。何も出なければ大丈夫です。何か出たときは、前の作業が続いていないか確かめます。Dreamcast を dcload-ip の画面に戻したあとも残っている場合は、<code>Stop-Process -Name dc-tool-ip</code> で閉じてから送ります。<span class="en" lang="en">Check that no other dc-tool-ip is left running. No output means you are fine. If something appears, check whether earlier work is still going. If it is still there after the Dreamcast is back on the dcload-ip screen, close it with <code>Stop-Process -Name dc-tool-ip</code> before sending.</span>
 <pre><code>Get-Process dc-tool-ip -ErrorAction SilentlyContinue</code></pre></li>
-<li>送ります。<code>C:\work\hello.elf</code> は自分のファイルに置き換えます。<code>C:\DreamSDK</code> は DreamSDK の標準の場所です。
+<li>送ります。<code>C:\work\hello.elf</code> は自分のファイルに置き換えます。<code>C:\DreamSDK</code> は DreamSDK の標準の場所です。<span class="en" lang="en">Send it. Replace <code>C:\work\hello.elf</code> with your file. <code>C:\DreamSDK</code> is DreamSDK's standard location.</span>
 <pre><code>&amp; "C:\DreamSDK\opt\toolchains\dc\bin\dc-tool-ip.exe" -t 192.168.10.2 -x "C:\work\hello.elf"</code></pre></li>
-<li>プログラムが終われば <code>dc-tool-ip</code> も終わります。動き続けるプログラムのときは <kbd>Ctrl</kbd>+<kbd>C</kbd> で PC 側を止めます。Dreamcast のプログラムは動き続けるので、次を送る前に本体をリセットして dcload-ip を起動し直します。つながらないときは電源を入れ直します。</li>
+<li>プログラムが終われば <code>dc-tool-ip</code> も終わります。動き続けるプログラムのときは <kbd>Ctrl</kbd>+<kbd>C</kbd> で PC 側を止めます。Dreamcast のプログラムは動き続けるので、次を送る前に本体をリセットして dcload-ip を起動し直します。つながらないときは電源を入れ直します。<span class="en" lang="en"><code>dc-tool-ip</code> ends when the program ends. For a program that keeps running, stop the PC side with <kbd>Ctrl</kbd>+<kbd>C</kbd>. The Dreamcast program keeps running, so reset and start dcload-ip again before sending the next one. If it will not connect, power-cycle.</span></li>
 </ol>
 <p>ログをファイルにも残したいときは、別のリポジトリ <a href="https://github.com/iwa-kasoutuuuuuka/Dreamcast-Dev-Tools-for-BBA">Dreamcast-Dev-Tools-for-BBA</a> のスクリプトが便利です（<code>logs</code> フォルダに自動で保存されます）。そのリポジトリを clone したフォルダで次を打ちます。</p>
+<p class="en" lang="en">To keep the log in a file too, the scripts in the separate repository <a href="https://github.com/iwa-kasoutuuuuuka/Dreamcast-Dev-Tools-for-BBA">Dreamcast-Dev-Tools-for-BBA</a> are handy (logs are saved in its <code>logs</code> folder). In the folder where you cloned it, type:</p>
 <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\dc_run.ps1 "C:\work\hello.elf"</code></pre>
 <div class="note">
 <ul>
-<li>dc-tool-ip は同じ Dreamcast に対して 1 つずつ使います。前のものが残っていると、次が失敗します。</li>
-<li>プログラムから見た <code>/pc/</code> は PC のドライブです。直接起動した場合は「コマンドを打った場所のドライブ」、<code>dc_run.ps1</code> の場合は「ELF があるドライブ」になります。</li>
+<li>dc-tool-ip は同じ Dreamcast に対して 1 つずつ使います。前のものが残っていると、次が失敗します。<span class="en" lang="en">Run one dc-tool-ip at a time for a given Dreamcast. A leftover one makes the next fail.</span></li>
+<li>プログラムから見た <code>/pc/</code> は PC のドライブです。直接起動した場合は「コマンドを打った場所のドライブ」、<code>dc_run.ps1</code> の場合は「ELF があるドライブ」になります。<span class="en" lang="en"><code>/pc/</code> as seen by the program is a PC drive: run directly, the drive you typed the command from; with <code>dc_run.ps1</code>, the drive holding the ELF.</span></li>
 </ul>
 </div>
 </section>
 
 <section id="pc-mcp">
-<h2>PC の操作：AI から使う（netgd MCP）</h2>
+<h2>PC の操作：AI から使う（netgd MCP） / <span lang="en">PC: using it from an AI (netgd MCP)</span></h2>
 <p>MCP は、AI（Claude Code など）に PC の道具を使わせる仕組みです。netgd の MCP を登録してあると、「SD の一覧を見せて」「VMU をバックアップして」のように会話で頼めます。名前の変更、削除、上書き、VMU への書き込みなどの操作は、まず予定の内容が表示され、自分が了承してから実行されます（登録のしかたは <a href="../../tools/netgd/mcp/README_ja.md">MCP の説明</a>）。VMU への書き込みには Dreamcast の <kbd>A</kbd> も必要です。PC 側で読み書きできるのは、登録時に許可したフォルダ（<code>NETGD_MCP_ROOTS</code>）の中だけです。SD の作業のあとはセッション終了とリセットを忘れないでください。</p>
+<p class="en" lang="en">MCP lets an AI (such as Claude Code) use tools on your PC. With the netgd MCP registered, you can ask in conversation, for example "show me the SD card" or "back up the VMU". Renaming, deleting, overwriting and VMU writes first show what is going to happen and run only after you agree (for registration see the <a href="../../tools/netgd/mcp/README_ja.md">MCP notes, in Japanese</a>). VMU writes also need <kbd>A</kbd> on the Dreamcast. On the PC it can only read and write inside the folders allowed at registration (<code>NETGD_MCP_ROOTS</code>). After SD work, do not forget to end the session and reset.</p>
 </section>

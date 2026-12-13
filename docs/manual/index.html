@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NetGD / DC Toolbox 操作ガイド</title><style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--muted:#5a6673;--line:#d9dfe5;--accent:#d9520f;--soft:#fde9df;--danger:#b42318;--dsoft:#fde4e1;--code:#eef1f4}
-@media(prefers-color-scheme:dark){:root{--bg:#11161b;--card:#1a2027;--ink:#e6ebf0;--muted:#9aa6b2;--line:#2c353f;--accent:#ff7a3d;--soft:#3a2116;--danger:#ff8a7a;--dsoft:#3a1714;--code:#232b33;color-scheme:dark}}
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NetGD / DC Toolbox 操作ガイド / User Guide</title><style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--muted:#5a6673;--line:#d9dfe5;--accent:#d9520f;--soft:#fde9df;--danger:#b42318;--dsoft:#fde4e1;--code:#eef1f4;--en:#1f4e79;--enline:#9bb8d6}
+@media(prefers-color-scheme:dark){:root{--bg:#11161b;--card:#1a2027;--ink:#e6ebf0;--muted:#9aa6b2;--line:#2c353f;--accent:#ff7a3d;--soft:#3a2116;--danger:#ff8a7a;--dsoft:#3a1714;--code:#232b33;--en:#a9cbf0;--enline:#3f5f80;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 "Yu Gothic UI","Meiryo",system-ui,sans-serif}
 .wrap{max-width:900px;margin:0 auto;padding:24px 16px 64px}
@@ -22,721 +22,806 @@ pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow-x:auto}
 code,kbd{font-family:Consolas,monospace;background:var(--code);border-radius:4px;padding:0 .3em}
 pre code{padding:0;background:none}
 kbd{border:1px solid var(--line);font-weight:bold}
-</style></head><body><div class="wrap"><h1>NetGD / DC Toolbox 操作ガイド</h1><nav><ol><li><a href="#intro">はじめに</a></li><li><a href="#dc-start">DC TOOLBOX を起動する</a></li><li><a href="#dc-list">ゲームの一覧</a></li><li><a href="#dc-tools">X のツールの画面</a></li><li><a href="#dc-info">情報画面と言語</a></li><li><a href="#dc-dcload">dcload-ip</a></li><li><a href="#dc-mgr">SD / VMU マネージャー</a></li><li><a href="#dc-back">Y で DC TOOLBOX に戻る</a></li><li><a href="#dc-vmu">PC なしの VMU バックアップ（十字キーの下、実機未確認）</a></li><li><a href="#dc-power">電源を切ってよい時</a></li><li><a href="#pc-ready">PC の操作：はじめに</a></li><li><a href="#pc-gui">PC の操作：GUI（NetGD マネージャー）</a></li><li><a href="#pc-cli">PC の操作：netgd コマンド</a></li><li><a href="#pc-send">PC の操作：自分のプログラムを送る（dc-tool-ip）</a></li><li><a href="#pc-mcp">PC の操作：AI から使う（netgd MCP）</a></li><li><a href="#prepare">準備するものとつなぎ方</a></li><li><a href="#sdcard">SD カードの中身</a></li><li><a href="#addgame">ゲーム（自作ソフトなど）の追加</a></li><li><a href="#update-toolbox">DC TOOLBOX ディスクの更新（カードリーダーで）</a></li><li><a href="#trouble">困ったときは</a></li><li><a href="#never">やってはいけないこと</a></li></ol></nav><section id="intro">
-<h2>はじめに</h2>
+.en{display:block;color:var(--en);font-family:"Segoe UI",system-ui,sans-serif;font-size:.94em;line-height:1.55;border-left:3px solid var(--enline);padding-left:8px;margin-top:3px}
+p.en{margin:-8px 0 16px}
+h2 span[lang="en"],h3 span[lang="en"],h1 span[lang="en"]{color:var(--en);font-weight:600}
+code{overflow-wrap:anywhere}pre code{overflow-wrap:normal}
+@media(max-width:600px){
+section{padding:14px 12px}
+ol,ul{padding-left:1.4em}
+table,tbody,tr,th,td{display:block;width:auto}
+table{overflow-x:visible}
+tr{border:1px solid var(--line);border-radius:6px;margin:8px 0;overflow:hidden}
+th,td{border:0;border-top:1px solid var(--line)}
+tr>*:first-child{border-top:0;background:var(--code)}
+}
+</style></head><body><div class="wrap"><h1>NetGD / DC Toolbox 操作ガイド / <span lang="en">User Guide</span></h1><nav><ol><li><a href="#intro">はじめに / <span lang="en">Introduction</span></a></li><li><a href="#dc-start">DC TOOLBOX を起動する / <span lang="en">Starting DC TOOLBOX</span></a></li><li><a href="#dc-list">ゲームの一覧 / <span lang="en">The game list</span></a></li><li><a href="#dc-tools">X のツールの画面 / <span lang="en">The Tools screen (X)</span></a></li><li><a href="#dc-info">情報画面と言語 / <span lang="en">Information screen and language</span></a></li><li><a href="#dc-dcload">dcload-ip</a></li><li><a href="#dc-mgr">SD / VMU マネージャー / <span lang="en">SD / VMU Manager</span></a></li><li><a href="#dc-back">Y で DC TOOLBOX に戻る / <span lang="en">Returning to DC TOOLBOX with Y</span></a></li><li><a href="#dc-vmu">PC なしの VMU バックアップ（十字キーの下） / <span lang="en">VMU backup without a PC (D-pad down)</span></a></li><li><a href="#dc-power">電源を切ってよい時 / <span lang="en">When it is safe to turn the power off</span></a></li><li><a href="#pc-ready">PC の操作：はじめに / <span lang="en">PC: getting started</span></a></li><li><a href="#pc-gui">PC の操作：GUI（NetGD マネージャー） / <span lang="en">PC: the GUI (NetGD Manager)</span></a></li><li><a href="#pc-cli">PC の操作：netgd コマンド / <span lang="en">PC: the netgd command</span></a></li><li><a href="#pc-send">PC の操作：自分のプログラムを送る（dc-tool-ip） / <span lang="en">PC: sending your own programs (dc-tool-ip)</span></a></li><li><a href="#pc-mcp">PC の操作：AI から使う（netgd MCP） / <span lang="en">PC: using it from an AI (netgd MCP)</span></a></li><li><a href="#prepare">準備するものとつなぎ方 / <span lang="en">What you need and how to connect it</span></a></li><li><a href="#sdcard">SD カードの中身 / <span lang="en">SD card contents</span></a></li><li><a href="#addgame">ゲーム（自作ソフトなど）の追加 / <span lang="en">Adding games (homebrew and so on)</span></a></li><li><a href="#update-toolbox">DC TOOLBOX ディスクの更新（カードリーダーで） / <span lang="en">Updating the DC TOOLBOX disc (card reader)</span></a></li><li><a href="#trouble">困ったときは / <span lang="en">Troubleshooting</span></a></li><li><a href="#never">やってはいけないこと / <span lang="en">Things you must not do</span></a></li></ol></nav><section id="intro">
+<h2>はじめに / <span lang="en">Introduction</span></h2>
 <p>このガイドは、NetGD（GDEMU 用の自作ファームウェア）を入れた Dreamcast と、PC からの SD カード・VMU の管理の使い方をまとめたものです。はじめのほうは Dreamcast 側の操作です。PC 側の操作は「PC の操作」の項目、準備と困ったときの対処は「準備するものとつなぎ方」から後の項目を見てください。</p>
-<div class="note">このガイドの Dreamcast の画面写真は、Dreamcast と同じ画面のプログラムを PC の上で動かして描いたもの（ホスト描画）と、エミュレーター（Flycast）で撮ったものです。実機の画面を撮ったものではありません。写っているゲーム名、絵、セーブデータ、SD カードの中身、容量などは、撮影用の架空のデータです。</div>
-<div class="note danger">2026-12-13 の版の新しい見た目と新しい機能（日本語／英語の画面、ディスクの絵、最後に遊んだゲーム、お気に入り、並び順、複数枚のゲームのまとめ、PC なしの VMU バックアップ）は、PC 上の試験とエミュレーターでだけ確かめてあり、<strong>実機ではまだ確かめていません</strong>。この印 <strong>（実機未確認）</strong> の付いた所は特に注意してください。</div>
-<h3>ことば</h3>
+<p class="en" lang="en">This guide explains how to use a Dreamcast running NetGD (an open firmware for the GDEMU board) and how to manage its SD card and VMUs from a PC. The first sections cover the Dreamcast. For the PC side see the "PC" sections; for setup and troubleshooting see the sections from "What you need and how to connect it" onwards.</p>
+<div class="note">このガイドの Dreamcast の画面写真は、Dreamcast と同じ画面のプログラムを PC の上で動かして描いたもの（ホスト描画）と、エミュレーター（Flycast）で撮ったものです。実機の画面を撮ったものではありません。写っているゲーム名、絵、セーブデータ、SD カードの中身、容量などは、撮影用の架空のデータです。
+<span class="en" lang="en">The Dreamcast screenshots in this guide were drawn on a PC by the same screen code the Dreamcast runs (host renders), or taken in an emulator (Flycast). None of them is a capture from a real console. The game names, pictures, saves, card contents and sizes in them are made-up sample data.</span></div>
+<div class="note">
+<p><strong>2026-12-13 の版で実機で確かめたこと：</strong>新しい画面の見た目、ディスクの絵（3 本）、言語の切り替えと電源を切っても覚えていること、最後に遊んだゲーム、お気に入り（電源を切っても残る）、並び順の設定が保存されること、SD / VMU マネージャーの起動、VMU（A1）の SD カードへのバックアップ。並び順は、カードの 3 本が番号順でも名前順でも同じ並びになるため、順番が入れ替わるところは実機で見ていません。</p>
+<p class="en" lang="en"><strong>Verified on real hardware with the 2026-12-13 version:</strong> the new screen design, disc art (3 games), language switching and that the language is kept across power-off, the last-played game, favourites (kept across power-off), the sort setting being saved, starting SD / VMU Manager, and backing up VMU A1 to the SD card. The 3 games on the card come out in the same order by number and by name, so reordering itself has not been seen on hardware.</p>
+</div>
+<div class="note danger">
+<p><strong>実機でまだ確かめていないこと：</strong>複数枚のゲームのまとめ、VMU の書き戻しと、その失敗・やり直しの画面、一覧のスクロールバー、名前順の並べ替え。このほか、このガイドで <strong>（実機未確認）</strong> の印が付いた所は特に注意してください。</p>
+<p class="en" lang="en"><strong>Not yet verified on real hardware:</strong> grouping of multi-disc games, VMU restore and its failure and retry screens, the list scrollbar, and reordering by name. Also take care wherever this guide says <strong>(not verified on hardware)</strong>.</p>
+</div>
+<h3>ことば / <span lang="en">Terms</span></h3>
 <table>
-<tr><th>ことば</th><th>意味</th></tr>
-<tr><td>GDEMU</td><td>Dreamcast の GD-ROM ドライブの代わりに付ける基板。SD カードのディスクイメージをディスクとして読ませる。</td></tr>
-<tr><td>NetGD</td><td>この GDEMU に入れている自作のファームウェア（基板の中のプログラム）。画面の右上に <code>fw 5.20.0</code> のように出る。</td></tr>
-<tr><td>GDmenu</td><td>SD のフォルダ <code>01</code> にある、ゲームを選ぶメニュー。</td></tr>
-<tr><td>DC TOOLBOX</td><td>フォルダ <code>02</code> のディスク。ゲームの一覧と、道具（SD / VMU マネージャー、dcload-ip）をまとめたもの。</td></tr>
-<tr><td>BBA</td><td>ブロードバンドアダプタ（Dreamcast の LAN の口）。PC とケーブルで直接つなぐ。Dreamcast 側の IP アドレスは <code>192.168.10.2</code>。</td></tr>
-<tr><td>VMU</td><td>コントローラーに挿すメモリーカード（ビジュアルメモリ）。</td></tr>
-<tr><td>SD セッション</td><td>SD カードに書ける状態にしている間のこと。終わるまでゲーム側からはカードの新しい中身が見えない。</td></tr>
+<tr><th>ことば<span class="en" lang="en">Term</span></th><th>意味<span class="en" lang="en">Meaning</span></th></tr>
+<tr><td>GDEMU</td><td>Dreamcast の GD-ROM ドライブの代わりに付ける基板。SD カードのディスクイメージをディスクとして読ませる。<span class="en" lang="en">A board that replaces the Dreamcast's GD-ROM drive and presents disc images on an SD card as discs.</span></td></tr>
+<tr><td>NetGD</td><td>この GDEMU に入れている自作のファームウェア（基板の中のプログラム）。画面の右上に <code>fw 5.20.0</code> のように出る。<span class="en" lang="en">The open firmware (the program inside the board) installed on this GDEMU. The top right of the screen shows something like <code>fw 5.20.0</code>.</span></td></tr>
+<tr><td>GDmenu</td><td>SD のフォルダ <code>01</code> にある、ゲームを選ぶメニュー。<span class="en" lang="en">The game menu in folder <code>01</code> of the SD card.</span></td></tr>
+<tr><td>DC TOOLBOX</td><td>フォルダ <code>02</code> のディスク。ゲームの一覧と、道具（SD / VMU マネージャー、dcload-ip）をまとめたもの。<span class="en" lang="en">The disc in folder <code>02</code>: a game list plus the tools (SD / VMU Manager, dcload-ip).</span></td></tr>
+<tr><td>BBA</td><td>ブロードバンドアダプタ（Dreamcast の LAN の口）。PC とケーブルで直接つなぐ。Dreamcast 側の IP アドレスは <code>192.168.10.2</code>。<span class="en" lang="en">The Broadband Adapter (the Dreamcast's LAN port), cabled straight to the PC. The Dreamcast's IP address is <code>192.168.10.2</code>.</span></td></tr>
+<tr><td>VMU</td><td>コントローラーに挿すメモリーカード（ビジュアルメモリ）。<span class="en" lang="en">The memory card that plugs into the controller (Visual Memory Unit).</span></td></tr>
+<tr><td>SD セッション<span class="en" lang="en">SD session</span></td><td>SD カードに書ける状態にしている間のこと。終わるまでゲーム側からはカードの新しい中身が見えない。<span class="en" lang="en">The time during which the SD card is open for writing. Games do not see the card's new contents until it is over.</span></td></tr>
 </table>
-<h3>このガイドで使う SD カードの並び</h3>
+<h3>このガイドで使う SD カードの並び / <span lang="en">SD card layout used in this guide</span></h3>
 <table>
-<tr><th>フォルダ</th><th>中身</th><th>役目</th></tr>
-<tr><td><code>01</code></td><td>GDmenu</td><td>ゲームを選んで起動する。</td></tr>
-<tr><td><code>02</code></td><td>DC TOOLBOX</td><td>ゲームの一覧（GDmenu とは別の作り）と、<kbd>X</kbd> で開くツールの画面（情報、SD / VMU マネージャー、dcload-ip、並び順）。</td></tr>
-<tr><td><code>03</code> 以降</td><td>ゲーム</td><td>GDmenu からも DC TOOLBOX からも選べる。</td></tr>
-<tr><td><code>NETGD/</code></td><td>DC TOOLBOX の設定と VMU の控え</td><td><code>NETGD/MENU.DAT</code>（言語・最後のゲーム・お気に入り・並び順）と <code>NETGD/VMU/</code>（VMU のバックアップ）。どちらも自動で作られます。</td></tr>
+<tr><th>フォルダ<span class="en" lang="en">Folder</span></th><th>中身<span class="en" lang="en">Contents</span></th><th>役目<span class="en" lang="en">Role</span></th></tr>
+<tr><td><code>01</code></td><td>GDmenu</td><td>ゲームを選んで起動する。<span class="en" lang="en">Choose and start games.</span></td></tr>
+<tr><td><code>02</code></td><td>DC TOOLBOX</td><td>ゲームの一覧（GDmenu とは別の作り）と、<kbd>X</kbd> で開くツールの画面（情報、SD / VMU マネージャー、dcload-ip、並び順）。<span class="en" lang="en">A game list (separate from GDmenu) and, on <kbd>X</kbd>, the Tools screen (Information, SD / VMU Manager, dcload-ip, Sort).</span></td></tr>
+<tr><td><code>03</code> 以降<span class="en" lang="en"><code>03</code> and up</span></td><td>ゲーム<span class="en" lang="en">Games</span></td><td>GDmenu からも DC TOOLBOX からも選べる。<span class="en" lang="en">Selectable from both GDmenu and DC TOOLBOX.</span></td></tr>
+<tr><td><code>NETGD/</code></td><td>DC TOOLBOX の設定と VMU の控え<span class="en" lang="en">DC TOOLBOX settings and VMU backups</span></td><td><code>NETGD/MENU.DAT</code>（言語・最後のゲーム・お気に入り・並び順）と <code>NETGD/VMU/</code>（VMU のバックアップ）。どちらも自動で作られます。<span class="en" lang="en"><code>NETGD/MENU.DAT</code> (language, last game, favourites, sort) and <code>NETGD/VMU/</code> (VMU backups). Both are created automatically.</span></td></tr>
 </table>
 <p>電源を入れたときにどちらのメニューが出るかは <code>GDEMU.INI</code> の <code>reset_goto</code> で決まります（<code>1</code> なら GDmenu、DC TOOLBOX のフォルダの番号なら DC TOOLBOX）。</p>
-<div class="note">以前の構成では <code>02</code> が dcload-ip、<code>03</code> が netgd-mgr（SD / VMU Manager）でした。今はこの 2 つを DC TOOLBOX 1 枚にまとめています。古い説明の「フォルダ 03 の NETGD MANAGER」は、今は「DC TOOLBOX → <kbd>X</kbd> → SD / VMU マネージャー」です。</div>
-<h3>画面の言語</h3>
-<p>DC TOOLBOX と SD / VMU マネージャーの画面は、日本語か英語で出ます（実機未確認）。</p>
+<p class="en" lang="en">Which menu appears at power-on is set by <code>reset_goto</code> in <code>GDEMU.INI</code> (<code>1</code> for GDmenu, or the DC TOOLBOX folder's number for DC TOOLBOX).</p>
+<div class="note">以前の構成では <code>02</code> が dcload-ip、<code>03</code> が netgd-mgr（SD / VMU Manager）でした。今はこの 2 つを DC TOOLBOX 1 枚にまとめています。古い説明の「フォルダ 03 の NETGD MANAGER」は、今は「DC TOOLBOX → <kbd>X</kbd> → SD / VMU マネージャー」です。
+<span class="en" lang="en">In the earlier layout <code>02</code> was dcload-ip and <code>03</code> was netgd-mgr (SD / VMU Manager). Both are now inside the single DC TOOLBOX disc. Where older text says "NETGD MANAGER in folder 03", read "DC TOOLBOX → <kbd>X</kbd> → SD / VMU Manager".</span></div>
+<h3>画面の言語 / <span lang="en">Screen language</span></h3>
+<p>DC TOOLBOX と SD / VMU マネージャーの画面は、日本語か英語で出ます。言語の切り替えと、電源を切っても覚えていることは実機で確かめてあります。</p>
+<p class="en" lang="en">The DC TOOLBOX and SD / VMU Manager screens are shown in Japanese or English. Switching the language, and keeping it across power-off, has been verified on hardware.</p>
 <ul>
-<li>最初は「自動」：本体の言語の設定（本体のメニューで決めるもの）が日本語なら日本語、それ以外なら英語です。</li>
-<li>DC TOOLBOX では、情報画面の <kbd>X</kbd> で 自動 → 日本語 → English と変えられます。選んだ言語は SD カードに覚えます（下の「情報」の節）。</li>
-<li>SD / VMU マネージャーは、本体の言語の設定だけに従います（DC TOOLBOX で選んだ言語は引き継ぎません）。</li>
-<li>英語の画面では、このガイドに括弧で書いた英語の文がそのまま出ます。日本語の画面にない文（ファイル名やファームウェアからの文）は英語のまま出ます。</li>
+<li>最初は「自動」：本体の言語の設定（本体のメニューで決めるもの）が日本語なら日本語、それ以外なら英語です。<span class="en" lang="en">The default is "auto": Japanese if the console's language setting (set in the console's own menu) is Japanese, otherwise English.</span></li>
+<li>DC TOOLBOX では、情報画面の <kbd>X</kbd> で 自動 → 日本語 → English と変えられます。選んだ言語は SD カードに覚えます（下の「情報」の節）。<span class="en" lang="en">In DC TOOLBOX, <kbd>X</kbd> on the Information screen cycles auto → Japanese → English. The choice is saved on the SD card (see "Information screen" below).</span></li>
+<li>SD / VMU マネージャーは、本体の言語の設定だけに従います（DC TOOLBOX で選んだ言語は引き継ぎません）。<span class="en" lang="en">SD / VMU Manager follows only the console's language setting (it does not take over the choice made in DC TOOLBOX).</span></li>
+<li>英語の画面では、このガイドに括弧で書いた英語の文がそのまま出ます。日本語の画面にない文（ファイル名やファームウェアからの文）は英語のまま出ます。<span class="en" lang="en">The English text in this guide quotes the strings of the English screens. Text that has no Japanese version (file names, messages from the firmware) appears in English on the Japanese screens too.</span></li>
 </ul>
-<figure class="shot"><img src="img/dc-list-en.png" alt="英語の画面のゲーム一覧"><figcaption>英語のときのゲーム一覧（ホスト描画。ゲーム名や絵は架空）</figcaption></figure>
+<figure class="shot"><img src="img/dc-list-en.png" alt="英語の画面のゲーム一覧 / Game list on the English screen"><figcaption>英語のときのゲーム一覧（ホスト描画。ゲーム名や絵は架空）<span class="en" lang="en">The game list in English (host render; names and pictures are made up)</span></figcaption></figure>
 <p>このガイドでは画面の文字を <code>このように</code> 書きます。ボタンは <kbd>A</kbd> <kbd>B</kbd> <kbd>X</kbd> <kbd>Y</kbd> <kbd>START</kbd> のように書きます。画面の下の段には、そのとき使えるボタンが色の丸と一緒に出ます。</p>
+<p class="en" lang="en">On-screen text is written <code>like this</code>, and buttons as <kbd>A</kbd> <kbd>B</kbd> <kbd>X</kbd> <kbd>Y</kbd> <kbd>START</kbd>. The bottom of the screen shows the buttons you can use at that moment, each with a coloured marker.</p>
 </section>
 
 <section id="dc-start">
-<h2>DC TOOLBOX を起動する</h2>
+<h2>DC TOOLBOX を起動する / <span lang="en">Starting DC TOOLBOX</span></h2>
 <ol class="steps">
-<li>Dreamcast の電源を入れる。<code>reset_goto</code> が DC TOOLBOX のフォルダなら、そのまま DC TOOLBOX が出ます。GDmenu が出たときは、GDmenu の一覧で <code>DC TOOLBOX</code> を選んで起動する。</li>
-<li>少しの間 <code>NetGD ファームウェアを探しています…</code>（<code>Looking for the NetGD firmware ...</code>）と出る。</li>
-<li>ゲームの一覧が出る。左上に <code>DC TOOLBOX</code>、右上にゲームの数と <code>fw 5.20.0</code>（NetGD の版）が出れば正常です。</li>
+<li>Dreamcast の電源を入れる。<code>reset_goto</code> が DC TOOLBOX のフォルダなら、そのまま DC TOOLBOX が出ます。GDmenu が出たときは、GDmenu の一覧で <code>DC TOOLBOX</code> を選んで起動する。<span class="en" lang="en">Turn the Dreamcast on. If <code>reset_goto</code> is the DC TOOLBOX folder, DC TOOLBOX appears directly. If GDmenu appears, choose <code>DC TOOLBOX</code> in its list and start it.</span></li>
+<li>少しの間 <code>NetGD ファームウェアを探しています…</code> と出る。<span class="en" lang="en">For a moment the screen shows <code>Looking for the NetGD firmware ...</code>.</span></li>
+<li>ゲームの一覧が出る。左上に <code>DC TOOLBOX</code>、右上にゲームの数と <code>fw 5.20.0</code>（NetGD の版）が出れば正常です。<span class="en" lang="en">The game list appears. All is well if <code>DC TOOLBOX</code> is at the top left, and the number of games and <code>fw 5.20.0</code> (the NetGD version) at the top right.</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-list.png" alt="DC TOOLBOX のゲーム一覧"><figcaption>DC TOOLBOX のゲーム一覧。左が一覧、右が選んだゲームの絵と情報、下が使えるボタン。（ホスト描画。ゲーム名や絵は架空）</figcaption></figure>
+<figure class="shot"><img src="img/dc-list.png" alt="DC TOOLBOX のゲーム一覧 / DC TOOLBOX game list"><figcaption>DC TOOLBOX のゲーム一覧。左が一覧、右が選んだゲームの絵と情報、下が使えるボタン。（ホスト描画。ゲーム名や絵は架空）<span class="en" lang="en">The DC TOOLBOX game list: the list on the left, the selected game's picture and details on the right, the available buttons at the bottom. (Host render; names and pictures are made up)</span></figcaption></figure>
 <div class="note">
 <p>一覧の代わりに次の画面が出たときは、ゲームの一覧は使えません。</p>
+<p class="en" lang="en">If one of these screens appears instead of the list, the game list cannot be used.</p>
 <ul>
-<li><code>NetGD ファームウェアが見つかりません</code>（<code>NetGD firmware not found</code>）：NetGD でないファームウェア（純正の GDEMU など）。SD カードには何もしません。<kbd>X</kbd> のツールでは dcload-ip だけ使えます。</li>
-<li>SD カードを読めないという画面：<kbd>X</kbd> のツールで組み込みの道具だけは起動できます。対処は「困ったときは」の項目を見てください。</li>
+<li><code>NetGD ファームウェアが見つかりません</code>：NetGD でないファームウェア（純正の GDEMU など）。SD カードには何もしません。<kbd>X</kbd> のツールでは dcload-ip だけ使えます。<span class="en" lang="en"><code>NetGD firmware not found</code>: the firmware is not NetGD (for example a stock GDEMU). Nothing is done to the SD card. In the Tools on <kbd>X</kbd>, only dcload-ip can be used.</span></li>
+<li>SD カードを読めないという画面：<kbd>X</kbd> のツールで組み込みの道具だけは起動できます。対処は「困ったときは」の項目を見てください。<span class="en" lang="en">A screen saying the SD card cannot be read: only the built-in tools can be started from the Tools on <kbd>X</kbd>. See "Troubleshooting".</span></li>
 </ul>
 <p>どちらも <kbd>START</kbd> で BIOS（本体のメニュー）へ移れます。</p>
+<p class="en" lang="en">On both, <kbd>START</kbd> takes you to the BIOS (the console's own menu).</p>
 </div>
 </section>
 
 <section id="dc-list">
-<h2>ゲームの一覧</h2>
-<p>SD カードのゲームのフォルダが並びます。フォルダ <code>01</code>（GDmenu）と <code>NETGD</code> は出ません。一度に 7 行出ます。</p>
-<h3>1 行の見かた</h3>
+<h2>ゲームの一覧 / <span lang="en">The game list</span></h2>
+<p>SD カードのゲームのフォルダが並びます。フォルダ <code>01</code>（GDmenu）と <code>NETGD</code> は出ません。一度に 7 行出ます。一覧が 7 行より長いときは右にスクロールバーが出ます（スクロールバーは実機未確認）。</p>
+<p class="en" lang="en">The game folders on the SD card are listed. Folder <code>01</code> (GDmenu) and <code>NETGD</code> are not shown. Seven rows are shown at a time; a longer list has a scrollbar on the right (the scrollbar is not verified on hardware).</p>
+<h3>1 行の見かた / <span lang="en">Reading a row</span></h3>
 <ul>
-<li>左：題名。<code>GAME.CFG</code>、<code>NAME.TXT</code> の 1 行目、ディスクの中の題名（GDI のみ）、フォルダ名の順に、先に見つかったもの。読み終わるまでは番号だけが出ます（下に <code>SD カードを読んでいます 3/9…</code>）。</li>
-<li>右：フォルダの番号と、イメージの形式（<code>GDI</code> / <code>CDI</code> / <code>CUE</code>）。<code>*</code> は <code>GDEMU.CFG</code> で既定に決めてあるフォルダ。<code>★</code> はお気に入り（下の節）。</li>
-<li>暗い行：<code>（未完了）</code>（送りかけ）、<code>（空のフォルダ）</code>（イメージが無い）、読めないフォルダ。</li>
-<li>複数枚のゲームは 1 行にまとまり、題名の後ろに <code>（2 枚）</code> のように出ます（下の節）。</li>
+<li>左：題名。<code>GAME.CFG</code>、<code>NAME.TXT</code> の 1 行目、ディスクの中の題名（GDI のみ）、フォルダ名の順に、先に見つかったもの。読み終わるまでは番号だけが出ます（下に <code>SD カードを読んでいます 3/9…</code>）。<span class="en" lang="en">Left: the title, taken from the first of these that exists: <code>GAME.CFG</code>, the first line of <code>NAME.TXT</code>, the title inside the disc (GDI only), the folder name. Until reading finishes only the number is shown (with <code>Scanning 3/9 ...</code> below).</span></li>
+<li>右：フォルダの番号と、イメージの形式（<code>GDI</code> / <code>CDI</code> / <code>CUE</code>）。<code>*</code> は <code>GDEMU.CFG</code> で既定に決めてあるフォルダ。<code>★</code> はお気に入り（下の節）。<span class="en" lang="en">Right: the folder number and the image type (<code>GDI</code> / <code>CDI</code> / <code>CUE</code>). <code>*</code> marks the folder set as default in <code>GDEMU.CFG</code>; <code>★</code> marks a favourite (see below).</span></li>
+<li>暗い行：<code>（未完了）</code>（送りかけ）、<code>（空のフォルダ）</code>（イメージが無い）、読めないフォルダ。<span class="en" lang="en">Dim rows: <code>(incomplete)</code> (partly sent), <code>(empty folder)</code> (no image), or a folder that cannot be read.</span></li>
+<li>複数枚のゲームは 1 行にまとまり、題名の後ろに <code>（2 枚）</code> のように出ます（下の節）。<span class="en" lang="en">A multi-disc game is one row, with something like <code>(2 discs)</code> after the title (see below).</span></li>
 </ul>
-<h3>右の欄（絵と情報）</h3>
-<p>選んでいるゲームの絵、題名、フォルダ、形式、リセットしたときの行き先が出ます（実機未確認）。</p>
+<h3>右の欄（絵と情報） / <span lang="en">The right panel (picture and details)</span></h3>
+<p>選んでいるゲームの絵、題名、フォルダ、形式、リセットしたときの行き先が出ます。</p>
+<p class="en" lang="en">It shows the selected game's picture, title, <code>Folder</code>, <code>Type</code>, and where <code>Reset</code> goes.</p>
 <ul>
-<li>絵は、ゲームのフォルダに <code>NETGD.ART</code>（PC の <code>netgd-send art</code> で作る）があればそれ、無ければ<strong>ディスクの中の絵</strong>（GDmenu が出すのと同じ <code>0GDTEX.PVR</code>）、どちらも無ければ色の四角に題名の仮の絵です。</li>
-<li>ディスクの絵は、カーソルを止めてから少し（1 秒ほど）して出ます。カーソルを動かすと読むのをやめるので、速く動かしても待たされません。</li>
-<li>GDI・CDI・CUE のどれでも出ますが、珍しい形の絵や壊れた絵は仮の絵のままです。</li>
+<li>絵は、ゲームのフォルダに <code>NETGD.ART</code>（PC の <code>netgd-send art</code> で作る）があればそれ、無ければ<strong>ディスクの中の絵</strong>（GDmenu が出すのと同じ <code>0GDTEX.PVR</code>）、どちらも無ければ色の四角に題名の仮の絵です。ディスクの中の絵の表示は、実機で 3 本について確かめてあります。<span class="en" lang="en">The picture is <code>NETGD.ART</code> (made with <code>netgd-send art</code> on the PC) if the game folder has one; otherwise <strong>the picture inside the disc</strong> (the same <code>0GDTEX.PVR</code> GDmenu shows); otherwise a placeholder, a coloured square with the title. Disc art has been verified on hardware with 3 games.</span></li>
+<li>ディスクの絵は、カーソルを止めてから少し（1 秒ほど）して出ます。カーソルを動かすと読むのをやめるので、速く動かしても待たされません。<span class="en" lang="en">Disc art appears a moment (about a second) after the cursor stops. Reading is dropped when the cursor moves, so moving quickly never makes you wait.</span></li>
+<li>GDI・CDI・CUE のどれでも出ますが、珍しい形の絵や壊れた絵は仮の絵のままです。<span class="en" lang="en">It works with GDI, CDI and CUE; unusual or broken pictures keep the placeholder.</span></li>
 </ul>
-<h3>ボタン</h3>
+<h3>ボタン / <span lang="en">Buttons</span></h3>
 <table>
-<tr><th>ボタン</th><th>はたらき</th></tr>
-<tr><td>十字キー上下（アナログも）</td><td>1 行ずつ動く。押し続けると連続して動く。</td></tr>
-<tr><td>十字キー左右、<kbd>L</kbd> / <kbd>R</kbd></td><td>1 ページ（7 行）ずつ動く。</td></tr>
-<tr><td><kbd>A</kbd>（<code>起動</code>）</td><td>選んだゲームを起動する。複数枚のゲームでは、ディスクを選ぶ画面になる。</td></tr>
-<tr><td><kbd>B</kbd>（<code>お気に入り</code>）</td><td>選んだゲームをお気に入りに入れる／外す（実機未確認）。</td></tr>
-<tr><td><kbd>X</kbd>（<code>ツール</code>）</td><td>ツールの画面を開く（次の節）。</td></tr>
-<tr><td><kbd>Y</kbd>（<code>転送</code>）</td><td>BBA で PC からゲームを受け取る画面。<strong>実機では未確認</strong>の機能です。PC からゲームを入れるときは SD / VMU マネージャーを使ってください。</td></tr>
-<tr><td><kbd>START</kbd>（<code>本体メニュー</code>）</td><td>BIOS（本体のメニュー）へ行くか聞かれる。<kbd>A</kbd> で BIOS へ、<kbd>B</kbd> で一覧に戻る。</td></tr>
+<tr><th>ボタン<span class="en" lang="en">Button</span></th><th>はたらき<span class="en" lang="en">Action</span></th></tr>
+<tr><td>十字キー上下（アナログも）<span class="en" lang="en">D-pad up / down (analog stick too)</span></td><td>1 行ずつ動く。押し続けると連続して動く。<span class="en" lang="en">Move one row (<code>Select</code>). Hold to repeat.</span></td></tr>
+<tr><td>十字キー左右、<kbd>L</kbd> / <kbd>R</kbd><span class="en" lang="en">D-pad left / right, <kbd>L</kbd> / <kbd>R</kbd></span></td><td>1 ページ（7 行）ずつ動く。<span class="en" lang="en">Move one page of 7 rows (<code>Page</code>).</span></td></tr>
+<tr><td><kbd>A</kbd>（<code>起動</code>）</td><td>選んだゲームを起動する。複数枚のゲームでは、ディスクを選ぶ画面になる。<span class="en" lang="en"><code>Start</code>: start the selected game. For a multi-disc game, opens the disc chooser.</span></td></tr>
+<tr><td><kbd>B</kbd>（<code>お気に入り</code>）</td><td>選んだゲームをお気に入りに入れる／外す。<span class="en" lang="en"><code>Favourite</code>: add the selected game to favourites, or remove it.</span></td></tr>
+<tr><td><kbd>X</kbd>（<code>ツール</code>）</td><td>ツールの画面を開く（次の節）。<span class="en" lang="en"><code>Tools</code>: open the Tools screen (next section).</span></td></tr>
+<tr><td><kbd>Y</kbd>（<code>転送</code>）</td><td>BBA で PC からゲームを受け取る画面。<strong>実機では未確認</strong>の機能です。PC からゲームを入れるときは SD / VMU マネージャーを使ってください。<span class="en" lang="en"><code>Network</code>: a screen that receives games from a PC over the BBA. This feature is <strong>not verified on hardware</strong>; to add games from a PC, use SD / VMU Manager.</span></td></tr>
+<tr><td><kbd>START</kbd>（<code>本体メニュー</code>）</td><td>BIOS（本体のメニュー）へ行くか聞かれる。<kbd>A</kbd> で BIOS へ、<kbd>B</kbd> で一覧に戻る。<span class="en" lang="en"><code>BIOS menu</code>: asks <code>Go back to the BIOS menu?</code>. <kbd>A</kbd> goes to the BIOS, <kbd>B</kbd> returns to the list.</span></td></tr>
 </table>
 <p>同じ瞬間に 2 つ以上のボタンを押したときは、1 つだけが効きます。</p>
-<h3>ゲームを起動する</h3>
+<p class="en" lang="en">If two or more buttons are pressed at the same moment, only one takes effect.</p>
+<h3>ゲームを起動する / <span lang="en">Starting a game</span></h3>
 <ol class="steps">
-<li>十字キーでゲームを選び、<kbd>A</kbd> を押す。</li>
-<li>ディスクを入れ替えている、起動している、という表示が出る。</li>
-<li>ゲームが始まる。</li>
+<li>十字キーでゲームを選び、<kbd>A</kbd> を押す。<span class="en" lang="en">Choose a game with the D-pad and press <kbd>A</kbd>.</span></li>
+<li>ディスクを入れ替えている、起動している、という表示が出る。<span class="en" lang="en">Messages show that the disc is being mounted (<code>Mounting ... ...</code>) and started (<code>Starting ... ...</code>).</span></li>
+<li>ゲームが始まる。<span class="en" lang="en">The game starts.</span></li>
 </ol>
 <div class="note">
 <ul>
-<li>DC TOOLBOX を電源投入のメニューにした構成（<code>reset_goto</code> が DC TOOLBOX のフォルダ）で、一覧からゲームがそのまま起動することは実機で確かめてあります（以前の見た目の版、各 1 回）。新しい見た目の版での起動は<strong>実機未確認</strong>です。</li>
-<li>起動できないときは理由の画面が出ます（例：イメージが無い、送りかけ、ドライブの準備ができない）。<kbd>A</kbd> で一覧に戻ります。</li>
+<li>DC TOOLBOX を電源投入のメニューにした構成（<code>reset_goto</code> が DC TOOLBOX のフォルダ）で、一覧からゲームがそのまま起動することは実機で確かめてあります（以前の見た目の版、各 1 回）。<span class="en" lang="en">With DC TOOLBOX as the power-on menu (<code>reset_goto</code> = its folder), a game starting directly from the list was verified on hardware (with the version before the new design, once each).</span></li>
+<li>起動できないときは理由の画面が出ます（例：イメージが無い、送りかけ、ドライブの準備ができない）。<kbd>A</kbd> で一覧に戻ります。<span class="en" lang="en">If a game cannot be started, a screen gives the reason (for example no image, partly sent, drive not ready). <kbd>A</kbd> returns to the list (<code>Back to the list</code>).</span></li>
 </ul>
 </div>
-<h3>最後に遊んだゲーム（実機未確認）</h3>
+<h3>最後に遊んだゲーム / <span lang="en">Last-played game</span></h3>
 <p>一覧から起動したゲームを SD カードに覚えます。次に DC TOOLBOX が出たとき（リセット・電源の入れ直し）、カーソルはそのゲームの行にあります。覚えるのはフォルダの名前なので、ゲームを足してもずれません。フォルダが無くなっていれば先頭です。ツールの「GDmenu（フォルダ 01）」から起動したときは変わりません。</p>
-<h3>お気に入り（B、実機未確認）</h3>
-<figure class="shot"><img src="img/dc-list-favourite.png" alt="お気に入りに入れた一覧"><figcaption>B でお気に入りに入れたところ。★ が付いて一番上に移り、下に「お気に入りに入れました」。（ホスト描画。ゲーム名や絵は架空）</figcaption></figure>
+<p class="en" lang="en">The game started from the list is remembered on the SD card. The next time DC TOOLBOX appears (after a reset or power-off), the cursor is on that game. The folder name is remembered, so adding games does not shift it. If the folder is gone, the cursor is at the top. Starting <code>GDmenu (folder 01)</code> from Tools does not change it.</p>
+<h3>お気に入り（B） / <span lang="en">Favourites (B)</span></h3>
+<figure class="shot"><img src="img/dc-list-favourite.png" alt="お気に入りに入れた一覧 / List with a favourite"><figcaption>B でお気に入りに入れたところ。★ が付いて一番上に移り、下に「お気に入りに入れました」。（ホスト描画。ゲーム名や絵は架空）<span class="en" lang="en">Just after adding a favourite with B: it gets a ★, moves to the top, and the message <code>Added to favourites</code> appears below. (Host render; names and pictures are made up)</span></figcaption></figure>
 <ul>
-<li>ゲームの行で <kbd>B</kbd> を押すと、<code>★</code> が付いて一覧の上の方にまとまります（<code>お気に入りに入れました</code> / <code>Added to favourites</code>）。もう一度 <kbd>B</kbd> で外れます（<code>お気に入りから外しました</code>）。</li>
-<li>お気に入りは SD カードに覚えます（128 件まで。いっぱいなら <code>お気に入りがいっぱいです</code>）。</li>
-<li>SD に書けないファームウェアでは、その起動の間だけです（知らせに「この起動の間だけ」と付きます）。</li>
+<li>ゲームの行で <kbd>B</kbd> を押すと、<code>★</code> が付いて一覧の上の方にまとまります（<code>お気に入りに入れました</code>）。もう一度 <kbd>B</kbd> で外れます（<code>お気に入りから外しました</code>）。<span class="en" lang="en">Press <kbd>B</kbd> on a game to give it a <code>★</code> and gather it at the top of the list (<code>Added to favourites</code>). Press <kbd>B</kbd> again to remove it (<code>Removed from favourites</code>).</span></li>
+<li>お気に入りは SD カードに覚え、電源を切っても残ります（128 件まで。いっぱいなら <code>お気に入りがいっぱいです</code>）。<span class="en" lang="en">Favourites are saved on the SD card and survive power-off (up to 128; when full, <code>Favourites full</code>).</span></li>
+<li>SD に書けないファームウェアでは、その起動の間だけです（知らせに「この起動の間だけ」と付きます）。<span class="en" lang="en">With a firmware that cannot write to the SD card they last only until the console is restarted (the message adds <code>(this start only)</code>).</span></li>
 </ul>
-<h3>並び順（実機未確認）</h3>
-<p>一覧は最初はフォルダの番号順です。ツールの画面の <code>並び順</code> で、題名の ABC 順（名前順）に変えられます（次の節）。お気に入りはどちらの順でも上にまとまり、その中も同じ順に並びます。並び順も SD カードに覚えます。</p>
-<figure class="shot"><img src="img/dc-list-by-name.png" alt="名前順の一覧"><figcaption>名前順にした一覧。（ホスト描画。ゲーム名や絵は架空）</figcaption></figure>
-<h3>複数枚のゲーム（実機未確認）</h3>
+<h3>並び順 / <span lang="en">Sort order</span></h3>
+<p>一覧は最初はフォルダの番号順です。ツールの画面の <code>並び順</code> で、題名の ABC 順（名前順）に変えられます（次の節）。お気に入りはどちらの順でも上にまとまり、その中も同じ順に並びます。並び順も SD カードに覚えます。並び順の保存は実機で確かめてありますが、<strong>名前順で順番が入れ替わるところは実機未確認</strong>です。</p>
+<p class="en" lang="en">The list is in folder-number order at first. <code>Sort</code> on the Tools screen changes it to alphabetical order by title (<code>by name</code>) (next section). Favourites stay on top in either order and are sorted the same way among themselves. The order is saved on the SD card too. Saving the setting has been verified on hardware, but <strong>rows actually changing places when sorted by name has not been verified</strong>.</p>
+<figure class="shot"><img src="img/dc-list-by-name.png" alt="名前順の一覧 / List sorted by name"><figcaption>名前順にした一覧。（ホスト描画。ゲーム名や絵は架空）<span class="en" lang="en">The list sorted by name. (Host render; names and pictures are made up)</span></figcaption></figure>
+<h3>複数枚のゲーム（実機未確認） / <span lang="en">Multi-disc games (not verified on hardware)</span></h3>
 <p>同じゲームのディスク（例：<code>Shenmue (Disc 1)</code>、<code>Shenmue (Disc 2)</code>…）は、一覧の 1 行（<code>Shenmue（3 枚）</code>）にまとまります。</p>
+<p class="en" lang="en">The discs of one game (for example <code>Shenmue (Disc 1)</code>, <code>Shenmue (Disc 2)</code> …) are grouped into one row (<code>Shenmue (3 discs)</code>).</p>
 <ol class="steps">
-<li>まとまった行で <kbd>A</kbd> を押すと、<code>ディスクを選ぶ</code>（<code>Choose a disc</code>）の画面になる。カーソルは最後に遊んだディスクにある。</li>
-<li>十字キーでディスクを選び <kbd>A</kbd>（<code>起動</code>）。<kbd>B</kbd> で一覧に戻る。</li>
+<li>まとまった行で <kbd>A</kbd> を押すと、<code>ディスクを選ぶ</code> の画面になる。カーソルは最後に遊んだディスクにある。<span class="en" lang="en">Press <kbd>A</kbd> on the grouped row to get the <code>Choose a disc</code> screen. The cursor is on the disc played last.</span></li>
+<li>十字キーでディスクを選び <kbd>A</kbd>（<code>起動</code>）。<kbd>B</kbd> で一覧に戻る。<span class="en" lang="en">Choose a disc with the D-pad and press <kbd>A</kbd> (<code>Start</code>). <kbd>B</kbd> returns to the list.</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-discs.png" alt="ディスクを選ぶ画面"><figcaption>ディスクを選ぶ画面。（ホスト描画。ゲーム名は架空）</figcaption></figure>
+<figure class="shot"><img src="img/dc-discs.png" alt="ディスクを選ぶ画面 / Disc chooser"><figcaption>ディスクを選ぶ画面。（ホスト描画。ゲーム名は架空）<span class="en" lang="en">The disc chooser. (Host render; names are made up)</span></figcaption></figure>
 <ul>
-<li>まとめるのは、題名の最後の「(Disc 1)」「[Disc 2]」「(Disc 1 of 2)」「(CD 1)」などを除いた題名が同じとき、またはディスクの中の情報（GD-ROM の「1/2 枚目」）が合うときだけです。枚数や番号が食い違うときはまとめず、別々の行のままにします（間違ってまとめると別のゲームが隠れるため）。</li>
-<li>グループのどれかがお気に入りなら、グループごと上に出ます。グループの行で <kbd>B</kbd> を押すと、全部のディスクがお気に入りから外れます。</li>
+<li>まとめるのは、題名の最後の「(Disc 1)」「[Disc 2]」「(Disc 1 of 2)」「(CD 1)」などを除いた題名が同じとき、またはディスクの中の情報（GD-ROM の「1/2 枚目」）が合うときだけです。枚数や番号が食い違うときはまとめず、別々の行のままにします（間違ってまとめると別のゲームが隠れるため）。<span class="en" lang="en">Discs are grouped only when the titles match after removing a trailing "(Disc 1)", "[Disc 2]", "(Disc 1 of 2)", "(CD 1)" and the like, or when the information inside the disc (the GD-ROM's "disc 1 of 2") agrees. If counts or numbers conflict, they stay on separate rows (a wrong grouping would hide another game).</span></li>
+<li>グループのどれかがお気に入りなら、グループごと上に出ます。グループの行で <kbd>B</kbd> を押すと、全部のディスクがお気に入りから外れます。<span class="en" lang="en">If any disc of a group is a favourite, the whole group moves to the top. Pressing <kbd>B</kbd> on a group row removes all its discs from favourites.</span></li>
 </ul>
 </section>
 
 <section id="dc-tools">
-<h2>X のツールの画面</h2>
-<p>一覧で <kbd>X</kbd> を押すとツールの画面が開きます。見出しは <code>ツール</code>（<code>Tools</code>）です。</p>
-<figure class="shot"><img src="img/dc-tools.png" alt="ツールの画面"><figcaption>ツールの画面。（ホスト描画。数値は架空）</figcaption></figure>
+<h2>X のツールの画面 / <span lang="en">The Tools screen (X)</span></h2>
+<p>一覧で <kbd>X</kbd> を押すとツールの画面が開きます。見出しは <code>ツール</code> です。</p>
+<p class="en" lang="en">Press <kbd>X</kbd> in the list to open the Tools screen, headed <code>Tools</code>.</p>
+<figure class="shot"><img src="img/dc-tools.png" alt="ツールの画面 / Tools screen"><figcaption>ツールの画面。（ホスト描画。数値は架空）<span class="en" lang="en">The Tools screen. (Host render; numbers are made up)</span></figcaption></figure>
 <table>
-<tr><th>行</th><th><kbd>A</kbd> を押すと</th><th>右側の表示の例</th></tr>
-<tr><td><code>情報</code>（<code>Information</code>）</td><td>情報画面を開く（後の節）</td><td><code>ファーム・カード・起動のしかた</code></td></tr>
-<tr><td><code>SD / VMU マネージャー</code></td><td>SD / VMU マネージャーを起動する</td><td><code>内蔵 543092 バイト</code></td></tr>
-<tr><td><code>dcload-ip</code></td><td>dcload-ip を起動する</td><td><code>内蔵 24576 バイト</code></td></tr>
-<tr><td><code>GDmenu（フォルダ 01）</code></td><td>フォルダ <code>01</code> の GDmenu をゲームと同じように起動する（<code>01</code> に GDmenu があるときだけ出る行）</td><td><code>ゲームとして起動</code></td></tr>
-<tr><td><code>並び順</code>（<code>Sort</code>）</td><td>一覧の並び順を 番号順 ⇔ 名前順 に切り替える（実機未確認）</td><td><code>番号順</code> / <code>名前順</code></td></tr>
-<tr><td><code>戻る</code>（<code>Back</code>）</td><td>一覧に戻る（<kbd>B</kbd> と同じ）</td><td><code>一覧へ</code></td></tr>
+<tr><th>行<span class="en" lang="en">Row</span></th><th><kbd>A</kbd> を押すと<span class="en" lang="en">What <kbd>A</kbd> does</span></th><th>右側の表示の例<span class="en" lang="en">Example text on the right</span></th></tr>
+<tr><td><code>情報</code><span class="en" lang="en"><code>Information</code></span></td><td>情報画面を開く（後の節）<span class="en" lang="en">Opens the Information screen (below)</span></td><td><code>ファーム・カード・起動のしかた</code><span class="en" lang="en"><code>firmware, card, hand-off</code></span></td></tr>
+<tr><td><code>SD / VMU マネージャー</code><span class="en" lang="en"><code>SD / VMU Manager</code></span></td><td>SD / VMU マネージャーを起動する<span class="en" lang="en">Starts SD / VMU Manager</span></td><td><code>内蔵 543092 バイト</code><span class="en" lang="en"><code>built-in 543092 bytes</code></span></td></tr>
+<tr><td><code>dcload-ip</code></td><td>dcload-ip を起動する<span class="en" lang="en">Starts dcload-ip</span></td><td><code>内蔵 24576 バイト</code><span class="en" lang="en"><code>built-in 24576 bytes</code></span></td></tr>
+<tr><td><code>GDmenu（フォルダ 01）</code><span class="en" lang="en"><code>GDmenu (folder 01)</code></span></td><td>フォルダ <code>01</code> の GDmenu をゲームと同じように起動する（<code>01</code> に GDmenu があるときだけ出る行）<span class="en" lang="en">Starts GDmenu in folder <code>01</code> the same way as a game (the row appears only when <code>01</code> holds GDmenu)</span></td><td><code>ゲームとして起動</code><span class="en" lang="en"><code>start it as a game</code></span></td></tr>
+<tr><td><code>並び順</code><span class="en" lang="en"><code>Sort</code></span></td><td>一覧の並び順を 番号順 ⇔ 名前順 に切り替える<span class="en" lang="en">Switches the list order between number and name</span></td><td><code>番号順</code> / <code>名前順</code><span class="en" lang="en"><code>by number</code> / <code>by name</code></span></td></tr>
+<tr><td><code>戻る</code><span class="en" lang="en"><code>Back</code></span></td><td>一覧に戻る（<kbd>B</kbd> と同じ）<span class="en" lang="en">Returns to the list (same as <kbd>B</kbd>)</span></td><td><code>一覧へ</code><span class="en" lang="en"><code>to the list</code></span></td></tr>
 </table>
 <ul>
-<li>十字キー上下で選び、<kbd>A</kbd> で決める。<kbd>B</kbd> で一覧に戻る。</li>
-<li>右側の大きさの数字はビルドによって変わります。</li>
-<li><code>並び順</code> を選ぶと下に説明と、覚えるかどうか（<code>SD カードに保存します。</code> / <code>この起動の間だけです（保存しません）。</code>）が出ます。</li>
+<li>十字キー上下で選び、<kbd>A</kbd> で決める。<kbd>B</kbd> で一覧に戻る。<span class="en" lang="en">Select with D-pad up / down, confirm with <kbd>A</kbd> (<code>Choose</code>). <kbd>B</kbd> returns to the list.</span></li>
+<li>右側の大きさの数字はビルドによって変わります。<span class="en" lang="en">The sizes shown on the right depend on the build.</span></li>
+<li><code>並び順</code> を選ぶと下に説明と、覚えるかどうか（<code>SD カードに保存します。</code> / <code>この起動の間だけです（保存しません）。</code>）が出ます。<span class="en" lang="en">Selecting <code>Sort</code> shows an explanation below, and whether the choice is saved (<code>Kept on the SD card.</code> / <code>For this start only (not kept).</code>).</span></li>
 </ul>
-<figure class="shot"><img src="img/dc-tools-sort.png" alt="並び順の行"><figcaption>並び順の行を選んだところ。A で切り替わる。（ホスト描画）</figcaption></figure>
-<h3>道具の出どころ</h3>
+<figure class="shot"><img src="img/dc-tools-sort.png" alt="並び順の行 / Sort row"><figcaption>並び順の行を選んだところ。A で切り替わる。（ホスト描画）<span class="en" lang="en">The <code>Sort</code> row selected; A switches it. (Host render)</span></figcaption></figure>
+<h3>道具の出どころ / <span lang="en">Where the tools come from</span></h3>
 <p>道具は DC TOOLBOX の中に組み込んであります（<code>内蔵</code>）。SD カードの <code>/NETGD/TOOLS/NGMGR.BIN</code>（SD / VMU マネージャー）や <code>/NETGD/TOOLS/DCLOAD.BIN</code>（dcload-ip）があると、そちらが先に使われます。道具の行を選ぶと、下にカードのファイルの有無、組み込みの大きさ、<kbd>A</kbd> でどちらが起動するかが出ます。</p>
+<p class="en" lang="en">The tools are built into DC TOOLBOX (<code>built-in</code>). If the SD card has <code>/NETGD/TOOLS/NGMGR.BIN</code> (SD / VMU Manager) or <code>/NETGD/TOOLS/DCLOAD.BIN</code> (dcload-ip), that file is used instead. Selecting a tool's row shows whether the card has a file, the size of the built-in copy, and which one <kbd>A</kbd> starts.</p>
 <ul>
-<li>カードにファイルが無いのがふつうです（組み込みが使われる）。</li>
-<li>カードのファイルの大きさが組み込みと違うときは「違う」と出ます（古いファイルが残っているかもしれない）。カードのファイルが使われるときは、<kbd>Y</kbd> で組み込みのほうを起動できます。この表示は実機では未確認です。</li>
-<li>道具を起動するとメニューは止まります。SD / VMU マネージャーからは <kbd>Y</kbd> を 1 秒押し続けて戻れます（後の節）。dcload-ip からはリセットで戻ります。</li>
+<li>カードにファイルが無いのがふつうです（組み込みが使われる）。<span class="en" lang="en">Normally the card has no such file (the built-in copy is used).</span></li>
+<li>カードのファイルの大きさが組み込みと違うときは「違う」と出ます（古いファイルが残っているかもしれない）。カードのファイルが使われるときは、<kbd>Y</kbd> で組み込みのほうを起動できます。この表示は実機では未確認です。<span class="en" lang="en">If the card's file differs in size from the built-in copy, <code>SD card (differs)</code> is shown (an old file may have been left there). When the card's file would be used, <kbd>Y</kbd> starts the built-in one (<code>Start the built-in copy</code>). This is not verified on hardware.</span></li>
+<li>道具を起動するとメニューは止まります。SD / VMU マネージャーからは <kbd>Y</kbd> を 1 秒押し続けて戻れます（後の節）。dcload-ip からはリセットで戻ります。<span class="en" lang="en">Starting a tool ends the menu. From SD / VMU Manager you can return by holding <kbd>Y</kbd> for 1 second (see below); from dcload-ip, reset the console.</span></li>
 </ul>
-<h3>起動のときの画面</h3>
+<h3>起動のときの画面 / <span lang="en">The screen while a tool starts</span></h3>
 <ol class="steps">
-<li><kbd>A</kbd> を押すと、準備しているという表示が出る。</li>
-<li><code>SD / VMU マネージャー を起動しています…</code>、<code>このメニューに内蔵の版</code>、大きさと <code>CRC-32</code>（中身の検査の数字）、<code>SD のセッションを終え、ネットワークを止めました。</code> が約 0.7 秒出る。</li>
-<li>道具の画面に変わる。</li>
+<li><kbd>A</kbd> を押すと、準備しているという表示が出る。<span class="en" lang="en">Press <kbd>A</kbd>; a preparation message appears (<code>Preparing ... (built-in copy) ...</code>).</span></li>
+<li><code>SD / VMU マネージャー を起動しています…</code>、<code>このメニューに内蔵の版</code>、大きさと <code>CRC-32</code>（中身の検査の数字）、<code>SD のセッションを終え、ネットワークを止めました。</code> が約 0.7 秒出る。<span class="en" lang="en">For about 0.7 seconds: <code>Starting SD / VMU Manager ...</code>, <code>the copy built into this menu</code>, the size and <code>CRC-32</code> (a check number for the contents), and <code>SD session ended, network stopped.</code></span></li>
+<li>道具の画面に変わる。<span class="en" lang="en">The tool's screen appears.</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-starting-tool.png" alt="道具を起動するときの画面"><figcaption>SD / VMU マネージャーを起動する直前の画面（ホスト描画）。dcload-ip のときは名前が dcload-ip になる。</figcaption></figure>
-<div class="note">起動できなかったときはツールの画面に戻り、下の状態の行に理由が出ます。</div>
+<figure class="shot"><img src="img/dc-starting-tool.png" alt="道具を起動するときの画面 / Screen while a tool starts"><figcaption>SD / VMU マネージャーを起動する直前の画面（ホスト描画）。dcload-ip のときは名前が dcload-ip になる。<span class="en" lang="en">Just before SD / VMU Manager starts (host render). For dcload-ip the name is dcload-ip.</span></figcaption></figure>
+<div class="note">起動できなかったときはツールの画面に戻り、下の状態の行に理由が出ます。
+<span class="en" lang="en">If the tool cannot be started you are returned to the Tools screen, with the reason in the status line below.</span></div>
 </section>
 
 <section id="dc-info">
-<h2>情報画面と言語</h2>
+<h2>情報画面と言語 / <span lang="en">Information screen and language</span></h2>
 <p>ツールの画面で <code>情報</code> を選んで <kbd>A</kbd>。ファームウェアと SD カードの設定を見る画面です。言語もここで変えます。</p>
-<figure class="shot"><img src="img/dc-info.png" alt="情報画面"><figcaption>情報画面。（ホスト描画。ファームウェアの名前や数値は架空）</figcaption></figure>
+<p class="en" lang="en">Choose <code>Information</code> on the Tools screen and press <kbd>A</kbd>. This screen shows the firmware and SD card settings; the language is also changed here.</p>
+<figure class="shot"><img src="img/dc-info.png" alt="情報画面 / Information screen"><figcaption>情報画面。（ホスト描画。ファームウェアの名前や数値は架空）<span class="en" lang="en">The Information screen. (Host render; firmware name and numbers are made up)</span></figcaption></figure>
 <table>
-<tr><th>行</th><th>意味</th></tr>
-<tr><td><code>ファームウェア</code></td><td>ファームウェアの名前と版。</td></tr>
-<tr><td><code>プロトコル</code></td><td>ファームウェアができること（<code>sdw</code> があれば SD に書ける）。</td></tr>
-<tr><td><code>リセット</code></td><td>リセットしたときの行き先（<code>GDEMU.INI</code> の <code>reset_goto</code>）。<code>フォルダ 01（GDmenu）へ</code>、<code>ゲームのまま（reset_goto オフ）</code> など。</td></tr>
-<tr><td><code>GDEMU.INI</code></td><td>SD カードに <code>GDEMU.INI</code> があるか。</td></tr>
-<tr><td><code>open_time</code> / <code>detect_time</code></td><td><code>GDEMU.INI</code> の時間の設定（無ければ <code>（既定）</code>）。</td></tr>
-<tr><td><code>既定のイメージ</code></td><td><code>GDEMU.CFG</code> で既定に決めたフォルダ。</td></tr>
-<tr><td><code>ゲームの数</code></td><td>一覧のゲームの数。</td></tr>
-<tr><td><code>起動のしかた</code></td><td>ゲームを起動するときの引き渡し方（既定は <code>本体を再起動</code>）。</td></tr>
-<tr><td><code>言語</code></td><td><code>自動（日本語）</code> / <code>自動（English）</code> / <code>日本語</code> / <code>English</code>（実機未確認）。</td></tr>
-<tr><td><code>設定</code></td><td>言語・最後のゲーム・お気に入り・並び順を SD カードに覚えられるか。<code>SD カードに保存します</code> か、<code>保存しません（理由）</code>（実機未確認）。</td></tr>
+<tr><th>行<span class="en" lang="en">Row</span></th><th>意味<span class="en" lang="en">Meaning</span></th></tr>
+<tr><td><code>ファームウェア</code><span class="en" lang="en"><code>Firmware</code></span></td><td>ファームウェアの名前と版。<span class="en" lang="en">Firmware name and version.</span></td></tr>
+<tr><td><code>プロトコル</code><span class="en" lang="en"><code>Protocol</code></span></td><td>ファームウェアができること（<code>sdw</code> があれば SD に書ける）。<span class="en" lang="en">What the firmware can do (<code>sdw</code> means it can write to the SD card).</span></td></tr>
+<tr><td><code>リセット</code><span class="en" lang="en"><code>Reset</code></span></td><td>リセットしたときの行き先（<code>GDEMU.INI</code> の <code>reset_goto</code>）。<code>フォルダ 01（GDmenu）へ</code>、<code>ゲームのまま（reset_goto オフ）</code> など。<span class="en" lang="en">Where a reset goes (<code>reset_goto</code> in <code>GDEMU.INI</code>), for example <code>goes to folder 01 (GDmenu)</code> or <code>stays in the game (reset_goto off)</code>.</span></td></tr>
+<tr><td><code>GDEMU.INI</code></td><td>SD カードに <code>GDEMU.INI</code> があるか。<span class="en" lang="en">Whether the SD card has <code>GDEMU.INI</code> (<code>found</code> / <code>not found</code>).</span></td></tr>
+<tr><td><code>open_time</code> / <code>detect_time</code></td><td><code>GDEMU.INI</code> の時間の設定（無ければ <code>（既定）</code>）。<span class="en" lang="en">The timing settings from <code>GDEMU.INI</code> (<code>(default)</code> if absent).</span></td></tr>
+<tr><td><code>既定のイメージ</code><span class="en" lang="en"><code>Default image</code></span></td><td><code>GDEMU.CFG</code> で既定に決めたフォルダ。<span class="en" lang="en">The folder set as default in <code>GDEMU.CFG</code>.</span></td></tr>
+<tr><td><code>ゲームの数</code><span class="en" lang="en"><code>Games</code></span></td><td>一覧のゲームの数。<span class="en" lang="en">Number of games in the list.</span></td></tr>
+<tr><td><code>起動のしかた</code><span class="en" lang="en"><code>Hand-off</code></span></td><td>ゲームを起動するときの引き渡し方（既定は <code>本体を再起動</code>）。<span class="en" lang="en">How control is handed to a game (default <code>restart the console</code>).</span></td></tr>
+<tr><td><code>言語</code><span class="en" lang="en"><code>Language</code></span></td><td><code>自動（日本語）</code> / <code>自動（English）</code> / <code>日本語</code> / <code>English</code>。<span class="en" lang="en"><code>auto (Japanese)</code> / <code>auto (English)</code> / <code>Japanese</code> / <code>English</code>.</span></td></tr>
+<tr><td><code>設定</code><span class="en" lang="en"><code>Settings</code></span></td><td>言語・最後のゲーム・お気に入り・並び順を SD カードに覚えられるか。<code>SD カードに保存します</code> か、<code>保存しません（理由）</code>（<code>保存しません</code> のほうは実機未確認）。<span class="en" lang="en">Whether language, last game, favourites and sort can be saved on the SD card: <code>kept on the SD card</code> or <code>not kept (reason)</code> (the <code>not kept</code> cases are not verified on hardware).</span></td></tr>
 </table>
 <ul>
-<li><kbd>A</kbd>（<code>起動のしかたを切り替え</code>）で、引き渡し方が <code>本体を再起動</code>（既定）と <code>BIOS メニュー</code> の間で切り替わります。これは覚えません（電源を切ると既定に戻ります）。</li>
-<li><kbd>X</kbd>（<code>言語</code>）で、言語が 自動 → 日本語 → English → 自動 と変わり、画面がすぐその言語になります。<kbd>B</kbd> で情報画面を出るときに、変わっていれば SD カードに覚えます（実機未確認）。</li>
-<li>実機で確かめたこと（以前の見た目の版）：DC TOOLBOX を電源投入のメニューにしたとき、<code>本体を再起動</code> ではゲームが自動で起動し、<code>BIOS メニュー</code> では本体の BIOS メニューで止まって「プレイ」を押す必要がありました。GDmenu から DC TOOLBOX を起動したときに確かめてあるのは <code>BIOS メニュー</code> だけです。うまく起動しないときは <code>BIOS メニュー</code> に切り替えてください。</li>
-<li><code>本体を再起動</code> には、NetGD ファームウェアの rstgrace（LOG R242）が要ります。これが無いファームでは、再起動のときに <code>reset_goto</code> のフォルダに戻ってしまい、選んだゲームは起動しません。</li>
-<li><kbd>B</kbd>（<code>戻る</code>）でツールの画面に戻ります。もう一度 <kbd>B</kbd> で一覧です。</li>
+<li><kbd>A</kbd>（<code>起動のしかたを切り替え</code>）で、引き渡し方が <code>本体を再起動</code>（既定）と <code>BIOS メニュー</code> の間で切り替わります。これは覚えません（電源を切ると既定に戻ります）。<span class="en" lang="en"><kbd>A</kbd> (<code>Switch hand-off</code>) toggles the hand-off between <code>restart the console</code> (default) and <code>BIOS menu</code>. This is not saved (power-off restores the default).</span></li>
+<li><kbd>X</kbd>（<code>言語</code>）で、言語が 自動 → 日本語 → English → 自動 と変わり、画面がすぐその言語になります。<kbd>B</kbd> で情報画面を出るときに、変わっていれば SD カードに覚えます。<span class="en" lang="en"><kbd>X</kbd> (<code>Language</code>) cycles auto → Japanese → English → auto, and the screen changes at once. If it changed, it is saved on the SD card when you leave the screen with <kbd>B</kbd>.</span></li>
+<li>実機で確かめたこと（以前の見た目の版）：DC TOOLBOX を電源投入のメニューにしたとき、<code>本体を再起動</code> ではゲームが自動で起動し、<code>BIOS メニュー</code> では本体の BIOS メニューで止まって「プレイ」を押す必要がありました。GDmenu から DC TOOLBOX を起動したときに確かめてあるのは <code>BIOS メニュー</code> だけです。うまく起動しないときは <code>BIOS メニュー</code> に切り替えてください。<span class="en" lang="en">Verified on hardware (with the version before the new design): with DC TOOLBOX as the power-on menu, <code>restart the console</code> started games automatically, while <code>BIOS menu</code> stopped at the console's BIOS menu where you had to press "Play". When DC TOOLBOX was started from GDmenu, only <code>BIOS menu</code> was verified. If a game does not start properly, switch to <code>BIOS menu</code>.</span></li>
+<li><code>本体を再起動</code> には、NetGD ファームウェアの rstgrace（LOG R242）が要ります。これが無いファームでは、再起動のときに <code>reset_goto</code> のフォルダに戻ってしまい、選んだゲームは起動しません。<span class="en" lang="en"><code>restart the console</code> needs the rstgrace feature of the NetGD firmware (LOG R242). Without it, the restart goes back to the <code>reset_goto</code> folder and the chosen game does not start.</span></li>
+<li><kbd>B</kbd>（<code>戻る</code>）でツールの画面に戻ります。もう一度 <kbd>B</kbd> で一覧です。<span class="en" lang="en"><kbd>B</kbd> (<code>Back</code>) returns to the Tools screen; <kbd>B</kbd> again returns to the list.</span></li>
 </ul>
-<h3>SD カードに覚えること（実機未確認）</h3>
+<h3>SD カードに覚えること / <span lang="en">What is saved on the SD card</span></h3>
 <p>言語、最後に遊んだゲーム、お気に入り、並び順は、SD カードの <code>NETGD/MENU.DAT</code>（8 KiB）に覚えます。</p>
+<p class="en" lang="en">The language, last-played game, favourites and sort order are saved in <code>NETGD/MENU.DAT</code> (8 KiB) on the SD card.</p>
 <ul>
-<li>書くのは、変わったときだけです：ゲームを起動するとき、<kbd>B</kbd> でお気に入りを変えたとき、並び順を変えたとき、言語を変えて情報画面を出るとき。1 回に書くのは 4 KiB で、すぐ読み直して確かめます。</li>
-<li>2 つの枠に交互に書くので、書いている途中で電源が切れても、1 つ前の設定が残ります。</li>
-<li>SD に書けるファームウェア（情報画面の <code>プロトコル</code> に <code>sdw</code>）だけが書きます。書けないときや書けなかったときは、その起動の間だけ効き、ゲームの起動は止まりません。</li>
-<li>VMU には書きません。</li>
+<li>書くのは、変わったときだけです：ゲームを起動するとき、<kbd>B</kbd> でお気に入りを変えたとき、並び順を変えたとき、言語を変えて情報画面を出るとき。1 回に書くのは 4 KiB で、すぐ読み直して確かめます。<span class="en" lang="en">It is written only when something changes: when a game is started, when <kbd>B</kbd> changes a favourite, when the sort order changes, and when you leave the Information screen after changing the language. Each write is 4 KiB and is read back and checked at once.</span></li>
+<li>2 つの枠に交互に書くので、書いている途中で電源が切れても、1 つ前の設定が残ります（この場合の動きは実機未確認）。<span class="en" lang="en">Two slots are written alternately, so if power is lost during a write the previous settings remain (this case is not verified on hardware).</span></li>
+<li>SD に書けるファームウェア（情報画面の <code>プロトコル</code> に <code>sdw</code>）だけが書きます。書けないときや書けなかったときは、その起動の間だけ効き、ゲームの起動は止まりません。<span class="en" lang="en">Only a firmware that can write to the SD card (<code>sdw</code> in <code>Protocol</code>) writes it. If writing is impossible or fails, the settings last only until restart, and games still start.</span></li>
+<li>VMU には書きません。<span class="en" lang="en">Nothing is written to a VMU.</span></li>
 </ul>
 </section>
 
 <section id="dc-dcload">
 <h2>dcload-ip</h2>
 <p>dcload-ip は、PC から BBA でプログラムを送って Dreamcast で動かすための道具です（PC 側は <code>dc-tool-ip</code>。送り方は「PC の操作：自分のプログラムを送る」）。DC TOOLBOX に組み込んだ dcload-ip は版 2.0.3（IP <code>192.168.10.2</code>）です。ディスクを作るときに、DreamSDK に入っている dcload-ip のソースから IP を指定してビルドして組み込みます（<a href="../../tools/netgd-menu/README_ja.md">tools/netgd-menu の説明</a>）。</p>
+<p class="en" lang="en">dcload-ip is a tool for sending a program from a PC over the BBA and running it on the Dreamcast (the PC side is <code>dc-tool-ip</code>; see "PC: sending your own programs"). The dcload-ip built into DC TOOLBOX is version 2.0.3 (IP <code>192.168.10.2</code>). It is built from the dcload-ip source that comes with DreamSDK, with that IP, when the disc is made (<a href="../../tools/netgd-menu/README_ja.md">tools/netgd-menu notes, in Japanese</a>).</p>
 <ol class="steps">
-<li>一覧で <kbd>X</kbd> → 下へ 2 回（<code>dcload-ip</code>）→ <kbd>A</kbd>。</li>
-<li>起動の画面のあと、dcload-ip の画面に変わる。IP <code>192.168.10.2</code> が出て、PC からの送信を待つ状態になる。</li>
-<li>PC から送る（「PC の操作：自分のプログラムを送る」）。</li>
-<li>終わったら本体をリセットする。送ったプログラムがまだ動いていて PC の <code>dc-tool-ip</code> が残っているときは、<kbd>Ctrl</kbd>+<kbd>C</kbd> で止めてからリセットする（そのあとつながらなければ、電源を入れ直す）。</li>
+<li>一覧で <kbd>X</kbd> → 下へ 2 回（<code>dcload-ip</code>）→ <kbd>A</kbd>。<span class="en" lang="en">In the list: <kbd>X</kbd> → down twice (<code>dcload-ip</code>) → <kbd>A</kbd>.</span></li>
+<li>起動の画面のあと、dcload-ip の画面に変わる。IP <code>192.168.10.2</code> が出て、PC からの送信を待つ状態になる。<span class="en" lang="en">After the starting screen, the dcload-ip screen appears, showing IP <code>192.168.10.2</code> and waiting for the PC.</span></li>
+<li>PC から送る（「PC の操作：自分のプログラムを送る」）。<span class="en" lang="en">Send from the PC ("PC: sending your own programs").</span></li>
+<li>終わったら本体をリセットする。送ったプログラムがまだ動いていて PC の <code>dc-tool-ip</code> が残っているときは、<kbd>Ctrl</kbd>+<kbd>C</kbd> で止めてからリセットする（そのあとつながらなければ、電源を入れ直す）。<span class="en" lang="en">When done, reset the console. If your program is still running and <code>dc-tool-ip</code> is still open on the PC, stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd> first, then reset (if it will not connect afterwards, power-cycle).</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-dcload.png" alt="dcload-ip の待ち受け画面"><figcaption>dcload-ip の画面（PC からの送信を待っている）。dcload-ip 自身の画面なので、見た目は変わっていない。（エミュレーターで撮影）</figcaption></figure>
-<div class="note">dcload-ip から DC TOOLBOX へボタンで戻る方法はありません。本体のリセットで戻ってください。dcload-ip は SD カードに書かないので、待っている間はいつリセットしてもかまいません。</div>
+<figure class="shot"><img src="img/dc-dcload.png" alt="dcload-ip の待ち受け画面 / dcload-ip waiting screen"><figcaption>dcload-ip の画面（PC からの送信を待っている）。dcload-ip 自身の画面なので、見た目は変わっていない。（エミュレーターで撮影）<span class="en" lang="en">The dcload-ip screen, waiting for the PC. It is dcload-ip's own screen, so its look is unchanged. (Taken in an emulator)</span></figcaption></figure>
+<div class="note">dcload-ip から DC TOOLBOX へボタンで戻る方法はありません。本体のリセットで戻ってください。dcload-ip は SD カードに書かないので、待っている間はいつリセットしてもかまいません。
+<span class="en" lang="en">There is no button that returns from dcload-ip to DC TOOLBOX; reset the console. dcload-ip does not write to the SD card, so you may reset at any time while it is waiting.</span></div>
 </section>
 
 <section id="dc-mgr">
-<h2>SD / VMU マネージャー</h2>
-<p>SD / VMU マネージャーは、PC から BBA で SD カードと VMU を読み書きするための、Dreamcast 側のプログラムです（中の名前は netgd-mgr）。Dreamcast では起動して待つだけで、操作は PC から行います（「PC の操作」の項目）。Dreamcast のボタンは、PC からの頼みを許すときと、PC なしの VMU バックアップ（次の次の節）に使います。</p>
-<h3>起動する</h3>
+<h2>SD / VMU マネージャー / <span lang="en">SD / VMU Manager</span></h2>
+<p>SD / VMU マネージャーは、PC から BBA で SD カードと VMU を読み書きするための、Dreamcast 側のプログラムです（中の名前は netgd-mgr）。Dreamcast では起動して待つだけで、操作は PC から行います（「PC の操作」の項目）。Dreamcast のボタンは、PC からの頼みを許すときと、PC なしの VMU バックアップ（次の次の節）に使います。DC TOOLBOX からの起動は実機で確かめてあります。</p>
+<p class="en" lang="en">SD / VMU Manager is the Dreamcast-side program that lets a PC read and write the SD card and VMUs over the BBA (internally named netgd-mgr). On the Dreamcast you only start it and wait; you operate it from the PC (see the "PC" sections). The Dreamcast buttons are used to approve requests from the PC and for the VMU backup without a PC (two sections below). Starting it from DC TOOLBOX has been verified on hardware.</p>
+<h3>起動する / <span lang="en">Starting it</span></h3>
 <ol class="steps">
-<li>DC TOOLBOX の一覧で <kbd>X</kbd> → 下へ 1 回（<code>SD / VMU マネージャー</code>）→ <kbd>A</kbd>。</li>
-<li>見出しに <code>SD / VMU マネージャー</code>、右上に <code>単体で起動 · v0.1.0</code>、大きく <code>http://192.168.10.2/</code> と MAC アドレスが出る。</li>
-<li>BBA の準備が終わると、PC から使えます。</li>
+<li>DC TOOLBOX の一覧で <kbd>X</kbd> → 下へ 1 回（<code>SD / VMU マネージャー</code>）→ <kbd>A</kbd>。<span class="en" lang="en">In the DC TOOLBOX list: <kbd>X</kbd> → down once (<code>SD / VMU Manager</code>) → <kbd>A</kbd>.</span></li>
+<li>見出しに <code>SD / VMU マネージャー</code>、右上に <code>単体で起動 · v0.1.0</code>、大きく <code>http://192.168.10.2/</code> と MAC アドレスが出る。<span class="en" lang="en">The heading reads <code>SD / VMU Manager</code>, the top right <code>standalone · v0.1.0</code>, with <code>http://192.168.10.2/</code> in large type and the MAC address.</span></li>
+<li>BBA の準備が終わると、PC から使えます。<span class="en" lang="en">Once the BBA is up, it can be used from the PC.</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-mgr-ready.png" alt="SD / VMU マネージャーの待ち受け画面"><figcaption>SD / VMU マネージャーの画面（PC を待っている）。右下の「↓ VMU バックアップ」は PC なしの VMU バックアップの入口。（ホスト描画。アドレスや数値は架空）</figcaption></figure>
-<h3>画面の見かた</h3>
+<figure class="shot"><img src="img/dc-mgr-ready.png" alt="SD / VMU マネージャーの待ち受け画面 / SD / VMU Manager waiting screen"><figcaption>SD / VMU マネージャーの画面（PC を待っている）。右下の「↓ VMU バックアップ」は PC なしの VMU バックアップの入口。（ホスト描画。アドレスや数値は架空）<span class="en" lang="en">SD / VMU Manager waiting for the PC. "↓ VMU backup" at the bottom right opens the VMU backup without a PC. (Host render; addresses and numbers are made up)</span></figcaption></figure>
+<h3>画面の見かた / <span lang="en">Reading the screen</span></h3>
 <table>
-<tr><th>所</th><th>意味</th></tr>
-<tr><td><code>PC のブラウザーで開くアドレス</code></td><td>PC のブラウザーで開くと、GUI と同じ操作ができる（「PC の操作」）。</td></tr>
-<tr><td><code>PC</code></td><td>つないでいる PC の IP アドレス。最初に頼んできた PC だけを相手にする。</td></tr>
-<tr><td><code>SD</code></td><td>SD セッションの状態。<code>未使用</code>（まだ）、<code>ARMED</code>（読み書きできる。残り秒数）、<code>終了</code>、切れた、など。PC が最初に SD を頼んだときに <code>ARMED</code> になる。</td></tr>
-<tr><td><code>要求</code></td><td>PC からの最後の頼み。</td></tr>
-<tr><td>その下の行</td><td>お知らせ（Y で戻れないときの理由など）。</td></tr>
-<tr><td><code>VMU：A1</code></td><td>挿さっている VMU。</td></tr>
-<tr><td>下の段</td><td>使えるボタン（<code>START すべて許可：オフ</code>、<code>X 2 秒長押しで PC を解放</code>、<code>Y 1 秒長押しでメニューに戻る</code>）。いちばん下の小さい文字は、動いていることを示す記号の行（読まなくてよい）。</td></tr>
+<tr><th>所<span class="en" lang="en">Item</span></th><th>意味<span class="en" lang="en">Meaning</span></th></tr>
+<tr><td><code>PC のブラウザーで開くアドレス</code><span class="en" lang="en"><code>Open this address in a browser on the PC</code></span></td><td>PC のブラウザーで開くと、GUI と同じ操作ができる（「PC の操作」）。<span class="en" lang="en">Open it in a browser on the PC to do the same operations as the GUI (see the "PC" sections).</span></td></tr>
+<tr><td><code>PC</code></td><td>つないでいる PC の IP アドレス。最初に頼んできた PC だけを相手にする。<span class="en" lang="en">IP address of the connected PC. Only the first PC that asks is served.</span></td></tr>
+<tr><td><code>SD</code></td><td>SD セッションの状態。<code>未使用</code>（まだ）、<code>使用中（残り * 秒）</code>（読み書きできる）、<code>終了</code>、<code>切れました</code>。PC が最初に SD を頼んだときに <code>使用中</code> になる。<span class="en" lang="en">State of the SD session: <code>idle</code> (not yet), <code>ARMED (*s left)</code> (can read and write; * is seconds), <code>ended</code>, <code>lost</code>. It becomes <code>ARMED</code> when the PC first asks for the SD card.</span></td></tr>
+<tr><td><code>要求</code><span class="en" lang="en"><code>Last</code></span></td><td>PC からの最後の頼み。<span class="en" lang="en">The last request from the PC.</span></td></tr>
+<tr><td>その下の行<span class="en" lang="en">Lines below</span></td><td>お知らせ（Y で戻れないときの理由など）。<span class="en" lang="en">Notices (for example why Y could not go back).</span></td></tr>
+<tr><td><code>VMU：A1</code><span class="en" lang="en"><code>VMU: A1</code></span></td><td>挿さっている VMU。<span class="en" lang="en">The VMUs plugged in.</span></td></tr>
+<tr><td>下の段<span class="en" lang="en">Bottom line</span></td><td>使えるボタン（<code>START すべて許可：オフ</code>、<code>X 2 秒長押しで PC を解放</code>、<code>Y 1 秒長押しでメニューに戻る</code>）。いちばん下の小さい文字は、動いていることを示す記号の行（読まなくてよい）。<span class="en" lang="en">Available buttons (<code>START Allow all: off</code>, <code>X Hold 2 s: release the PC</code>, <code>Y Hold 1 s: back to the menu</code>). The small text at the very bottom is a line of symbols showing it is alive (no need to read it).</span></td></tr>
 </table>
-<h3>ボタン</h3>
+<h3>ボタン / <span lang="en">Buttons</span></h3>
 <table>
-<tr><th>ボタン</th><th>はたらき</th></tr>
-<tr><td><kbd>A</kbd></td><td>PC からの頼みを許す（質問が出ているときだけ）。</td></tr>
-<tr><td><kbd>B</kbd></td><td>PC からの頼みを断る（質問が出ているときだけ）。</td></tr>
-<tr><td><kbd>START</kbd></td><td>押すたびに「この起動の間は全部許す」の入／切（<code>すべて許可：オン</code> / <code>オフ</code>）。入のときは、VMU への書き込みと、たくさんのファイルの削除を、質問なしで許します。<code>GDEMU.INI</code> / <code>GDEMU.CFG</code> の書き換えと、目印（<code>NETGD-MGR.TAG</code>）の付け外しは、入でも毎回聞きます。ふだんは <code>オフ</code> のままがおすすめです。</td></tr>
-<tr><td><kbd>X</kbd> を 2 秒押し続ける</td><td>今つないでいる PC を外す。次に頼んできた PC が相手になる。</td></tr>
-<tr><td><kbd>Y</kbd> を 1 秒押し続ける</td><td>DC TOOLBOX のメニューに戻る（後の節）。</td></tr>
-<tr><td>十字キーの下</td><td>PC なしの VMU バックアップの画面を開く（後の節、実機未確認）。</td></tr>
+<tr><th>ボタン<span class="en" lang="en">Button</span></th><th>はたらき<span class="en" lang="en">Action</span></th></tr>
+<tr><td><kbd>A</kbd></td><td>PC からの頼みを許す（質問が出ているときだけ）。<span class="en" lang="en">Approve the PC's request (only while a question is shown).</span></td></tr>
+<tr><td><kbd>B</kbd></td><td>PC からの頼みを断る（質問が出ているときだけ）。<span class="en" lang="en">Deny it (only while a question is shown).</span></td></tr>
+<tr><td><kbd>START</kbd></td><td>押すたびに「この起動の間は全部許す」の入／切（<code>すべて許可：オン</code> / <code>オフ</code>）。入のときは、VMU への書き込みと、たくさんのファイルの削除を、質問なしで許します。<code>GDEMU.INI</code> / <code>GDEMU.CFG</code> の書き換えと、目印（<code>NETGD-MGR.TAG</code>）の付け外しは、入でも毎回聞きます。ふだんは <code>オフ</code> のままがおすすめです。<span class="en" lang="en">Toggles "allow everything until restart" (<code>Allow all: on</code> / <code>off</code>). While on, VMU writes and bulk file deletions are allowed without asking. Changing <code>GDEMU.INI</code> / <code>GDEMU.CFG</code> and adding or removing the mark (<code>NETGD-MGR.TAG</code>) are asked every time even when on. Leaving it <code>off</code> is recommended.</span></td></tr>
+<tr><td><kbd>X</kbd> を 2 秒押し続ける<span class="en" lang="en">Hold <kbd>X</kbd> for 2 s</span></td><td>今つないでいる PC を外す。次に頼んできた PC が相手になる。<span class="en" lang="en">Release the connected PC. The next PC that asks is served.</span></td></tr>
+<tr><td><kbd>Y</kbd> を 1 秒押し続ける<span class="en" lang="en">Hold <kbd>Y</kbd> for 1 s</span></td><td>DC TOOLBOX のメニューに戻る（後の節）。<span class="en" lang="en">Return to the DC TOOLBOX menu (see below).</span></td></tr>
+<tr><td>十字キーの下<span class="en" lang="en">D-pad down</span></td><td>PC なしの VMU バックアップの画面を開く（後の節）。<span class="en" lang="en">Open the VMU backup screen that needs no PC (see below).</span></td></tr>
 </table>
 <p>ボタンは一度離したのを見てから数えます。押しっぱなしに見えるコントローラーでは効きません。</p>
-<h3>許可の質問（A / B）</h3>
+<p class="en" lang="en">A button counts only after it has been seen released. A controller whose button looks stuck down has no effect.</p>
+<h3>許可の質問（A / B） / <span lang="en">Approval question (A / B)</span></h3>
 <p>次の頼みは、Dreamcast で <kbd>A</kbd> を押さないと実行されません。</p>
+<p class="en" lang="en">The following requests are not carried out unless you press <kbd>A</kbd> on the Dreamcast.</p>
 <ul>
-<li>VMU への書き込み（書く前に PC に VMU の中身が自動で保存されます）。</li>
-<li>64 個を超える SD のファイルをまとめて消すとき。</li>
-<li><code>GDEMU.INI</code> などの設定ファイルを書き換えるとき。</li>
-<li>フォルダに Manager の目印（<code>NETGD-MGR.TAG</code>）を付けるとき。</li>
+<li>VMU への書き込み（書く前に PC に VMU の中身が自動で保存されます）。<span class="en" lang="en">Writing to a VMU (the VMU's contents are saved on the PC automatically first).</span></li>
+<li>64 個を超える SD のファイルをまとめて消すとき。<span class="en" lang="en">Deleting more than 64 files on the SD card at once.</span></li>
+<li><code>GDEMU.INI</code> などの設定ファイルを書き換えるとき。<span class="en" lang="en">Changing setting files such as <code>GDEMU.INI</code>.</span></li>
+<li>フォルダに Manager の目印（<code>NETGD-MGR.TAG</code>）を付けるとき。<span class="en" lang="en">Putting the Manager's mark (<code>NETGD-MGR.TAG</code>) on a folder.</span></li>
 </ul>
-<p>質問が来ると、画面の真ん中に赤い枠で <code>承認が必要です（残り 58 秒）</code>（<code>Approval needed (58 s left)</code>）と、PC からの頼みの内容が出ます。</p>
+<p>質問が来ると、画面の真ん中に赤い枠で <code>承認が必要です（残り 58 秒）</code> と、PC からの頼みの内容が出ます。</p>
+<p class="en" lang="en">When a question arrives, a red box in the middle of the screen shows <code>Approval needed (58 s left)</code> and what the PC is asking (the request text is in English).</p>
 <ol class="steps">
-<li>内容を読み、PC で自分が頼んだことか確かめる。</li>
-<li>よければ <kbd>A</kbd>（<code>許可</code>）、やめるなら <kbd>B</kbd>（<code>拒否</code>）。</li>
-<li>60 秒答えないと断ったことになります（<code>答えないと拒否になります</code>）。</li>
+<li>内容を読み、PC で自分が頼んだことか確かめる。<span class="en" lang="en">Read it and check that it is what you asked for on the PC.</span></li>
+<li>よければ <kbd>A</kbd>（<code>許可</code>）、やめるなら <kbd>B</kbd>（<code>拒否</code>）。<span class="en" lang="en">Press <kbd>A</kbd> (<code>Approve</code>) to allow it, or <kbd>B</kbd> (<code>Deny</code>) to refuse.</span></li>
+<li>60 秒答えないと断ったことになります（<code>答えないと拒否になります</code>）。<span class="en" lang="en">No answer within 60 seconds counts as refusal (<code>No answer denies</code>).</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-mgr-approval.png" alt="許可の質問の画面"><figcaption>許可の質問。A で許す、B で断る。（ホスト描画。内容は架空）</figcaption></figure>
-<h3>SD に書いた後とリセット</h3>
+<figure class="shot"><img src="img/dc-mgr-approval.png" alt="許可の質問の画面 / Approval question screen"><figcaption>許可の質問。A で許す、B で断る。（ホスト描画。内容は架空）<span class="en" lang="en">An approval question: A allows, B refuses. (Host render; the content is made up)</span></figcaption></figure>
+<h3>SD に書いた後とリセット / <span lang="en">After writing to the SD card: reset</span></h3>
 <p>NetGD は、本体をリセットするまで SD カードの新しい中身をゲーム側に見せません。そのため SD に何か書いた後は、最後にリセットが要ります。</p>
-<figure class="shot"><img src="img/dc-mgr-written.png" alt="SD に書いた後の画面"><figcaption>SD に書いてセッションを終えた後に、VMU の書き込みの質問が来たところ。下に「Dreamcast をリセットしてください」と出て、Y の案内は出ない（戻れない）。（ホスト描画）</figcaption></figure>
+<p class="en" lang="en">NetGD does not show the SD card's new contents to games until the console is reset. So after anything is written to the card, a reset is needed at the end.</p>
+<figure class="shot"><img src="img/dc-mgr-written.png" alt="SD に書いた後の画面 / Screen after writing to SD"><figcaption>SD に書いてセッションを終えた後に、VMU の書き込みの質問が来たところ。下に「Dreamcast をリセットしてください」と出て、Y の案内は出ない（戻れない）。（ホスト描画）<span class="en" lang="en">A VMU write question arriving after the card was written and the session ended. The screen asks for a reset and offers no Y hint (you cannot go back). (Host render)</span></figcaption></figure>
 <ol class="steps">
-<li>PC で作業を終え、SD セッションを終える（PC で <code>py -3 -m netgd end</code>、または GUI の「セッション終了 / リセット」）。</li>
-<li>書いた後なら、画面全体が赤くなり、大きく <code>RESET THE</code> / <code>DREAMCAST NOW</code> と、日本語の画面では「Dreamcast をリセットしてください」と出ます。</li>
-<li>本体の RESET ボタンを押す（または電源を切って入れ直す）。新しいゲームが一覧に出ます。</li>
+<li>PC で作業を終え、SD セッションを終える（PC で <code>py -3 -m netgd end</code>、または GUI の「セッション終了 / リセット」）。<span class="en" lang="en">Finish on the PC and end the SD session (<code>py -3 -m netgd end</code>, or "End session / Reset" in the GUI).</span></li>
+<li>書いた後なら、画面全体が赤くなり、大きく <code>RESET THE</code> / <code>DREAMCAST NOW</code> と、日本語の画面では「Dreamcast をリセットしてください」と出ます。<span class="en" lang="en">If anything was written, the whole screen turns red with <code>RESET THE</code> / <code>DREAMCAST NOW</code> in large type (the Japanese screen adds a Japanese line).</span></li>
+<li>本体の RESET ボタンを押す（または電源を切って入れ直す）。新しいゲームが一覧に出ます。<span class="en" lang="en">Press the console's RESET button (or power-cycle). New games then appear in the list.</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-mgr-reset.png" alt="リセットを求める赤い画面"><figcaption>SD に書いた後に SD セッションを終えたときの画面。本体をリセットする。（ホスト描画）</figcaption></figure>
+<figure class="shot"><img src="img/dc-mgr-reset.png" alt="リセットを求める赤い画面 / Red reset screen"><figcaption>SD に書いた後に SD セッションを終えたときの画面。本体をリセットする。（ホスト描画）<span class="en" lang="en">The screen when the SD session ends after writing. Reset the console. (Host render)</span></figcaption></figure>
 <div class="note">
 <ul>
-<li>何も書かずに終えたとき（一覧を見ただけなど）は赤くならず、お知らせの行に「何も書かずに閉じた、リセットは要らない」という文が出ます。<kbd>Y</kbd> で DC TOOLBOX に戻れます。</li>
-<li>PC が <code>netgd arm</code> で SD セッションを始め直すと、普通の画面に戻ります。</li>
-<li>Manager が自分のフォルダ（DC TOOLBOX のフォルダ）、フォルダ <code>01</code>、<code>NETGD.OGF</code> などの大事なファイルは、PC から頼まれても書き換えません。</li>
+<li>何も書かずに終えたとき（一覧を見ただけなど）は赤くならず、お知らせの行に <code>SD のセッションを閉じました（書き込みなし、リセットは不要）</code> と出ます。<kbd>Y</kbd> で DC TOOLBOX に戻れます。<span class="en" lang="en">If nothing was written (for example you only listed the card), the screen does not turn red; the notice line shows <code>SD session closed (nothing written, no reset)</code> and <kbd>Y</kbd> returns to DC TOOLBOX.</span></li>
+<li>PC が <code>netgd arm</code> で SD セッションを始め直すと、普通の画面に戻ります。<span class="en" lang="en">If the PC starts a new SD session with <code>netgd arm</code>, the normal screen returns.</span></li>
+<li>Manager が自分のフォルダ（DC TOOLBOX のフォルダ）、フォルダ <code>01</code>、<code>NETGD.OGF</code> などの大事なファイルは、PC から頼まれても書き換えません。<span class="en" lang="en">The Manager does not change its own folder (the DC TOOLBOX folder), folder <code>01</code>, or important files such as <code>NETGD.OGF</code>, even if the PC asks.</span></li>
 </ul>
 </div>
 </section>
 
 <section id="dc-back">
-<h2>Y で DC TOOLBOX に戻る</h2>
+<h2>Y で DC TOOLBOX に戻る / <span lang="en">Returning to DC TOOLBOX with Y</span></h2>
 <p>SD / VMU マネージャーから、リセットせずに DC TOOLBOX の一覧へ戻れます。</p>
+<p class="en" lang="en">From SD / VMU Manager you can return to the DC TOOLBOX list without resetting.</p>
 <ol class="steps">
-<li>画面の下に <code>1 秒長押しでメニューに戻る</code>（<code>Hold 1 s: back to the menu</code>）が出ていることを確かめる。</li>
-<li><kbd>Y</kbd> だけを 1 秒以上押し続ける（ほかのボタンと一緒に押すと数え直しになります。短く押しても何も起きません）。</li>
-<li>DC TOOLBOX のフォルダを探して戻る、という表示が出る。</li>
-<li>画面が消えて再起動し、DC TOOLBOX の一覧が出る。</li>
+<li>画面の下に <code>1 秒長押しでメニューに戻る</code> が出ていることを確かめる。<span class="en" lang="en">Check that <code>Hold 1 s: back to the menu</code> is shown at the bottom.</span></li>
+<li><kbd>Y</kbd> だけを 1 秒以上押し続ける（ほかのボタンと一緒に押すと数え直しになります。短く押しても何も起きません）。<span class="en" lang="en">Hold <kbd>Y</kbd> alone for at least 1 second (pressing another button with it restarts the count; a short press does nothing).</span></li>
+<li>DC TOOLBOX のフォルダを探して戻る、という表示が出る。<span class="en" lang="en">The screen shows <code>Back to the DC Toolbox: looking for its folder ...</code>.</span></li>
+<li>画面が消えて再起動し、DC TOOLBOX の一覧が出る。<span class="en" lang="en">The screen goes blank, the console restarts, and the DC TOOLBOX list appears.</span></li>
 </ol>
 <p>実機で確かめたこと（以前の見た目の版）：DC TOOLBOX を電源投入のメニューにした構成で、Y を押し続けて DC TOOLBOX に戻れました。PC が SD の一覧を読んだ後に戻る、SD に書いた後は断る、dcload-ip から動かしたときは断る、も以前の版で確かめてあります。新しい見た目の版では<strong>実機未確認</strong>です。</p>
-<h3>戻れないとき</h3>
-<p>次のときは何もせずに Manager に残り、お知らせの行に理由が出ます（日本語の画面では日本語で出ます。表は英語の文と日本語の文の両方）。</p>
+<p class="en" lang="en">Verified on hardware (with the version before the new design): with DC TOOLBOX as the power-on menu, holding Y returned to DC TOOLBOX. Returning after the PC had listed the card, refusal after writing to the card, and refusal when run from dcload-ip were also verified then. With the new design this is <strong>not verified on hardware</strong>.</p>
+<h3>戻れないとき / <span lang="en">When it refuses to go back</span></h3>
+<p>次のときは何もせずに Manager に残り、お知らせの行に理由が出ます（画面の言語に合わせて、日本語か英語で出ます）。</p>
+<p class="en" lang="en">In these cases nothing happens, the Manager stays, and the notice line gives the reason (in Japanese or English to match the screen language).</p>
 <table>
-<tr><th>画面の文</th><th>わけ</th><th>どうする</th></tr>
-<tr><td><code>戻れません：SD に書き込んだので RESET を押してください</code><br><code>Back refused: SD written, press RESET instead</code></td><td>SD に書いた後。リセットしないと NetGD が新しい中身を読まない。</td><td>PC で <code>netgd end</code> → 本体をリセット。</td></tr>
-<tr><td><code>戻れません：先に質問に答えてください（A / B）</code><br><code>Back refused: answer the question (A / B) first</code></td><td>許可の質問が出ている。</td><td>先に <kbd>A</kbd> か <kbd>B</kbd> で答える。</td></tr>
-<tr><td><code>戻れません：SD の処理か VMU の書き込みの途中です</code><br><code>Back refused: an SD job or VMU write is running</code></td><td>PC からの SD の作業か VMU の書き込みの途中。</td><td>終わるまで待ってからもう一度。</td></tr>
-<tr><td><code>戻れません：PC がまだ使っています。もう一度どうぞ</code><br><code>Back refused: the PC is still busy, try again</code></td><td>PC との通信が 3 秒で終わらなかった。</td><td>PC のコマンドを止めてからもう一度。</td></tr>
-<tr><td><code>戻れません：SD カードが使用中です。もう一度どうぞ</code><br><code>Back refused: the SD card is busy, try again</code></td><td>SD カードを使っている途中。</td><td>少し待ってからもう一度。</td></tr>
-<tr><td><code>dcload で起動：ここからは戻れません（PC で netgd end --exit）</code><br><code>dcload mode: no back here (PC: netgd end --exit)</code></td><td>dcload-ip から動かしている。</td><td>PC で <code>netgd end --exit</code>（「PC の操作：netgd コマンド」）。</td></tr>
-<tr><td><code>戻れません：GDEMU … は NetGD ではありません</code><br><code>Back refused: GDEMU … is not NetGD</code></td><td>NetGD でないファームウェア。</td><td>本体をリセットする。</td></tr>
-<tr><td><code>戻れませんでした：no tagged DC TOOLBOX folder</code></td><td>目印（<code>NETGD-MGR.TAG</code>）の付いた DC TOOLBOX のフォルダが見つからない。</td><td>本体をリセット。カードの準備は「SD カードの中身」の項目。</td></tr>
-<tr><td><code>戻れませんでした：2 DC TOOLBOX folders: press RESET</code></td><td>目印の付いた DC TOOLBOX のフォルダが 2 つ以上あり、どれか分からない。</td><td>本体をリセット。古い写しのフォルダを片付ける（「DC TOOLBOX ディスクの更新」の項目）。</td></tr>
+<tr><th>画面の文<span class="en" lang="en">Message on screen</span></th><th>わけ<span class="en" lang="en">Why</span></th><th>どうする<span class="en" lang="en">What to do</span></th></tr>
+<tr><td><code>戻れません：SD に書き込んだので RESET を押してください</code><span class="en" lang="en"><code>Back refused: SD written, press RESET instead</code></span></td><td>SD に書いた後。リセットしないと NetGD が新しい中身を読まない。<span class="en" lang="en">The card was written. NetGD does not read the new contents until a reset.</span></td><td>PC で <code>netgd end</code> → 本体をリセット。<span class="en" lang="en"><code>netgd end</code> on the PC, then reset the console.</span></td></tr>
+<tr><td><code>戻れません：先に質問に答えてください（A / B）</code><span class="en" lang="en"><code>Back refused: answer the question (A / B) first</code></span></td><td>許可の質問が出ている。<span class="en" lang="en">An approval question is showing.</span></td><td>先に <kbd>A</kbd> か <kbd>B</kbd> で答える。<span class="en" lang="en">Answer with <kbd>A</kbd> or <kbd>B</kbd> first.</span></td></tr>
+<tr><td><code>戻れません：SD の処理か VMU の書き込みの途中です</code><span class="en" lang="en"><code>Back refused: an SD job or VMU write is running</code></span></td><td>PC からの SD の作業か VMU の書き込みの途中。<span class="en" lang="en">An SD job or VMU write from the PC is in progress.</span></td><td>終わるまで待ってからもう一度。<span class="en" lang="en">Wait for it to finish, then try again.</span></td></tr>
+<tr><td><code>戻れません：PC がまだ使っています。もう一度どうぞ</code><span class="en" lang="en"><code>Back refused: the PC is still busy, try again</code></span></td><td>PC との通信が 3 秒で終わらなかった。<span class="en" lang="en">Communication with the PC did not finish within 3 seconds.</span></td><td>PC のコマンドを止めてからもう一度。<span class="en" lang="en">Stop the PC command, then try again.</span></td></tr>
+<tr><td><code>戻れません：SD カードが使用中です。もう一度どうぞ</code><span class="en" lang="en"><code>Back refused: the SD card is busy, try again</code></span></td><td>SD カードを使っている途中。<span class="en" lang="en">The SD card is in use.</span></td><td>少し待ってからもう一度。<span class="en" lang="en">Wait a little, then try again.</span></td></tr>
+<tr><td><code>dcload で起動：ここからは戻れません（PC で netgd end --exit）</code><span class="en" lang="en"><code>dcload mode: no back here (PC: netgd end --exit)</code></span></td><td>dcload-ip から動かしている。<span class="en" lang="en">It was run from dcload-ip.</span></td><td>PC で <code>netgd end --exit</code>（「PC の操作：netgd コマンド」）。<span class="en" lang="en"><code>netgd end --exit</code> on the PC ("PC: the netgd command").</span></td></tr>
+<tr><td><code>戻れません：GDEMU … は NetGD ではありません</code><span class="en" lang="en"><code>Back refused: GDEMU … is not NetGD</code></span></td><td>NetGD でないファームウェア。<span class="en" lang="en">The firmware is not NetGD.</span></td><td>本体をリセットする。<span class="en" lang="en">Reset the console.</span></td></tr>
+<tr><td><code>戻れませんでした：no tagged DC TOOLBOX folder</code><span class="en" lang="en"><code>Back failed: no tagged DC TOOLBOX folder</code></span></td><td>目印（<code>NETGD-MGR.TAG</code>）の付いた DC TOOLBOX のフォルダが見つからない。<span class="en" lang="en">No DC TOOLBOX folder with the mark (<code>NETGD-MGR.TAG</code>) was found.</span></td><td>本体をリセット。カードの準備は「SD カードの中身」の項目。<span class="en" lang="en">Reset. For preparing the card see "SD card contents".</span></td></tr>
+<tr><td><code>戻れませんでした：2 DC TOOLBOX folders: press RESET</code><span class="en" lang="en"><code>Back failed: 2 DC TOOLBOX folders: press RESET</code></span></td><td>目印の付いた DC TOOLBOX のフォルダが 2 つ以上あり、どれか分からない。<span class="en" lang="en">Two or more marked DC TOOLBOX folders: it cannot tell which.</span></td><td>本体をリセット。古い写しのフォルダを片付ける（「DC TOOLBOX ディスクの更新」の項目）。<span class="en" lang="en">Reset, then remove the old copy (see "Updating the DC TOOLBOX disc").</span></td></tr>
 </table>
 <div class="note danger">
-<p><code>戻れませんでした（52 82 … を断られました）。RESET を押してください</code>（<code>Back failed (52 82 … refused): press RESET</code>）が出たときは、ディスクの切り替えが断られ、BBA ももう止まっています。このあとは <kbd>Y</kbd> も効きません。本体をリセットしてください。</p>
+<p><code>戻れませんでした（52 82 … を断られました）。RESET を押してください</code> が出たときは、ディスクの切り替えが断られ、BBA ももう止まっています。このあとは <kbd>Y</kbd> も効きません。本体をリセットしてください。</p>
+<p class="en" lang="en">If <code>Back failed (52 82 … refused): press RESET</code> appears, the disc switch was refused and the BBA has already been stopped. <kbd>Y</kbd> no longer works. Reset the console.</p>
 </div>
 </section>
 
 <section id="dc-vmu">
-<h2>PC なしの VMU バックアップ（十字キーの下、実機未確認）</h2>
+<h2>PC なしの VMU バックアップ（十字キーの下） / <span lang="en">VMU backup without a PC (D-pad down)</span></h2>
 <p>SD / VMU マネージャーの画面で<strong>十字キーの下</strong>を押すと、パッドだけで VMU の中身を SD カードに保存したり、SD カードの控えから VMU に書き戻したりできます。BBA や PC がつながっていなくても使えます。</p>
+<p class="en" lang="en">Press <strong>D-pad down</strong> on the SD / VMU Manager screen to save a VMU's contents to the SD card, or write a backup on the SD card back to a VMU, using only the controller. No BBA or PC connection is needed.</p>
 <div class="note danger">
 <ul>
-<li>この機能は<strong>実機ではまだ確かめていません</strong>。最初は<strong>中身が消えてもよい予備の VMU</strong> で試し、大事なセーブの入った VMU は抜いておいてください。</li>
-<li><strong>書き戻しは VMU の中身を丸ごと置き換えます。</strong>書き戻す前に、その VMU の今の中身を自動で SD に保存します（<code>A1R00008.BIN</code> のような名前）。</li>
-<li>VMU に書いている間（<code>VMU A1 に書き込んでいます…</code>）は、<strong>VMU を抜かない・電源を切らない・リセットしない</strong>でください。</li>
-<li>SD カードに書いている間（<code>… を保存しています…</code>）も、電源を切らないでください。</li>
-<li>この画面を閉じたとき SD に書いていれば、赤い「リセットしてください」の画面になります。本体をリセットしてください。</li>
+<li>実機で確かめたのは、<strong>VMU（A1）の SD カードへのバックアップ</strong>だけです。<strong>書き戻しと、その失敗・やり直しの画面は実機ではまだ確かめていません。</strong>書き戻しを最初に試すときは<strong>中身が消えてもよい予備の VMU</strong> を使い、大事なセーブの入った VMU は抜いておいてください。<span class="en" lang="en">Only <strong>backing up a VMU (A1) to the SD card</strong> has been verified on hardware. <strong>Restore and its failure and retry screens have not been verified.</strong> Try restore first with <strong>a spare VMU whose contents you can afford to lose</strong>, and unplug VMUs holding important saves.</span></li>
+<li><strong>書き戻しは VMU の中身を丸ごと置き換えます。</strong>書き戻す前に、その VMU の今の中身を自動で SD に保存します（<code>A1R00008.BIN</code> のような名前）。<span class="en" lang="en"><strong>Restore replaces the whole contents of the VMU.</strong> Before writing, the VMU's current contents are saved to the SD card automatically (a name like <code>A1R00008.BIN</code>).</span></li>
+<li>VMU に書いている間（<code>VMU A1 に書き込んでいます…</code>）は、<strong>VMU を抜かない・電源を切らない・リセットしない</strong>でください。<span class="en" lang="en">While a VMU is being written (<code>Writing VMU A1 ...</code>), <strong>do not remove the VMU, turn the power off or reset</strong>.</span></li>
+<li>SD カードに書いている間（<code>… を保存しています…</code>）も、電源を切らないでください。<span class="en" lang="en">Do not turn the power off while the SD card is being written (<code>Saving ... ...</code>) either.</span></li>
+<li>この画面を閉じたとき SD に書いていれば、赤い「リセットしてください」の画面になります。本体をリセットしてください。<span class="en" lang="en">If the SD card was written, closing this screen brings up the red reset screen. Reset the console.</span></li>
 </ul>
 </div>
-<h3>開く・閉じる</h3>
+<h3>開く・閉じる / <span lang="en">Opening and closing</span></h3>
 <ul>
-<li>開く：Manager の画面で十字キーの下（右下に <code>↓ VMU バックアップ</code> の案内）。PC からの質問・作業・VMU の書き込みの途中は開けません（お知らせの行に理由）。開いている間は、PC からの SD と VMU の頼みは断られます（PC には「Dreamcast で VMU バックアップの画面が開いている」と返ります）。</li>
-<li>閉じる：一覧で <kbd>B</kbd>。</li>
-<li>SD に書けないファームウェアでは <code>ここでは VMU バックアップを使えません</code> と出ます。</li>
+<li>開く：Manager の画面で十字キーの下（右下に <code>↓ VMU バックアップ</code> の案内）。PC からの質問・作業・VMU の書き込みの途中は開けません（お知らせの行に理由）。開いている間は、PC からの SD と VMU の頼みは断られます（PC には「Dreamcast で VMU バックアップの画面が開いている」と返ります）。<span class="en" lang="en">Open: D-pad down on the Manager screen (hint <code>↓ VMU backup</code> at the bottom right). It will not open while a PC question, job or VMU write is in progress (the notice line says why). While it is open, SD and VMU requests from the PC are refused (the PC is told the VMU backup screen is open on the Dreamcast).</span></li>
+<li>閉じる：一覧で <kbd>B</kbd>。<span class="en" lang="en">Close: <kbd>B</kbd> (<code>close</code>) in the list.</span></li>
+<li>SD に書けないファームウェアでは <code>ここでは VMU バックアップを使えません</code> と出ます。<span class="en" lang="en">With a firmware that cannot write to the SD card it shows <code>VMU backup is not available here</code>.</span></li>
 </ul>
-<h3>一覧</h3>
-<figure class="shot"><img src="img/dc-vmu-list.png" alt="VMU バックアップの一覧"><figcaption>VMU バックアップの一覧。上は挿さっている VMU の「バックアップ」の行、その下が SD カードの控え（新しい順）。（ホスト描画。日付や数値は架空）</figcaption></figure>
+<h3>一覧 / <span lang="en">The list</span></h3>
+<figure class="shot"><img src="img/dc-vmu-list.png" alt="VMU バックアップの一覧 / VMU backup list"><figcaption>VMU バックアップの一覧。上は挿さっている VMU の「バックアップ」の行、その下が SD カードの控え（新しい順）。（ホスト描画。日付や数値は架空）<span class="en" lang="en">The VMU backup list: a "back up" row for each VMU plugged in, then the backups on the SD card, newest first. (Host render; dates and numbers are made up)</span></figcaption></figure>
 <ul>
-<li>上の行：<code>VMU A1 をバックアップ</code> のように、挿さっている VMU ごとに 1 行（A〜D はコントローラーの端子、1・2 はその中の差し込み口）。</li>
-<li>下の行：SD カードの <code>/NETGD/VMU/</code> の控え。<code>#00007</code>（通し番号）、日付、どの VMU の控えか、ファイル数、空きブロック。<code>復元前</code> の印は、書き戻しの前に自動で取った控え。<code>使えません</code> は壊れている・大きさが違うファイル。</li>
-<li>控えは消しません。100 件を超えると、PC で古いものを消すように知らせます。</li>
-<li>十字キー上下で選び、左右で 1 ページ、<kbd>A</kbd> で決める。</li>
+<li>上の行：<code>VMU A1 をバックアップ</code> のように、挿さっている VMU ごとに 1 行（A〜D はコントローラーの端子、1・2 はその中の差し込み口）。<span class="en" lang="en">Upper rows: one per VMU plugged in, such as <code>Back up VMU A1</code> (A–D are the controller ports, 1 and 2 the slots on each controller).</span></li>
+<li>下の行：SD カードの <code>/NETGD/VMU/</code> の控え。<code>#00007</code>（通し番号）、日付、どの VMU の控えか、ファイル数、空きブロック。<code>復元前</code> の印は、書き戻しの前に自動で取った控え。<code>使えません</code> は壊れている・大きさが違うファイル。<span class="en" lang="en">Lower rows: backups in <code>/NETGD/VMU/</code>: <code>#00007</code> (sequence number), date, which VMU, number of files, free blocks. <code>pre-restore</code> marks a backup taken automatically before a restore. <code>cannot be used</code> means a broken file or one of the wrong size.</span></li>
+<li>控えは消しません。100 件を超えると、PC で古いものを消すように知らせます。<span class="en" lang="en">Backups are never deleted. Above 100, you are told to delete old ones on a PC (<code>More than 100 backups: delete old ones on a PC</code>).</span></li>
+<li>十字キー上下で選び、左右で 1 ページ、<kbd>A</kbd> で決める。この画面では十字キーを押し続けても連続では動きません（1 回押すごとに 1 回動きます）。<span class="en" lang="en">Move with D-pad up / down, a page with left / right, choose with <kbd>A</kbd>. On this screen holding the D-pad does not repeat (one move per press).</span></li>
 </ul>
-<h3>バックアップする</h3>
+<h3>バックアップする / <span lang="en">Backing up</span></h3>
 <ol class="steps">
-<li>一覧で <code>VMU A1 をバックアップ</code> を選んで <kbd>A</kbd>。</li>
-<li><code>VMU A1 を読んでいます…</code> → <code>A1_00001.BIN を保存しています…</code> と出る（VMU と SD カードを抜かない）。</li>
-<li>緑の <code>A1_00001.BIN を保存しました</code> と、ファイル数・空きブロック・CRC が出たら完了。SD カードに書いた後、読み直して比べてあります。</li>
-<li><kbd>A</kbd> で一覧に戻る。</li>
+<li>一覧で <code>VMU A1 をバックアップ</code> を選んで <kbd>A</kbd>。<span class="en" lang="en">Choose <code>Back up VMU A1</code> in the list and press <kbd>A</kbd>.</span></li>
+<li><code>VMU A1 を読んでいます…</code> → <code>A1_00001.BIN を保存しています…</code> と出る（VMU と SD カードを抜かない）。<span class="en" lang="en"><code>Reading VMU A1 ...</code> then <code>Saving A1_00001.BIN ...</code> (do not remove the VMU or the SD card).</span></li>
+<li>緑の <code>A1_00001.BIN を保存しました</code> と、ファイル数・空きブロック・CRC が出たら完了。SD カードに書いた後、読み直して比べてあります。<span class="en" lang="en">It is done when a green <code>Saved A1_00001.BIN</code> appears with the file count, free blocks and CRC. The file was read back and compared after writing.</span></li>
+<li><kbd>A</kbd> で一覧に戻る。<span class="en" lang="en"><kbd>A</kbd> returns to the list (<code>back to the list</code>).</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-vmu-backup-done.png" alt="バックアップの完了"><figcaption>バックアップの完了。（ホスト描画）</figcaption></figure>
+<figure class="shot"><img src="img/dc-vmu-backup-done.png" alt="バックアップの完了 / Backup finished"><figcaption>バックアップの完了。（ホスト描画）<span class="en" lang="en">Backup finished. (Host render)</span></figcaption></figure>
 <ul>
-<li>保存されるのは VMU の 128 KiB 全部で、名前は <code>A1_00001.BIN</code>（VMU の場所と通し番号）。PC の netgd ツールの控えと同じ形です。</li>
-<li>VMU が整合性の確認で問題がある、またはフォーマットされていないときも保存はしますが、<code>（ここでは復元できません）</code> と出ます。その控えはこの画面からは書き戻せません（PC の netgd ツールなら書けます）。</li>
+<li>保存されるのは VMU の 128 KiB 全部で、名前は <code>A1_00001.BIN</code>（VMU の場所と通し番号）。PC の netgd ツールの控えと同じ形です。<span class="en" lang="en">All 128 KiB of the VMU are saved, named like <code>A1_00001.BIN</code> (VMU position and sequence number), the same format as the PC netgd tool's backups.</span></li>
+<li>VMU が整合性の確認で問題がある、またはフォーマットされていないときも保存はしますが、<code>（ここでは復元できません）</code> と出ます。その控えはこの画面からは書き戻せません（PC の netgd ツールなら書けます）。<span class="en" lang="en">A VMU that fails the consistency check or is not formatted is still saved, but marked <code>(not restorable)</code>. Such a backup cannot be restored from this screen (the PC netgd tool can write it).</span></li>
 </ul>
-<figure class="shot"><img src="img/dc-vmu-not-restorable.png" alt="ここでは復元できない控え"><figcaption>整合性に問題のある VMU を保存したとき。（ホスト描画）</figcaption></figure>
-<h3>書き戻す</h3>
+<figure class="shot"><img src="img/dc-vmu-not-restorable.png" alt="ここでは復元できない控え / Backup that cannot be restored here"><figcaption>整合性に問題のある VMU を保存したとき。（ホスト描画）<span class="en" lang="en">After saving a VMU that fails the consistency check. (Host render)</span></figcaption></figure>
+<h3>書き戻す（実機未確認） / <span lang="en">Restoring (not verified on hardware)</span></h3>
 <ol class="steps">
-<li>一覧で控え（<code>#00001</code> など）を選んで <kbd>A</kbd>。控えのファイルを確かめます（大きさ、中身の整合性）。問題があれば <code>復元できません</code> と理由が出て、何も書きません。</li>
-<li>書き戻し先の VMU を選んで <kbd>A</kbd>。各 VMU のファイル数と、控えと<code>同じ VMU</code>（フォーマットした日時が同じ）か<code>別の VMU</code>かが出ます。</li>
-<li>VMU の中身が控えとまったく同じなら <code>すでに同じ内容です</code> と出て、何も書きません。</li>
-<li>確認の画面：<code>A1_00001.BIN を VMU A1 に復元しますか？</code>、今の VMU と控えのファイル数、同じ VMU か、<code>N ブロックが変わります</code>、<code>先に復元前のバックアップを保存します。</code> をよく読む。</li>
-<li>よければ <kbd>A</kbd> を <strong>2 秒押し続ける</strong>（バーが伸びる。途中で離すと数え直し）。やめるなら <kbd>B</kbd>。</li>
-<li><code>復元前のバックアップ A1R00002.BIN を保存しています…</code> → <code>VMU A1 に書き込んでいます…</code> → <code>VMU A1 を読み直しています…</code>。</li>
-<li>緑の <code>復元しました</code> と、書いたブロック数・復元前のバックアップの名前が出たら完了。VMU 全体を読み直して控えと同じことを確かめてあります。</li>
+<li>一覧で控え（<code>#00001</code> など）を選んで <kbd>A</kbd>。控えのファイルを確かめます（大きさ、中身の整合性）。問題があれば <code>復元できません</code> と理由が出て、何も書きません。<span class="en" lang="en">Choose a backup (such as <code>#00001</code>) and press <kbd>A</kbd>. The file is checked (size, consistency). If there is a problem, <code>Cannot restore</code> and the reason appear and nothing is written.</span></li>
+<li>書き戻し先の VMU を選んで <kbd>A</kbd>。各 VMU のファイル数と、控えと<code>同じ VMU</code>（フォーマットした日時が同じ）か<code>別の VMU</code>かが出ます。<span class="en" lang="en">Choose the target VMU and press <kbd>A</kbd>. Each VMU shows its file count and whether it is the <code>same VMU</code> as the backup (same format date) or <code>other VMU</code>.</span></li>
+<li>VMU の中身が控えとまったく同じなら <code>すでに同じ内容です</code> と出て、何も書きません。<span class="en" lang="en">If the VMU already holds exactly the backup, <code>Already the same</code> appears and nothing is written.</span></li>
+<li>確認の画面：<code>A1_00001.BIN を VMU A1 に復元しますか？</code>、今の VMU と控えのファイル数、同じ VMU か、<code>N ブロックが変わります</code>、<code>先に復元前のバックアップを保存します。</code> をよく読む。<span class="en" lang="en">Read the confirmation carefully: <code>Restore A1_00001.BIN to VMU A1?</code>, the file counts of the VMU now and of the backup, whether it is the same VMU, <code>N blocks change</code>, and <code>A pre-restore backup is saved first.</code></span></li>
+<li>よければ <kbd>A</kbd> を <strong>2 秒押し続ける</strong>（バーが伸びる。途中で離すと数え直し）。やめるなら <kbd>B</kbd>。<span class="en" lang="en">To proceed, <strong>hold <kbd>A</kbd> for 2 seconds</strong> (a bar grows; releasing restarts the count). <kbd>B</kbd> cancels.</span></li>
+<li><code>復元前のバックアップ A1R00002.BIN を保存しています…</code> → <code>VMU A1 に書き込んでいます…</code> → <code>VMU A1 を読み直しています…</code>。<span class="en" lang="en"><code>Saving the pre-restore backup A1R00002.BIN ...</code> → <code>Writing VMU A1 ...</code> → <code>Reading VMU A1 back ...</code></span></li>
+<li>緑の <code>復元しました</code> と、書いたブロック数・復元前のバックアップの名前が出たら完了。VMU 全体を読み直して控えと同じことを確かめてあります。<span class="en" lang="en">It is done when a green <code>Restored</code> appears with the number of blocks written and the name of the pre-restore backup. The whole VMU was read back and matches the backup.</span></li>
 </ol>
-<figure class="shot"><img src="img/dc-vmu-target.png" alt="書き戻し先の VMU を選ぶ"><figcaption>書き戻し先の VMU を選ぶ。（ホスト描画）</figcaption></figure>
-<figure class="shot"><img src="img/dc-vmu-confirm.png" alt="書き戻しの確認"><figcaption>書き戻しの確認。A を 2 秒押し続けると書く（バーは押している長さ）。（ホスト描画）</figcaption></figure>
-<figure class="shot"><img src="img/dc-vmu-restored.png" alt="書き戻しの完了"><figcaption>書き戻しの完了。（ホスト描画）</figcaption></figure>
+<figure class="shot"><img src="img/dc-vmu-target.png" alt="書き戻し先の VMU を選ぶ / Choosing the target VMU"><figcaption>書き戻し先の VMU を選ぶ。（ホスト描画）<span class="en" lang="en">Choosing the target VMU. (Host render)</span></figcaption></figure>
+<figure class="shot"><img src="img/dc-vmu-confirm.png" alt="書き戻しの確認 / Restore confirmation"><figcaption>書き戻しの確認。A を 2 秒押し続けると書く（バーは押している長さ）。（ホスト描画）<span class="en" lang="en">Restore confirmation. Holding A for 2 seconds writes (the bar shows how long it has been held). (Host render)</span></figcaption></figure>
+<figure class="shot"><img src="img/dc-vmu-restored.png" alt="書き戻しの完了 / Restore finished"><figcaption>書き戻しの完了。（ホスト描画）<span class="en" lang="en">Restore finished. (Host render)</span></figcaption></figure>
 <div class="note">
 <ul>
-<li>確認の画面で <code>別の VMU（フォーマット日時が違います）</code> と出たら、選んだ VMU が控えを取った VMU と違います。本当にその VMU に書くのか確かめてください。</li>
-<li>確認の後に VMU を差し替えると、書く直前に気づいて書きません（<code>復元しませんでした</code>）。</li>
-<li>読めない VMU に書き戻すときは、もう一度確認が要ります。書く前に読めなければ、結局書きません。</li>
-<li>今の VMU が整合性の確認で問題がある（<code>整合性に問題あり</code>）ときは、その「復元前」の控えも、この画面の一覧からは書き戻せません。元に戻せるのは、失敗したときの <kbd>X</kbd> だけです。</li>
+<li>確認の画面で <code>別の VMU（フォーマット日時が違います）</code> と出たら、選んだ VMU が控えを取った VMU と違います。本当にその VMU に書くのか確かめてください。<span class="en" lang="en">If the confirmation says <code>ANOTHER VMU (other format date)</code>, the chosen VMU is not the one the backup came from. Make sure you really want to write to it.</span></li>
+<li>確認の後に VMU を差し替えると、書く直前に気づいて書きません（<code>復元しませんでした</code>）。<span class="en" lang="en">If the VMU is swapped after the confirmation, this is noticed just before writing and nothing is written (<code>Not restored</code>).</span></li>
+<li>読めない VMU に書き戻すときは、もう一度確認が要ります。書く前に読めなければ、結局書きません。<span class="en" lang="en">Restoring to a VMU that cannot be read needs one more confirmation. If it still cannot be read before writing, nothing is written.</span></li>
+<li>今の VMU が整合性の確認で問題がある（<code>整合性に問題あり</code>）ときは、その「復元前」の控えも、この画面の一覧からは書き戻せません。元に戻せるのは、失敗したときの <kbd>X</kbd> だけです。<span class="en" lang="en">If the VMU currently fails the consistency check (<code>It fails the check: undo only on a failure (X)</code>), its pre-restore backup cannot be restored from the list either. The only way back is <kbd>X</kbd> after a failure.</span></li>
 </ul>
 </div>
-<h3>書き込みに失敗したとき</h3>
+<h3>書き込みに失敗したとき（実機未確認） / <span lang="en">If writing fails (not verified on hardware)</span></h3>
 <p>VMU への書き込みや読み直しに失敗すると、赤い <code>失敗</code> の画面になります。VMU の中身は食い違っているかもしれません。</p>
-<figure class="shot"><img src="img/dc-vmu-failed.png" alt="書き込みの失敗"><figcaption>書き込みの失敗。（ホスト描画）</figcaption></figure>
+<p class="en" lang="en">If writing to the VMU or reading it back fails, a red <code>Failed</code> screen appears. The VMU's contents may be inconsistent.</p>
+<figure class="shot"><img src="img/dc-vmu-failed.png" alt="書き込みの失敗 / Write failure"><figcaption>書き込みの失敗。（ホスト描画）<span class="en" lang="en">A write failure. (Host render)</span></figcaption></figure>
 <ul>
-<li><kbd>A</kbd> を 2 秒：同じ書き込みをやり直す。</li>
-<li><kbd>X</kbd> を 2 秒：復元前のバックアップに戻す（書き戻す前の中身に戻す）。</li>
-<li><kbd>B</kbd>：一覧に戻る（VMU は食い違ったまま。一覧からもう一度書き戻してください）。</li>
-<li>やり直し・戻すの前に、VMU を読み直して、さっき書いていた VMU かどうか確かめます。別の VMU が挿さっていたら書かずに、<code>書き込みませんでした：別の VMU が挿さっています</code> と出て、この失敗の画面のままです。<strong>書いていた VMU を挿し直して</strong>からもう一度 <kbd>A</kbd> か <kbd>X</kbd> を押し続けてください。別の VMU に書きたいときは <kbd>B</kbd> で一覧に戻り、そこから書き戻します（その VMU の控えを先に取ります）。</li>
+<li><kbd>A</kbd> を 2 秒：同じ書き込みをやり直す。<span class="en" lang="en">Hold <kbd>A</kbd> 2 s: retry the same write (<code>retry</code>).</span></li>
+<li><kbd>X</kbd> を 2 秒：復元前のバックアップに戻す（書き戻す前の中身に戻す）。<span class="en" lang="en">Hold <kbd>X</kbd> 2 s: put the pre-restore backup back, i.e. the contents from before the restore (<code>put back</code>).</span></li>
+<li><kbd>B</kbd>：一覧に戻る（VMU は食い違ったまま。一覧からもう一度書き戻してください）。<span class="en" lang="en"><kbd>B</kbd>: back to the list (the VMU stays inconsistent; restore it again from the list).</span></li>
+<li>やり直し・戻すの前に、VMU を読み直して、さっき書いていた VMU かどうか確かめます。別の VMU が挿さっていたら書かずに、<code>書き込みませんでした：別の VMU が挿さっています</code> と出て、この失敗の画面のままです。<strong>書いていた VMU を挿し直して</strong>からもう一度 <kbd>A</kbd> か <kbd>X</kbd> を押し続けてください。別の VMU に書きたいときは <kbd>B</kbd> で一覧に戻り、そこから書き戻します（その VMU の控えを先に取ります）。<span class="en" lang="en">Before retrying or putting back, the VMU is read to check it is the one that was being written. If another VMU is in the slot, nothing is written, <code>Not written: another VMU in the slot</code> appears and you stay on this screen. <strong>Plug the original VMU back in</strong> and hold <kbd>A</kbd> or <kbd>X</kbd> again. To write to a different VMU, press <kbd>B</kbd> and restore from the list (that VMU is backed up first).</span></li>
 </ul>
-<figure class="shot"><img src="img/dc-vmu-refused.png" alt="別の VMU が挿さっていたとき"><figcaption>やり直しのときに別の VMU が挿さっていた。失敗の画面のまま、A と X が使える。（ホスト描画）</figcaption></figure>
-<h3>PC のバックアップとの違い</h3>
+<figure class="shot"><img src="img/dc-vmu-refused.png" alt="別の VMU が挿さっていたとき / When another VMU is in the slot"><figcaption>やり直しのときに別の VMU が挿さっていた。失敗の画面のまま、A と X が使える。（ホスト描画）<span class="en" lang="en">Another VMU was in the slot on retry. You stay on the failure screen and A and X remain available. (Host render)</span></figcaption></figure>
+<h3>PC のバックアップとの違い / <span lang="en">Difference from the PC backup</span></h3>
 <ul>
-<li>PC の netgd ツールの VMU のバックアップ（「PC の操作」）は PC に保存します。この画面は SD カードの <code>/NETGD/VMU/</code> に保存します。</li>
-<li>SD カードの控えは、カードリーダーで PC に写せます（1 ファイル 131,072 バイトの VMU の中身そのもの）。カードが壊れたときに備えて、大事な控えは PC にも写してください。</li>
+<li>PC の netgd ツールの VMU のバックアップ（「PC の操作」）は PC に保存します。この画面は SD カードの <code>/NETGD/VMU/</code> に保存します。<span class="en" lang="en">The PC netgd tool's VMU backup (see the "PC" sections) saves on the PC. This screen saves in <code>/NETGD/VMU/</code> on the SD card.</span></li>
+<li>SD カードの控えは、カードリーダーで PC に写せます（1 ファイル 131,072 バイトの VMU の中身そのもの）。カードが壊れたときに備えて、大事な控えは PC にも写してください。<span class="en" lang="en">Backups on the SD card can be copied to a PC with a card reader (each file is the raw VMU contents, 131,072 bytes). Copy important ones to a PC in case the card fails.</span></li>
 </ul>
 </section>
 
 <section id="dc-power">
-<h2>電源を切ってよい時</h2>
+<h2>電源を切ってよい時 / <span lang="en">When it is safe to turn the power off</span></h2>
 <p>SD カードや VMU に書いている途中で電源を切ると、ファイルが壊れることがあります。次の表を目安にしてください（コードの読みから決めたもので、電源を切る試験は PC 上のシミュレーションだけです）。</p>
+<p class="en" lang="en">Turning the power off while the SD card or a VMU is being written can damage files. Use the table below as a guide (it was worked out from reading the code; power-loss tests have only been simulated on a PC).</p>
 <table>
-<tr><th>今の画面</th><th>電源・リセット</th><th>わけ</th></tr>
-<tr><td>GDmenu の一覧</td><td>よい</td><td>カードに書かない。</td></tr>
-<tr><td>DC TOOLBOX の一覧、ツールの画面、情報画面（何も押していないとき）</td><td>よい</td><td>見ているだけのときは SD カードに書かない。</td></tr>
-<tr><td>DC TOOLBOX でゲームを起動した直後、<kbd>B</kbd>（お気に入り）や並び順を変えた直後、言語を変えて情報画面を出た直後</td><td>1 秒ほど待つ</td><td>設定（<code>NETGD/MENU.DAT</code>）を書いている。途中で切れても 1 つ前の設定が残る作り（実機未確認）。</td></tr>
-<tr><td>DC TOOLBOX の <kbd>Y</kbd> の受け取り画面で PC から受け取っている間</td><td><strong>切らない</strong></td><td>SD カードに書いている（この機能は実機では未確認）。</td></tr>
-<tr><td>dcload-ip の待ち受け</td><td>よい（PC の <code>dc-tool-ip</code> は先に止める）</td><td>SD カードに触らない。</td></tr>
-<tr><td>SD / VMU マネージャーで <code>SD：未使用</code></td><td>よい</td><td>SD セッションが始まっていない（VMU に書いている最中は、下の「切らない」の行）。</td></tr>
-<tr><td>赤い <code>RESET THE DREAMCAST NOW</code> の画面</td><td>よい（リセットしてください）</td><td>SD セッションは終わっている。</td></tr>
-<tr><td>SD / VMU マネージャーで <code>SD：ARMED</code></td><td><strong>まだ切らない</strong></td><td>PC が読み書きできる状態。PC で作業を終え、<code>netgd end</code> をしてから。</td></tr>
-<tr><td>PC で送信・削除・VMU の書き込みが動いている間、許可の質問に <kbd>A</kbd> で答えた直後</td><td><strong>切らない</strong></td><td>書いている途中。PC のコマンドが終わるまで待つ。</td></tr>
-<tr><td>VMU バックアップの画面の <code>…を保存しています…</code>、<code>VMU … に書き込んでいます…</code></td><td><strong>切らない・VMU を抜かない</strong></td><td>SD カードか VMU に書いている。</td></tr>
-<tr><td>VMU バックアップの画面の一覧・完了の画面</td><td>B で閉じてから</td><td>閉じると SD セッションを終える。SD に書いていれば赤い画面になるので、そこでリセット。</td></tr>
-<tr><td>戻る・起動の途中の表示</td><td>切らずに待つ</td><td>数秒で次の画面に変わる。</td></tr>
-<tr><td>ファームウェアの更新の途中</td><td><strong>絶対に切らない</strong></td><td>途中で切るとドライブが動かなくなるおそれがあります。</td></tr>
+<tr><th>今の画面<span class="en" lang="en">Current screen</span></th><th>電源・リセット<span class="en" lang="en">Power off / reset</span></th><th>わけ<span class="en" lang="en">Why</span></th></tr>
+<tr><td>GDmenu の一覧<span class="en" lang="en">The GDmenu list</span></td><td>よい<span class="en" lang="en">OK</span></td><td>カードに書かない。<span class="en" lang="en">Nothing is written to the card.</span></td></tr>
+<tr><td>DC TOOLBOX の一覧、ツールの画面、情報画面（何も押していないとき）<span class="en" lang="en">DC TOOLBOX list, Tools and Information screens (nothing pressed)</span></td><td>よい<span class="en" lang="en">OK</span></td><td>見ているだけのときは SD カードに書かない。<span class="en" lang="en">Just looking writes nothing to the SD card.</span></td></tr>
+<tr><td>DC TOOLBOX でゲームを起動した直後、<kbd>B</kbd>（お気に入り）や並び順を変えた直後、言語を変えて情報画面を出た直後<span class="en" lang="en">Right after starting a game in DC TOOLBOX, changing a favourite (<kbd>B</kbd>) or the sort, or leaving Information after changing the language</span></td><td>1 秒ほど待つ<span class="en" lang="en">Wait about 1 second</span></td><td>設定（<code>NETGD/MENU.DAT</code>）を書いている。途中で切れても 1 つ前の設定が残る作り（実機未確認）。<span class="en" lang="en">The settings (<code>NETGD/MENU.DAT</code>) are being written. The previous settings are designed to survive an interrupted write (not verified on hardware).</span></td></tr>
+<tr><td>DC TOOLBOX の <kbd>Y</kbd> の受け取り画面で PC から受け取っている間<span class="en" lang="en">While receiving from a PC on DC TOOLBOX's <kbd>Y</kbd> transfer screen</span></td><td><strong>切らない</strong><span class="en" lang="en"><strong>Do not</strong></span></td><td>SD カードに書いている（この機能は実機では未確認）。<span class="en" lang="en">The SD card is being written (this feature is not verified on hardware).</span></td></tr>
+<tr><td>dcload-ip の待ち受け<span class="en" lang="en">dcload-ip waiting</span></td><td>よい（PC の <code>dc-tool-ip</code> は先に止める）<span class="en" lang="en">OK (stop <code>dc-tool-ip</code> on the PC first)</span></td><td>SD カードに触らない。<span class="en" lang="en">The SD card is not touched.</span></td></tr>
+<tr><td>SD / VMU マネージャーで SD が <code>未使用</code><span class="en" lang="en">SD / VMU Manager, SD shows <code>idle</code></span></td><td>よい<span class="en" lang="en">OK</span></td><td>SD セッションが始まっていない（VMU に書いている最中は、下の「切らない」の行）。<span class="en" lang="en">No SD session has started (if a VMU is being written, see the "Do not" row below).</span></td></tr>
+<tr><td>赤い <code>RESET THE DREAMCAST NOW</code> の画面<span class="en" lang="en">The red <code>RESET THE DREAMCAST NOW</code> screen</span></td><td>よい（リセットしてください）<span class="en" lang="en">OK (please reset)</span></td><td>SD セッションは終わっている。<span class="en" lang="en">The SD session has ended.</span></td></tr>
+<tr><td>SD / VMU マネージャーで SD が <code>使用中</code><span class="en" lang="en">SD / VMU Manager, SD shows <code>ARMED</code></span></td><td><strong>まだ切らない</strong><span class="en" lang="en"><strong>Not yet</strong></span></td><td>PC が読み書きできる状態。PC で作業を終え、<code>netgd end</code> をしてから。<span class="en" lang="en">The PC can read and write. Finish on the PC and run <code>netgd end</code> first.</span></td></tr>
+<tr><td>PC で送信・削除・VMU の書き込みが動いている間、許可の質問に <kbd>A</kbd> で答えた直後<span class="en" lang="en">While a send, delete or VMU write is running on the PC, or right after answering a question with <kbd>A</kbd></span></td><td><strong>切らない</strong><span class="en" lang="en"><strong>Do not</strong></span></td><td>書いている途中。PC のコマンドが終わるまで待つ。<span class="en" lang="en">Writing is in progress. Wait for the PC command to finish.</span></td></tr>
+<tr><td>VMU バックアップの画面の <code>…を保存しています…</code>、<code>VMU … に書き込んでいます…</code><span class="en" lang="en">VMU backup screen showing <code>Saving ... ...</code> or <code>Writing VMU ... ...</code></span></td><td><strong>切らない・VMU を抜かない</strong><span class="en" lang="en"><strong>Do not; do not remove the VMU</strong></span></td><td>SD カードか VMU に書いている。<span class="en" lang="en">The SD card or VMU is being written.</span></td></tr>
+<tr><td>VMU バックアップの画面の一覧・完了の画面<span class="en" lang="en">VMU backup list or finished screen</span></td><td>B で閉じてから<span class="en" lang="en">Close with B first</span></td><td>閉じると SD セッションを終える。SD に書いていれば赤い画面になるので、そこでリセット。<span class="en" lang="en">Closing ends the SD session. If the card was written the red screen appears; reset there.</span></td></tr>
+<tr><td>戻る・起動の途中の表示<span class="en" lang="en">Messages while going back or starting</span></td><td>切らずに待つ<span class="en" lang="en">Wait</span></td><td>数秒で次の画面に変わる。<span class="en" lang="en">The next screen appears within seconds.</span></td></tr>
+<tr><td>ファームウェアの更新の途中<span class="en" lang="en">During a firmware update</span></td><td><strong>絶対に切らない</strong><span class="en" lang="en"><strong>Never</strong></span></td><td>途中で切るとドライブが動かなくなるおそれがあります。<span class="en" lang="en">Interrupting it may leave the drive not working.</span></td></tr>
 </table>
-<div class="note danger">迷ったら、PC で <code>netgd end</code> をして（VMU バックアップの画面なら B で閉じて）、Dreamcast の画面が赤い <code>RESET THE DREAMCAST NOW</code> か、何も書かずに閉じたというお知らせになってから、本体の RESET を押してください。電源を切るのはそのあとです。</div>
+<div class="note danger">迷ったら、PC で <code>netgd end</code> をして（VMU バックアップの画面なら B で閉じて）、Dreamcast の画面が赤い <code>RESET THE DREAMCAST NOW</code> か、何も書かずに閉じたというお知らせになってから、本体の RESET を押してください。電源を切るのはそのあとです。
+<span class="en" lang="en">When in doubt: run <code>netgd end</code> on the PC (on the VMU backup screen, close it with B), wait until the Dreamcast shows the red <code>RESET THE DREAMCAST NOW</code> screen or the notice that nothing was written, then press RESET. Turn the power off only after that.</span></div>
 </section>
 
 <section id="pc-ready">
-<h2>PC の操作：はじめに</h2>
-<p>PC から Dreamcast の SD カードと VMU を触る方法は、画面で操作する <strong>GUI</strong> と、文字を打つ <strong>netgd コマンド</strong> の 2 つです。どちらも BBA（ブロードバンドアダプタ）経由で、Dreamcast 側の管理プログラム <code>netgd-mgr</code>（画面の名前は <code>SD / VMU Manager</code>）と通信します。</p>
+<h2>PC の操作：はじめに / <span lang="en">PC: getting started</span></h2>
+<p>PC から Dreamcast の SD カードと VMU を触る方法は、画面で操作する <strong>GUI</strong> と、文字を打つ <strong>netgd コマンド</strong> の 2 つです。どちらも BBA（ブロードバンドアダプタ）経由で、Dreamcast 側の管理プログラム <code>netgd-mgr</code>（画面の名前は <code>SD / VMU マネージャー</code>）と通信します。</p>
+<p class="en" lang="en">There are two ways to work with the Dreamcast's SD card and VMUs from a PC: the <strong>GUI</strong>, and the <strong>netgd command</strong> you type. Both talk over the BBA (Broadband Adapter) to the Dreamcast-side program <code>netgd-mgr</code> (shown on screen as <code>SD / VMU Manager</code>).</p>
 <table>
-<tr><th>項目</th><th>値</th></tr>
-<tr><td>Dreamcast の IP（機器の番地）</td><td><code>192.168.10.2</code></td></tr>
-<tr><td>PC の IP</td><td><code>192.168.10.1</code></td></tr>
+<tr><th>項目<span class="en" lang="en">Item</span></th><th>値<span class="en" lang="en">Value</span></th></tr>
+<tr><td>Dreamcast の IP（機器の番地）<span class="en" lang="en">Dreamcast IP address</span></td><td><code>192.168.10.2</code></td></tr>
+<tr><td>PC の IP<span class="en" lang="en">PC IP address</span></td><td><code>192.168.10.1</code></td></tr>
 </table>
 <p>netgd-mgr の起動のしかたは 2 つあります。</p>
+<p class="en" lang="en">There are two ways to start netgd-mgr.</p>
 <table>
-<tr><th>起動のしかた</th><th>PC 側でやること</th></tr>
-<tr><td>Dreamcast のメニューから起動（DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU マネージャー</code>）</td><td>GUI の「接続」を押す。コマンドは何もせずそのまま使える</td></tr>
-<tr><td>Dreamcast は dcload-ip（PC からプログラムを受け取る待ち受け画面）で、PC から送る</td><td><code>netgd start</code>（GUI では「起動 (dc-tool-ip)」）</td></tr>
+<tr><th>起動のしかた<span class="en" lang="en">How it is started</span></th><th>PC 側でやること<span class="en" lang="en">What to do on the PC</span></th></tr>
+<tr><td>Dreamcast のメニューから起動（DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU マネージャー</code>）<span class="en" lang="en">From the Dreamcast menu (DC TOOLBOX → <kbd>X</kbd> → <code>SD / VMU Manager</code>)</span></td><td>GUI の「接続」を押す。コマンドは何もせずそのまま使える<span class="en" lang="en">Press "Connect" in the GUI. Commands work as they are.</span></td></tr>
+<tr><td>Dreamcast は dcload-ip（PC からプログラムを受け取る待ち受け画面）で、PC から送る<span class="en" lang="en">The Dreamcast is in dcload-ip (waiting to receive a program) and the PC sends it</span></td><td><code>netgd start</code>（GUI では「起動 (dc-tool-ip)」）<span class="en" lang="en"><code>netgd start</code> ("Start (dc-tool-ip)" in the GUI)</span></td></tr>
 </table>
-<div class="note danger">SD カードに何か書いたときは、作業の最後に必ず「セッション終了」（コマンドは <code>end</code>）をして、そのあと Dreamcast をリセットします。GDEMU がカードを読み直すためです。書き込み中は電源を切らないでください。</div>
+<div class="note danger">SD カードに何か書いたときは、作業の最後に必ず「セッション終了」（コマンドは <code>end</code>）をして、そのあと Dreamcast をリセットします。GDEMU がカードを読み直すためです。書き込み中は電源を切らないでください。
+<span class="en" lang="en">Whenever anything was written to the SD card, always finish by ending the session ("End session / Reset", or the <code>end</code> command) and then reset the Dreamcast, so that GDEMU reads the card again. Do not turn the power off while writing.</span></div>
 </section>
 
 <section id="pc-gui">
-<h2>PC の操作：GUI（NetGD マネージャー）</h2>
-<h3>アプリを用意する</h3>
+<h2>PC の操作：GUI（NetGD マネージャー） / <span lang="en">PC: the GUI (NetGD Manager)</span></h2>
+<h3>アプリを用意する / <span lang="en">Getting the app</span></h3>
 <p>このリポジトリには exe を置いていません。<a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD のリポジトリ</a>を clone して、PC で作ります。このガイドのコマンドは、特に書いていなければ PowerShell で<strong>リポジトリの一番上のフォルダ</strong>（clone してできたフォルダ）に移動してから打ちます。Python 3.10 以上が必要です。</p>
+<p class="en" lang="en">The repository contains no exe. Clone the <a href="https://github.com/iwa-kasoutuuuuuka/NetGD">NetGD repository</a> and build it on your PC. Unless stated otherwise, type the commands in this guide in PowerShell from <strong>the top folder of the repository</strong> (the folder the clone made). Python 3.10 or later is required.</p>
 <pre><code>py -3 -m pip install PySide6 pyinstaller
 powershell -ExecutionPolicy Bypass -File tools\netgd\packaging\build_exe.ps1</code></pre>
 <p>できあがった <code>tools\netgd\dist\netgd\netgd-gui.exe</code> をダブルクリックで開きます。exe を作らずに、次のように Python から起動することもできます（<code>pyinstaller</code> は不要です）。</p>
+<p class="en" lang="en">Double-click the resulting <code>tools\netgd\dist\netgd\netgd-gui.exe</code>. You can also run it from Python without building an exe (<code>pyinstaller</code> is then not needed):</p>
 <pre><code>cd tools\netgd
 py -3 -m netgd.gui</code></pre>
 <div class="note">
 <ul>
-<li>exe は同じ場所の <code>_internal</code> フォルダが必要です。exe だけを別の場所にコピーしても動きません。</li>
-<li>「起動 (dc-tool-ip)」は、Dreamcast が dcload-ip の画面で待っているときに使います。送るプログラム <code>netgd-mgr.elf</code> が必要です（作り方は「PC の操作：netgd コマンド」）。exe 版では <code>netgd-gui.exe</code> と同じフォルダに置きます（ボタンからの起動は未確認）。Dreamcast のメニューから <code>SD / VMU Manager</code> を起動した場合は、「起動」は不要で「接続」を押すだけです。</li>
-<li>Dreamcast をつながずに画面を試すときは、<code>--demo</code> を付けて起動します（Python 版は <code>py -3 -m netgd.gui --demo</code>、exe 版は <code>.\tools\netgd\dist\netgd\netgd-gui.exe --demo</code>）。</li>
-<li>詳しくは <a href="../../tools/netgd/README_gui_ja.md">GUI の説明</a>を見てください。</li>
+<li>exe は同じ場所の <code>_internal</code> フォルダが必要です。exe だけを別の場所にコピーしても動きません。<span class="en" lang="en">The exe needs the <code>_internal</code> folder next to it. Copying the exe alone elsewhere does not work.</span></li>
+<li>「起動 (dc-tool-ip)」は、Dreamcast が dcload-ip の画面で待っているときに使います。送るプログラム <code>netgd-mgr.elf</code> が必要です（作り方は「PC の操作：netgd コマンド」）。exe 版では <code>netgd-gui.exe</code> と同じフォルダに置きます（ボタンからの起動は未確認）。Dreamcast のメニューから <code>SD / VMU マネージャー</code> を起動した場合は、「起動」は不要で「接続」を押すだけです。<span class="en" lang="en">"Start (dc-tool-ip)" is for when the Dreamcast is waiting on the dcload-ip screen. It needs the program to send, <code>netgd-mgr.elf</code> (see "PC: the netgd command" for how to build it). With the exe version, put it in the same folder as <code>netgd-gui.exe</code> (starting from that button is unverified). If you started <code>SD / VMU Manager</code> from the Dreamcast menu, "Start" is not needed; just press "Connect".</span></li>
+<li>Dreamcast をつながずに画面を試すときは、<code>--demo</code> を付けて起動します（Python 版は <code>py -3 -m netgd.gui --demo</code>、exe 版は <code>.\tools\netgd\dist\netgd\netgd-gui.exe --demo</code>）。<span class="en" lang="en">To try the window without a Dreamcast, start it with <code>--demo</code> (Python: <code>py -3 -m netgd.gui --demo</code>; exe: <code>.\tools\netgd\dist\netgd\netgd-gui.exe --demo</code>).</span></li>
+<li>詳しくは <a href="../../tools/netgd/README_gui_ja.md">GUI の説明</a>を見てください。<span class="en" lang="en">For details see the <a href="../../tools/netgd/README_gui_ja.md">GUI notes (in Japanese)</a>. The GUI itself can be switched to English from its language menu.</span></li>
 </ul>
 </div>
 
-<h3>つないで終わるまで</h3>
+<h3>つないで終わるまで / <span lang="en">From connecting to finishing</span></h3>
 <ol class="steps">
-<li>Dreamcast で netgd-mgr を起動します。</li>
-<li>GUI（<code>netgd-gui.exe</code>、または <code>py -3 -m netgd.gui</code>）を開きます。</li>
-<li>上の欄の IP が <code>192.168.10.2</code> であることを確かめ、「接続」を押します（前回つながった相手には自動でつながります）。</li>
-<li>左の SD カード、右の VMU で作業します。下には転送の進み具合が出ます。上の <code>ARM: 書き込み可</code> は「SD に書ける状態（SD セッション中）」という意味です。</li>
-<li>終わったら「セッション終了 / リセット」を押します。</li>
-<li>案内に従って Dreamcast をリセットします。</li>
+<li>Dreamcast で netgd-mgr を起動します。<span class="en" lang="en">Start netgd-mgr on the Dreamcast.</span></li>
+<li>GUI（<code>netgd-gui.exe</code>、または <code>py -3 -m netgd.gui</code>）を開きます。<span class="en" lang="en">Open the GUI (<code>netgd-gui.exe</code>, or <code>py -3 -m netgd.gui</code>).</span></li>
+<li>上の欄の IP が <code>192.168.10.2</code> であることを確かめ、「接続」を押します（前回つながった相手には自動でつながります）。<span class="en" lang="en">Check that the IP at the top is <code>192.168.10.2</code> and press "Connect" (it reconnects automatically to the last one).</span></li>
+<li>左の SD カード、右の VMU で作業します。下には転送の進み具合が出ます。上の <code>ARM: 書き込み可</code> は「SD に書ける状態（SD セッション中）」という意味です。<span class="en" lang="en">Work with the SD card on the left and the VMUs on the right; transfer progress is shown below. <code>ARM: writable</code> at the top means the SD card can be written (an SD session is open).</span></li>
+<li>終わったら「セッション終了 / リセット」を押します。<span class="en" lang="en">When done, press "End session / Reset".</span></li>
+<li>案内に従って Dreamcast をリセットします。<span class="en" lang="en">Reset the Dreamcast as instructed.</span></li>
 </ol>
-<figure class="shot"><img src="img/pc-gui-main.png" alt="NetGD マネージャーのメイン画面"><figcaption>メイン画面。左が SD カード、右が VMU（デモ表示。ゲーム名やフォルダの並びは架空で、実際の SD とは違います）</figcaption></figure>
+<figure class="shot"><img src="img/pc-gui-main.png" alt="NetGD マネージャーのメイン画面 / NetGD Manager main window"><figcaption>メイン画面。左が SD カード、右が VMU（デモ表示。ゲーム名やフォルダの並びは架空で、実際の SD とは違います）<span class="en" lang="en">Main window: SD card on the left, VMUs on the right (demo mode; game names and folders are made up)</span></figcaption></figure>
 
-<h3>SD カードの操作</h3>
+<h3>SD カードの操作 / <span lang="en">Working with the SD card</span></h3>
 <ul>
-<li>番号フォルダ（<code>01</code>、<code>02</code> …）とゲーム名、大きさ、空き容量が出ます。</li>
-<li><code>GDmenu #</code> の列は、GDmenu の一覧で何番目になるかです。黄色の <code>6 (≠07)</code> は「フォルダは 07 だが GDmenu では 6 番目」という意味です。</li>
-<li>右クリックで、名前の変更、削除、新しいフォルダ、PC にダウンロード、検証（CRC：中身が壊れていないかの確認）ができます。</li>
-<li>灰色で錠前の付いたもの（メニューの <code>01</code>、<code>NETGD.OGF</code> など）は保護されていて、変えられません。</li>
-<li>「番号の整理...」で、フォルダ番号の空きを詰めたり並べ替えたりできます。</li>
+<li>番号フォルダ（<code>01</code>、<code>02</code> …）とゲーム名、大きさ、空き容量が出ます。<span class="en" lang="en">Shows the numbered folders (<code>01</code>, <code>02</code> …), game names, sizes and free space.</span></li>
+<li><code>GDmenu #</code> の列は、GDmenu の一覧で何番目になるかです。黄色の <code>6 (≠07)</code> は「フォルダは 07 だが GDmenu では 6 番目」という意味です。<span class="en" lang="en">The <code>GDmenu #</code> column is the position in GDmenu's list. A yellow <code>6 (≠07)</code> means the folder is 07 but it is 6th in GDmenu.</span></li>
+<li>右クリックで、名前の変更、削除、新しいフォルダ、PC にダウンロード、検証（CRC：中身が壊れていないかの確認）ができます。<span class="en" lang="en">Right-click to rename, delete, make a folder, download to the PC, or verify (CRC: check that the contents are intact).</span></li>
+<li>灰色で錠前の付いたもの（メニューの <code>01</code>、<code>NETGD.OGF</code> など）は保護されていて、変えられません。<span class="en" lang="en">Grey entries with a padlock (the menu in <code>01</code>, <code>NETGD.OGF</code>, …) are protected and cannot be changed.</span></li>
+<li>「番号の整理...」で、フォルダ番号の空きを詰めたり並べ替えたりできます。<span class="en" lang="en">"Renumber..." closes gaps in the folder numbers or reorders them.</span></li>
 </ul>
-<figure class="shot"><img src="img/pc-gui-sd.png" alt="SD カードの一覧"><figcaption>SD カードの一覧（デモ表示）</figcaption></figure>
+<figure class="shot"><img src="img/pc-gui-sd.png" alt="SD カードの一覧 / SD card list"><figcaption>SD カードの一覧（デモ表示）<span class="en" lang="en">SD card list (demo mode)</span></figcaption></figure>
 
-<h3>ゲームイメージを送る</h3>
+<h3>ゲームイメージを送る / <span lang="en">Sending a game image</span></h3>
 <p>イメージとは、ディスクの中身をファイルにしたものです（<code>.gdi</code>、<code>.cdi</code>、<code>.cue</code> など）。</p>
+<p class="en" lang="en">An image is a disc's contents stored as files (<code>.gdi</code>, <code>.cdi</code>, <code>.cue</code> and so on).</p>
 <ol class="steps">
-<li>エクスプローラーから、イメージのファイルを SD の一覧にドラッグ＆ドロップします（「イメージを送る...」ボタンでもできます）。一覧の空いた所に落とすと、次の空き番号のフォルダに入ります。ゲームのフォルダの上に落とすと<strong>そのフォルダ</strong>に入るので、新しく追加するときは空いた所に落としてください。</li>
-<li>大きさと予想時間を確かめて、「はい」を選びます。</li>
-<li>下の進み具合が「完了」になるまで待ちます。</li>
-<li>途中で止まったら「再開」を押すと、続きから送れます。</li>
+<li>エクスプローラーから、イメージのファイルを SD の一覧にドラッグ＆ドロップします（「イメージを送る...」ボタンでもできます）。一覧の空いた所に落とすと、次の空き番号のフォルダに入ります。ゲームのフォルダの上に落とすと<strong>そのフォルダ</strong>に入るので、新しく追加するときは空いた所に落としてください。<span class="en" lang="en">Drag the image file from Explorer onto the SD list (or use "Send image..."). Dropped on empty space, it goes into a folder with the next free number. Dropped on a game folder it goes into <strong>that folder</strong>, so drop on empty space when adding a new game.</span></li>
+<li>大きさと予想時間を確かめて、「はい」を選びます。<span class="en" lang="en">Check the size and estimated time and choose "Yes".</span></li>
+<li>下の進み具合が「完了」になるまで待ちます。<span class="en" lang="en">Wait until the progress below shows "Done".</span></li>
+<li>途中で止まったら「再開」を押すと、続きから送れます。<span class="en" lang="en">If it stops partway, "Resume" continues from where it was.</span></li>
 </ol>
-<figure class="shot"><img src="img/pc-gui-send.png" alt="イメージを送っている画面"><figcaption>イメージの送信（デモ表示）</figcaption></figure>
-<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。</p>
+<figure class="shot"><img src="img/pc-gui-send.png" alt="イメージを送っている画面 / Sending an image"><figcaption>イメージの送信（デモ表示）<span class="en" lang="en">Sending an image (demo mode)</span></figcaption></figure>
+<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。<span class="en" lang="en">Sending an image from the GUI window is not verified on hardware (the <code>send</code> command is). What was checked on hardware with the GUI: the <code>GDmenu #</code> column, the VMU listing, renumbering, deleting, and the firmware update window (same-version case).</span></p>
 
-<h3>VMU（メモリーカード）の操作</h3>
+<h3>VMU（メモリーカード）の操作 / <span lang="en">Working with VMUs (memory cards)</span></h3>
 <ol class="steps">
-<li>右の欄で VMU の場所を選びます（A1～D2。A～D は本体の 4 つのコントローラー端子、1 と 2 はコントローラーの 2 つのスロットで、1 は VMU の画面が見えるほう）。</li>
-<li>「PC にバックアップ」を押すと、VMU の中身が丸ごと PC に保存されます（保存先は「ファイル」→「設定...」で確認できます）。</li>
-<li>「バックアップから復元...」「セーブを追加...」「ファイルを削除...」は、確認のあと Dreamcast の画面に質問が出ます。コントローラーの <kbd>A</kbd> で実行、<kbd>B</kbd> で取り消しです。約 60 秒答えないと、何も変えずに終わります。</li>
+<li>右の欄で VMU の場所を選びます（A1～D2。A～D は本体の 4 つのコントローラー端子、1 と 2 はコントローラーの 2 つのスロットで、1 は VMU の画面が見えるほう）。<span class="en" lang="en">Choose the VMU position on the right (A1–D2: A–D are the console's four controller ports, 1 and 2 the controller's two slots; slot 1 is the one where the VMU screen is visible).</span></li>
+<li>「PC にバックアップ」を押すと、VMU の中身が丸ごと PC に保存されます（保存先は「ファイル」→「設定...」で確認できます）。<span class="en" lang="en">"Back up to PC" saves the whole VMU on the PC (see "File" → "Settings..." for where).</span></li>
+<li>「バックアップから復元...」「セーブを追加...」「ファイルを削除...」は、確認のあと Dreamcast の画面に質問が出ます。コントローラーの <kbd>A</kbd> で実行、<kbd>B</kbd> で取り消しです。約 60 秒答えないと、何も変えずに終わります。<span class="en" lang="en">"Restore backup...", "Add save..." and "Delete file..." ask for confirmation and then show a question on the Dreamcast screen. <kbd>A</kbd> on the controller carries it out, <kbd>B</kbd> cancels. With no answer for about 60 seconds nothing is changed.</span></li>
 </ol>
-<figure class="shot"><img src="img/pc-gui-vmu.png" alt="VMU の欄"><figcaption>VMU のセーブ一覧（デモ表示）</figcaption></figure>
+<figure class="shot"><img src="img/pc-gui-vmu.png" alt="VMU の欄 / VMU pane"><figcaption>VMU のセーブ一覧（デモ表示）<span class="en" lang="en">Saves on a VMU (demo mode)</span></figcaption></figure>
 
-<h3>ファームウェア更新</h3>
+<h3>ファームウェア更新 / <span lang="en">Firmware update</span></h3>
 <p>ファームウェアは、GDEMU 本体の中で動いているプログラムです。必要なときだけ「ファイル」→「ファームウェア更新...」を使います。窓に出る手順（Dreamcast で DCLOAD-IP を起動 →「開始」→ 書き込み → <kbd>A</kbd> 長押し）に従ってください。<kbd>B</kbd> を押すと、次に電源を入れたときに適用されます。</p>
+<p class="en" lang="en">The firmware is the program running inside the GDEMU board. Use "File" → "Firmware update..." only when needed, and follow the steps in the window (start DCLOAD-IP on the Dreamcast → "Start" → writing → hold <kbd>A</kbd>). Pressing <kbd>B</kbd> instead applies it at the next power-on.</p>
 <ul>
-<li>窓には「GDmenu で DCLOAD-IP を起動」と出ますが、このガイドの SD の並びでは DC TOOLBOX → <kbd>X</kbd> → <code>dcload-ip</code> です。</li>
-<li><code>netgd-ogfput.elf</code> は DreamSDK のシェルで <code>tools/netgd-ogfput</code> に移動して <code>make</code> で作ります。リポジトリから Python 版の GUI を起動した場合は自動で見つかります。欄が空のとき（exe 版など）は「参照...」でその <code>netgd-ogfput.elf</code> を選びます。</li>
-  <li>書き込む更新ファイル <code>NETGD.OGF</code> の作り方は <a href="../../tools/netgd-ogfput/README_ja.md">tools/netgd-ogfput の説明</a>を見てください。</li>
+<li>窓には「GDmenu で DCLOAD-IP を起動」と出ますが、このガイドの SD の並びでは DC TOOLBOX → <kbd>X</kbd> → <code>dcload-ip</code> です。<span class="en" lang="en">The window says to start DCLOAD-IP from GDmenu; with the card layout in this guide it is DC TOOLBOX → <kbd>X</kbd> → <code>dcload-ip</code>.</span></li>
+<li><code>netgd-ogfput.elf</code> は DreamSDK のシェルで <code>tools/netgd-ogfput</code> に移動して <code>make</code> で作ります。リポジトリから Python 版の GUI を起動した場合は自動で見つかります。欄が空のとき（exe 版など）は「参照...」でその <code>netgd-ogfput.elf</code> を選びます。<span class="en" lang="en">Build <code>netgd-ogfput.elf</code> with <code>make</code> in <code>tools/netgd-ogfput</code> from the DreamSDK shell. The Python GUI started from the repository finds it automatically. If the field is empty (for example with the exe), choose it with "Browse...".</span></li>
+  <li>書き込む更新ファイル <code>NETGD.OGF</code> の作り方は <a href="../../tools/netgd-ogfput/README_ja.md">tools/netgd-ogfput の説明</a>を見てください。<span class="en" lang="en">For making the update file <code>NETGD.OGF</code>, see the <a href="../../tools/netgd-ogfput/README_ja.md">tools/netgd-ogfput notes (in Japanese)</a>.</span></li>
 </ul>
-<figure class="shot"><img src="img/pc-gui-fw.png" alt="ファームウェア更新の窓"><figcaption>ファームウェア更新の窓（デモ表示）</figcaption></figure>
-<div class="note danger">書き込み中とインストール中は、Dreamcast と GDEMU の電源を切らないでください。実機では「同じ版なので何もしない」場合だけ、この窓から確認しています。新しい版を書き込むところは、この窓からは未確認です。</div>
+<figure class="shot"><img src="img/pc-gui-fw.png" alt="ファームウェア更新の窓 / Firmware update window"><figcaption>ファームウェア更新の窓（デモ表示）<span class="en" lang="en">Firmware update window (demo mode)</span></figcaption></figure>
+<div class="note danger">書き込み中とインストール中は、Dreamcast と GDEMU の電源を切らないでください。実機では「同じ版なので何もしない」場合だけ、この窓から確認しています。新しい版を書き込むところは、この窓からは未確認です。
+<span class="en" lang="en">Do not turn off the Dreamcast or GDEMU while writing or installing. On hardware, this window has only been checked in the "same version, nothing to do" case; writing a new version from it is unverified.</span></div>
 </section>
 
 <section id="pc-cli">
-<h2>PC の操作：netgd コマンド</h2>
+<h2>PC の操作：netgd コマンド / <span lang="en">PC: the netgd command</span></h2>
 <p>コマンドは PowerShell（文字で命令する Windows の画面）に打ちます。最初に 1 回、リポジトリの一番上のフォルダから次の場所へ移動します。</p>
+<p class="en" lang="en">Commands are typed in PowerShell (the Windows text console). Once at the start, change from the top folder of the repository to:</p>
 <pre><code>cd tools\netgd</code></pre>
 <p>「アプリを用意する」で exe を作った場合は、下の例の <code>py -3 -m netgd</code> を <code>.\dist\netgd\netgd.exe</code> に置き換えられます。</p>
+<p class="en" lang="en">If you built the exe in "Getting the app", you can replace <code>py -3 -m netgd</code> in the examples with <code>.\dist\netgd\netgd.exe</code>.</p>
 
-<h3>基本の流れ</h3>
+<h3>基本の流れ / <span lang="en">Basic flow</span></h3>
 <ol class="steps">
-<li>netgd-mgr を起動します。Dreamcast のメニューから起動済みなら、この手順は不要です。dcload-ip の画面で待っているときは次を打ちます。
+<li>netgd-mgr を起動します。Dreamcast のメニューから起動済みなら、この手順は不要です。dcload-ip の画面で待っているときは次を打ちます。<span class="en" lang="en">Start netgd-mgr. Skip this if it was already started from the Dreamcast menu. If the Dreamcast is waiting on the dcload-ip screen, type:</span>
 <pre><code>py -3 -m netgd start</code></pre></li>
-<li>状態（版、空き容量、VMU）を確かめます。
+<li>状態（版、空き容量、VMU）を確かめます。<span class="en" lang="en">Check the status (version, free space, VMUs).</span>
 <pre><code>py -3 -m netgd info</code></pre></li>
-<li>SD の一覧を見ます。<code>-l</code> を付けると大きさや日時も出ます。
+<li>SD の一覧を見ます。<code>-l</code> を付けると大きさや日時も出ます。<span class="en" lang="en">List the SD card. <code>-l</code> adds sizes and dates.</span>
 <pre><code>py -3 -m netgd ls / -l</code></pre></li>
-<li>必要な作業をします（下の表）。</li>
-<li>終わらせます。SD に書いたときは、このあと Dreamcast をリセットします。
+<li>必要な作業をします（下の表）。<span class="en" lang="en">Do what you need (table below).</span></li>
+<li>終わらせます。SD に書いたときは、このあと Dreamcast をリセットします。<span class="en" lang="en">Finish. If the SD card was written, reset the Dreamcast afterwards.</span>
 <pre><code>py -3 -m netgd end</code></pre></li>
 </ol>
-<div class="note"><code>netgd start</code> が送る <code>netgd-mgr.elf</code> は、先に DreamSDK のシェルで <code>tools/netgd-mgr</code> に移動して <code>make</code> で作ります（<code>tools\netgd-mgr\netgd-mgr.elf</code> ができ、自動で見つかります。別の場所のものは <code>--elf</code> で指定します。exe 版の <code>netgd.exe</code> では exe と同じフォルダに置くか <code>--elf</code> を使います）。dcload-ip からの起動は実機で確認していますが、自分でビルドした版がそのまま実機で動くかは未確認として扱ってください。</div>
+<div class="note"><code>netgd start</code> が送る <code>netgd-mgr.elf</code> は、先に DreamSDK のシェルで <code>tools/netgd-mgr</code> に移動して <code>make</code> で作ります（<code>tools\netgd-mgr\netgd-mgr.elf</code> ができ、自動で見つかります。別の場所のものは <code>--elf</code> で指定します。exe 版の <code>netgd.exe</code> では exe と同じフォルダに置くか <code>--elf</code> を使います）。dcload-ip からの起動は実機で確認していますが、自分でビルドした版がそのまま実機で動くかは未確認として扱ってください。
+<span class="en" lang="en">The <code>netgd-mgr.elf</code> that <code>netgd start</code> sends must first be built with <code>make</code> in <code>tools/netgd-mgr</code> from the DreamSDK shell (this makes <code>tools\netgd-mgr\netgd-mgr.elf</code>, which is found automatically; use <code>--elf</code> for one elsewhere; with <code>netgd.exe</code> put it next to the exe or use <code>--elf</code>). Starting from dcload-ip is verified on hardware, but treat a build of your own as unverified on hardware.</span></div>
 
-<h3>よく使うコマンド</h3>
+<h3>よく使うコマンド / <span lang="en">Common commands</span></h3>
 <p>どれも先頭に <code>py -3 -m netgd</code> を付けます。<code>C:\work</code> や <code>C:\games</code> は例なので、自分の PC のフォルダに置き換えます。SD 側のパス（場所）は <code>/</code> で始め、英数字（ASCII）だけを使います。</p>
+<p class="en" lang="en">Put <code>py -3 -m netgd</code> in front of each. <code>C:\work</code> and <code>C:\games</code> are examples; use your own folders. Paths on the SD card start with <code>/</code> and use ASCII characters only.</p>
 <table>
-<tr><th>やりたいこと</th><th>コマンドの例</th></tr>
-<tr><td>SD から PC へ取り出す</td><td><code>get /02/name.txt C:\work\name.txt</code></td></tr>
-<tr><td>PC から SD へ書く</td><td><code>put C:\work\memo.txt /memo.txt</code>（同じ名前を上書きするときは <code>--overwrite</code>）</td></tr>
-<tr><td>ゲームイメージを送る</td><td><code>send C:\games\sample.gdi</code>（止まったら同じコマンドで続きから）</td></tr>
-<tr><td>終了する</td><td><code>end</code></td></tr>
-<tr><td>終了して dcload-ip の画面に戻る</td><td><code>end --exit</code>（<code>start</code> で起動したときだけ）</td></tr>
-<tr><td>終了後にもう一度書く</td><td><code>arm</code></td></tr>
-<tr><td>詳しい使い方を見る</td><td><code>--help</code>、<code>put --help</code> など</td></tr>
+<tr><th>やりたいこと<span class="en" lang="en">Task</span></th><th>コマンドの例<span class="en" lang="en">Example command</span></th></tr>
+<tr><td>SD から PC へ取り出す<span class="en" lang="en">Copy from SD to PC</span></td><td><code>get /02/name.txt C:\work\name.txt</code></td></tr>
+<tr><td>PC から SD へ書く<span class="en" lang="en">Copy from PC to SD</span></td><td><code>put C:\work\memo.txt /memo.txt</code>（同じ名前を上書きするときは <code>--overwrite</code>）<span class="en" lang="en">Add <code>--overwrite</code> to replace a file of the same name</span></td></tr>
+<tr><td>ゲームイメージを送る<span class="en" lang="en">Send a game image</span></td><td><code>send C:\games\sample.gdi</code>（止まったら同じコマンドで続きから）<span class="en" lang="en">If it stops, the same command resumes</span></td></tr>
+<tr><td>終了する<span class="en" lang="en">End the session</span></td><td><code>end</code></td></tr>
+<tr><td>終了して dcload-ip の画面に戻る<span class="en" lang="en">End and return to the dcload-ip screen</span></td><td><code>end --exit</code>（<code>start</code> で起動したときだけ）<span class="en" lang="en">Only when started with <code>start</code></span></td></tr>
+<tr><td>終了後にもう一度書く<span class="en" lang="en">Write again after ending</span></td><td><code>arm</code></td></tr>
+<tr><td>詳しい使い方を見る<span class="en" lang="en">Show detailed help</span></td><td><code>--help</code>、<code>put --help</code> など<span class="en" lang="en">and so on</span></td></tr>
 </table>
 <p>相手の IP を変えるときの <code>--host</code> は、命令の名前より前に書きます（例 <code>py -3 -m netgd --host 192.168.10.2 info</code>）。</p>
+<p class="en" lang="en">To use a different IP, put <code>--host</code> before the command name (for example <code>py -3 -m netgd --host 192.168.10.2 info</code>).</p>
 
-<h3>VMU のバックアップと書き戻し</h3>
+<h3>VMU のバックアップと書き戻し / <span lang="en">Backing up and restoring VMUs</span></h3>
 <ol class="steps">
-<li>挿してある VMU を確かめます。
+<li>挿してある VMU を確かめます。<span class="en" lang="en">Check which VMUs are plugged in.</span>
 <pre><code>py -3 -m netgd vmu ls</code></pre></li>
-<li>バックアップします。場所を指定しないと、挿さっている VMU を全部保存します。
+<li>バックアップします。場所を指定しないと、挿さっている VMU を全部保存します。<span class="en" lang="en">Back up. Without a position, every VMU plugged in is saved.</span>
 <pre><code>py -3 -m netgd vmu backup a1</code></pre></li>
-<li>画面に出た保存先（ふつうは <code>%LOCALAPPDATA%\netgd\vmu-backup</code> の中の <code>.bin</code> ファイル）を控えます。前回と同じ中身なら、新しくは保存されません。</li>
-<li>書き戻すときは、場所とそのファイルを指定します。
+<li>画面に出た保存先（ふつうは <code>%LOCALAPPDATA%\netgd\vmu-backup</code> の中の <code>.bin</code> ファイル）を控えます。前回と同じ中身なら、新しくは保存されません。<span class="en" lang="en">Note where it was saved (normally a <code>.bin</code> file under <code>%LOCALAPPDATA%\netgd\vmu-backup</code>). If the contents are the same as last time, no new file is saved.</span></li>
+<li>書き戻すときは、場所とそのファイルを指定します。<span class="en" lang="en">To restore, give the position and that file.</span>
 <pre><code>py -3 -m netgd vmu restore a1 "控えたファイルの場所.bin"</code></pre></li>
-<li><code>[y/N]</code> と聞かれたら <kbd>y</kbd> と <kbd>Enter</kbd> を押します。</li>
-<li>Dreamcast の画面に質問が出たら <kbd>A</kbd> を押します。</li>
+<li><code>[y/N]</code> と聞かれたら <kbd>y</kbd> と <kbd>Enter</kbd> を押します。<span class="en" lang="en">When asked <code>[y/N]</code>, press <kbd>y</kbd> and <kbd>Enter</kbd>.</span></li>
+<li>Dreamcast の画面に質問が出たら <kbd>A</kbd> を押します。<span class="en" lang="en">When the question appears on the Dreamcast, press <kbd>A</kbd>.</span></li>
 </ol>
-<div class="note danger">書き戻し（restore）は VMU の中身を丸ごと置き換えます。書く前に PC が自動でバックアップを取りますが、場所（a1 など）とファイルをよく確かめてください。</div>
-<p>PC が無いときは、Dreamcast だけで SD カードに VMU の控えを取ることもできます（「PC なしの VMU バックアップ」の項目、実機未確認）。SD カードの <code>NETGD/VMU/</code> の控え（<code>A1_00001.BIN</code> など）は、上と同じ形の VMU の中身なので、PC に写せば <code>netgd vmu restore</code> でも書き戻せます。なお、Dreamcast で VMU バックアップの画面を開いている間は、PC からの SD と VMU の操作は断られます（画面を B で閉じてから）。</p>
+<div class="note danger">書き戻し（restore）は VMU の中身を丸ごと置き換えます。書く前に PC が自動でバックアップを取りますが、場所（a1 など）とファイルをよく確かめてください。
+<span class="en" lang="en">Restore replaces the whole contents of the VMU. The PC takes a backup automatically first, but check the position (such as a1) and the file carefully.</span></div>
+<p>PC が無いときは、Dreamcast だけで SD カードに VMU の控えを取ることもできます（「PC なしの VMU バックアップ」の項目。実機で確かめたのは A1 のバックアップだけ）。SD カードの <code>NETGD/VMU/</code> の控え（<code>A1_00001.BIN</code> など）は、上と同じ形の VMU の中身なので、PC に写せば <code>netgd vmu restore</code> でも書き戻せます（この書き戻しは実機未確認）。なお、Dreamcast で VMU バックアップの画面を開いている間は、PC からの SD と VMU の操作は断られます（画面を B で閉じてから）。</p>
+<p class="en" lang="en">Without a PC, the Dreamcast alone can back up a VMU to the SD card (see "VMU backup without a PC"; only the backup of A1 is verified on hardware). The files in <code>NETGD/VMU/</code> (such as <code>A1_00001.BIN</code>) have the same format as above, so once copied to a PC they can also be written back with <code>netgd vmu restore</code> (that restore is not verified on hardware). While the VMU backup screen is open on the Dreamcast, SD and VMU operations from the PC are refused (close it with B first).</p>
 </section>
 
 <section id="pc-send">
-<h2>PC の操作：自分のプログラムを送る（dc-tool-ip）</h2>
+<h2>PC の操作：自分のプログラムを送る（dc-tool-ip） / <span lang="en">PC: sending your own programs (dc-tool-ip)</span></h2>
 <p><code>dc-tool-ip</code> は、プログラム（<code>.elf</code> ファイル）を Dreamcast に送って実行する道具です。文字の出力（ログ）も PC に表示されます。</p>
+<p class="en" lang="en"><code>dc-tool-ip</code> sends a program (an <code>.elf</code> file) to the Dreamcast and runs it. Its text output (log) is shown on the PC.</p>
 <ol class="steps">
-<li>Dreamcast で dcload-ip を起動し、IP アドレスが出るのを待ちます。</li>
-<li>ほかの dc-tool-ip が残っていないか確かめます。何も出なければ大丈夫です。何か出たときは、前の作業が続いていないか確かめます。Dreamcast を dcload-ip の画面に戻したあとも残っている場合は、<code>Stop-Process -Name dc-tool-ip</code> で閉じてから送ります。
+<li>Dreamcast で dcload-ip を起動し、IP アドレスが出るのを待ちます。<span class="en" lang="en">Start dcload-ip on the Dreamcast and wait for the IP address to appear.</span></li>
+<li>ほかの dc-tool-ip が残っていないか確かめます。何も出なければ大丈夫です。何か出たときは、前の作業が続いていないか確かめます。Dreamcast を dcload-ip の画面に戻したあとも残っている場合は、<code>Stop-Process -Name dc-tool-ip</code> で閉じてから送ります。<span class="en" lang="en">Check that no other dc-tool-ip is left running. No output means you are fine. If something appears, check whether earlier work is still going. If it is still there after the Dreamcast is back on the dcload-ip screen, close it with <code>Stop-Process -Name dc-tool-ip</code> before sending.</span>
 <pre><code>Get-Process dc-tool-ip -ErrorAction SilentlyContinue</code></pre></li>
-<li>送ります。<code>C:\work\hello.elf</code> は自分のファイルに置き換えます。<code>C:\DreamSDK</code> は DreamSDK の標準の場所です。
+<li>送ります。<code>C:\work\hello.elf</code> は自分のファイルに置き換えます。<code>C:\DreamSDK</code> は DreamSDK の標準の場所です。<span class="en" lang="en">Send it. Replace <code>C:\work\hello.elf</code> with your file. <code>C:\DreamSDK</code> is DreamSDK's standard location.</span>
 <pre><code>&amp; "C:\DreamSDK\opt\toolchains\dc\bin\dc-tool-ip.exe" -t 192.168.10.2 -x "C:\work\hello.elf"</code></pre></li>
-<li>プログラムが終われば <code>dc-tool-ip</code> も終わります。動き続けるプログラムのときは <kbd>Ctrl</kbd>+<kbd>C</kbd> で PC 側を止めます。Dreamcast のプログラムは動き続けるので、次を送る前に本体をリセットして dcload-ip を起動し直します。つながらないときは電源を入れ直します。</li>
+<li>プログラムが終われば <code>dc-tool-ip</code> も終わります。動き続けるプログラムのときは <kbd>Ctrl</kbd>+<kbd>C</kbd> で PC 側を止めます。Dreamcast のプログラムは動き続けるので、次を送る前に本体をリセットして dcload-ip を起動し直します。つながらないときは電源を入れ直します。<span class="en" lang="en"><code>dc-tool-ip</code> ends when the program ends. For a program that keeps running, stop the PC side with <kbd>Ctrl</kbd>+<kbd>C</kbd>. The Dreamcast program keeps running, so reset and start dcload-ip again before sending the next one. If it will not connect, power-cycle.</span></li>
 </ol>
 <p>ログをファイルにも残したいときは、別のリポジトリ <a href="https://github.com/iwa-kasoutuuuuuka/Dreamcast-Dev-Tools-for-BBA">Dreamcast-Dev-Tools-for-BBA</a> のスクリプトが便利です（<code>logs</code> フォルダに自動で保存されます）。そのリポジトリを clone したフォルダで次を打ちます。</p>
+<p class="en" lang="en">To keep the log in a file too, the scripts in the separate repository <a href="https://github.com/iwa-kasoutuuuuuka/Dreamcast-Dev-Tools-for-BBA">Dreamcast-Dev-Tools-for-BBA</a> are handy (logs are saved in its <code>logs</code> folder). In the folder where you cloned it, type:</p>
 <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\dc_run.ps1 "C:\work\hello.elf"</code></pre>
 <div class="note">
 <ul>
-<li>dc-tool-ip は同じ Dreamcast に対して 1 つずつ使います。前のものが残っていると、次が失敗します。</li>
-<li>プログラムから見た <code>/pc/</code> は PC のドライブです。直接起動した場合は「コマンドを打った場所のドライブ」、<code>dc_run.ps1</code> の場合は「ELF があるドライブ」になります。</li>
+<li>dc-tool-ip は同じ Dreamcast に対して 1 つずつ使います。前のものが残っていると、次が失敗します。<span class="en" lang="en">Run one dc-tool-ip at a time for a given Dreamcast. A leftover one makes the next fail.</span></li>
+<li>プログラムから見た <code>/pc/</code> は PC のドライブです。直接起動した場合は「コマンドを打った場所のドライブ」、<code>dc_run.ps1</code> の場合は「ELF があるドライブ」になります。<span class="en" lang="en"><code>/pc/</code> as seen by the program is a PC drive: run directly, the drive you typed the command from; with <code>dc_run.ps1</code>, the drive holding the ELF.</span></li>
 </ul>
 </div>
 </section>
 
 <section id="pc-mcp">
-<h2>PC の操作：AI から使う（netgd MCP）</h2>
+<h2>PC の操作：AI から使う（netgd MCP） / <span lang="en">PC: using it from an AI (netgd MCP)</span></h2>
 <p>MCP は、AI（Claude Code など）に PC の道具を使わせる仕組みです。netgd の MCP を登録してあると、「SD の一覧を見せて」「VMU をバックアップして」のように会話で頼めます。名前の変更、削除、上書き、VMU への書き込みなどの操作は、まず予定の内容が表示され、自分が了承してから実行されます（登録のしかたは <a href="../../tools/netgd/mcp/README_ja.md">MCP の説明</a>）。VMU への書き込みには Dreamcast の <kbd>A</kbd> も必要です。PC 側で読み書きできるのは、登録時に許可したフォルダ（<code>NETGD_MCP_ROOTS</code>）の中だけです。SD の作業のあとはセッション終了とリセットを忘れないでください。</p>
+<p class="en" lang="en">MCP lets an AI (such as Claude Code) use tools on your PC. With the netgd MCP registered, you can ask in conversation, for example "show me the SD card" or "back up the VMU". Renaming, deleting, overwriting and VMU writes first show what is going to happen and run only after you agree (for registration see the <a href="../../tools/netgd/mcp/README_ja.md">MCP notes, in Japanese</a>). VMU writes also need <kbd>A</kbd> on the Dreamcast. On the PC it can only read and write inside the folders allowed at registration (<code>NETGD_MCP_ROOTS</code>). After SD work, do not forget to end the session and reset.</p>
 </section>
 
 <section id="prepare">
-<h2>準備するものとつなぎ方</h2>
+<h2>準備するものとつなぎ方 / <span lang="en">What you need and how to connect it</span></h2>
 <table>
-<tr><th>必要なもの</th><th>説明</th></tr>
-<tr><td>Dreamcast + NetGD を入れた GDEMU 6.0 基板</td><td>NetGD は、GD-ROM ドライブの代わりをする基板のためのファームウェア（基板を動かすプログラム）です。</td></tr>
-<tr><td>SD カード（FAT32）とカードリーダー</td><td>ゲームと NetGD のファイルを入れます。</td></tr>
-<tr><td>BBA と LAN ケーブル</td><td>BBA は Dreamcast の有線 LAN アダプタ（ブロードバンドアダプタ）です。PC から SD や VMU を操作するときに使います。遊ぶだけなら要りません。</td></tr>
-<tr><td>PC（Windows）</td><td>Python 3.10 以上と、このリポジトリの <code>tools\netgd</code> を使います。<code>netgd start</code> には DreamSDK の <code>dc-tool-ip</code>（PC から Dreamcast へプログラムを送る道具）も使います。</td></tr>
+<tr><th>必要なもの<span class="en" lang="en">You need</span></th><th>説明<span class="en" lang="en">Notes</span></th></tr>
+<tr><td>Dreamcast + NetGD を入れた GDEMU 6.0 基板<span class="en" lang="en">Dreamcast + GDEMU 6.0 board with NetGD</span></td><td>NetGD は、GD-ROM ドライブの代わりをする基板のためのファームウェア（基板を動かすプログラム）です。<span class="en" lang="en">NetGD is firmware (the program that runs the board) for the board that stands in for the GD-ROM drive.</span></td></tr>
+<tr><td>SD カード（FAT32）とカードリーダー<span class="en" lang="en">SD card (FAT32) and card reader</span></td><td>ゲームと NetGD のファイルを入れます。<span class="en" lang="en">Holds the games and NetGD's files.</span></td></tr>
+<tr><td>BBA と LAN ケーブル<span class="en" lang="en">BBA and LAN cable</span></td><td>BBA は Dreamcast の有線 LAN アダプタ（ブロードバンドアダプタ）です。PC から SD や VMU を操作するときに使います。遊ぶだけなら要りません。<span class="en" lang="en">The BBA (Broadband Adapter) is the Dreamcast's wired LAN adapter, used to work with the SD card and VMUs from a PC. Not needed just to play.</span></td></tr>
+<tr><td>PC（Windows）<span class="en" lang="en">PC (Windows)</span></td><td>Python 3.10 以上と、このリポジトリの <code>tools\netgd</code> を使います。<code>netgd start</code> には DreamSDK の <code>dc-tool-ip</code>（PC から Dreamcast へプログラムを送る道具）も使います。<span class="en" lang="en">Uses Python 3.10 or later and <code>tools\netgd</code> from this repository. <code>netgd start</code> also uses DreamSDK's <code>dc-tool-ip</code> (sends a program from the PC to the Dreamcast).</span></td></tr>
 </table>
 
 <p>NetGD の書き込み方（SWD、純正ファームウェアは消えて戻せません）と <code>NETGD.BIT</code> の用意は、このガイドでは扱いません。先に<a href="../../README.md">リポジトリの README</a> と<a href="../guide/install.md">導入方法</a>を読んでください。</p>
+<p class="en" lang="en">How to flash NetGD (over SWD; the stock firmware is erased and cannot be restored) and how to prepare <code>NETGD.BIT</code> are not covered here. Read the <a href="../../README.md">repository README</a> and the <a href="../guide/install.md">installation guide</a> first.</p>
 
-<h3>ケーブルと IP アドレス</h3>
+<h3>ケーブルと IP アドレス / <span lang="en">Cable and IP addresses</span></h3>
 <p>IP アドレスは、ネットワーク上の機器の番号です。PC と Dreamcast を LAN ケーブルで直接つなぎます。</p>
+<p class="en" lang="en">An IP address is a device's number on a network. Connect the PC and the Dreamcast directly with a LAN cable.</p>
 <table>
-<tr><th>機器</th><th>IP アドレス</th><th>サブネットマスク</th></tr>
-<tr><td>PC</td><td><code>192.168.10.1</code>（自分で設定）</td><td><code>255.255.255.0</code></td></tr>
-<tr><td>Dreamcast</td><td><code>192.168.10.2</code>（設定済み）</td><td><code>255.255.255.0</code></td></tr>
+<tr><th>機器<span class="en" lang="en">Device</span></th><th>IP アドレス<span class="en" lang="en">IP address</span></th><th>サブネットマスク<span class="en" lang="en">Subnet mask</span></th></tr>
+<tr><td>PC</td><td><code>192.168.10.1</code>（自分で設定）<span class="en" lang="en">You set this</span></td><td><code>255.255.255.0</code></td></tr>
+<tr><td>Dreamcast</td><td><code>192.168.10.2</code>（設定済み）<span class="en" lang="en">Already set</span></td><td><code>255.255.255.0</code></td></tr>
 </table>
 <ol class="steps">
-<li>Dreamcast の電源を切った状態で、BBA と PC を LAN ケーブルでつなぎます。</li>
-<li>Windows の「設定」→「ネットワークとインターネット」→「イーサネット」で、「IP 割り当て」の「編集」を押し、「手動」を選んで IPv4 をオンにします。</li>
-<li>IPv4 の IP アドレスに <code>192.168.10.1</code>、サブネットマスク（またはプレフィックス長 24）を入れます。ゲートウェイは空欄にします。</li>
+<li>Dreamcast の電源を切った状態で、BBA と PC を LAN ケーブルでつなぎます。<span class="en" lang="en">With the Dreamcast off, connect the BBA and the PC with a LAN cable.</span></li>
+<li>Windows の「設定」→「ネットワークとインターネット」→「イーサネット」で、「IP 割り当て」の「編集」を押し、「手動」を選んで IPv4 をオンにします。<span class="en" lang="en">In Windows: Settings → Network &amp; internet → Ethernet, press "Edit" next to "IP assignment", choose "Manual" and turn IPv4 on.</span></li>
+<li>IPv4 の IP アドレスに <code>192.168.10.1</code>、サブネットマスク（またはプレフィックス長 24）を入れます。ゲートウェイは空欄にします。<span class="en" lang="en">Enter <code>192.168.10.1</code> as the IPv4 address with the subnet mask (or prefix length 24). Leave the gateway empty.</span></li>
 </ol>
 </section>
 
 <section id="sdcard">
-<h2>SD カードの中身</h2>
-<pre><code>（SD カードの一番上）
-  NETGD.BIT        基板の回路データ（必須）
-  NETGD.OGF        ファームウェアの更新ファイル（任意）
-  GDEMU.ini        設定ファイル（任意）
-  01/              GDmenu（電源を入れると最初に出るメニュー）
+<h2>SD カードの中身 / <span lang="en">SD card contents</span></h2>
+<pre><code>（SD カードの一番上 / top of the SD card）
+  NETGD.BIT        基板の回路データ（必須） / board circuit data (required)
+  NETGD.OGF        ファームウェアの更新ファイル（任意） / firmware update file (optional)
+  GDEMU.ini        設定ファイル（任意） / settings file (optional)
+  01/              GDmenu（電源を入れると最初に出るメニュー） / first menu at power-on
   02/              DC TOOLBOX
     DC-Toolbox.cdi
-    name.txt       中身は「DC TOOLBOX」
-    NETGD-MGR.TAG  このフォルダを守るための目印
-  03/              ゲーム
-  04/              ゲーム
+    name.txt       中身は「DC TOOLBOX」 / contains "DC TOOLBOX"
+    NETGD-MGR.TAG  このフォルダを守るための目印 / mark that protects this folder
+  03/              ゲーム / game
+  04/              ゲーム / game
   ...
   NETGD/           DC TOOLBOX が自動で作る（消してもよいが、消すと設定と VMU の控えが無くなる）
-    MENU.DAT       言語・最後のゲーム・お気に入り・並び順（8 KiB）
-    VMU/           Dreamcast だけで取った VMU の控え（A1_00001.BIN など、各 131,072 バイト）</code></pre>
+                   created by DC TOOLBOX; deleting it loses settings and VMU backups
+    MENU.DAT       言語・最後のゲーム・お気に入り・並び順（8 KiB） / language, last game, favourites, sort
+    VMU/           Dreamcast だけで取った VMU の控え（A1_00001.BIN など、各 131,072 バイト）
+                   VMU backups made on the Dreamcast (131,072 bytes each)</code></pre>
 <ul>
-<li>カードは <strong>FAT32</strong>（パーティションは 1 つ）にします。</li>
-<li>ゲームのフォルダ名は 2〜4 桁の数字です（<code>03</code>、<code>100</code> など）。<code>08</code> と <code>008</code> のように同じ番号を 2 つ作らないでください。</li>
-<li><code>name.txt</code> は、題名を 1 行だけ書いたファイルです。</li>
-<li><code>GDEMU.ini</code> で使える項目は <code>reset_goto</code>、<code>open_time</code>、<code>detect_time</code> だけです。普通は <code>reset_goto=1</code>（リセットで GDmenu に戻る）にします。変えたら電源を入れ直します。</li>
-<li>任意で <code>NETGD/TOOLS/</code> フォルダに <code>NGMGR.BIN</code>、<code>DCLOAD.BIN</code> を置けます。置くと DC TOOLBOX に入っている版より<strong>こちらが優先</strong>されます。普段は置かないのがおすすめです。</li>
+<li>カードは <strong>FAT32</strong>（パーティションは 1 つ）にします。<span class="en" lang="en">Format the card as <strong>FAT32</strong> (a single partition).</span></li>
+<li>ゲームのフォルダ名は 2〜4 桁の数字です（<code>03</code>、<code>100</code> など）。<code>08</code> と <code>008</code> のように同じ番号を 2 つ作らないでください。<span class="en" lang="en">Game folder names are 2 to 4 digit numbers (<code>03</code>, <code>100</code>, …). Do not make two folders with the same number, such as <code>08</code> and <code>008</code>.</span></li>
+<li><code>name.txt</code> は、題名を 1 行だけ書いたファイルです。<span class="en" lang="en"><code>name.txt</code> holds the title on a single line.</span></li>
+<li><code>GDEMU.ini</code> で使える項目は <code>reset_goto</code>、<code>open_time</code>、<code>detect_time</code> だけです。普通は <code>reset_goto=1</code>（リセットで GDmenu に戻る）にします。変えたら電源を入れ直します。<span class="en" lang="en">The only entries <code>GDEMU.ini</code> supports are <code>reset_goto</code>, <code>open_time</code> and <code>detect_time</code>. Normally use <code>reset_goto=1</code> (reset returns to GDmenu). Power-cycle after changing it.</span></li>
+<li>任意で <code>NETGD/TOOLS/</code> フォルダに <code>NGMGR.BIN</code>、<code>DCLOAD.BIN</code> を置けます。置くと DC TOOLBOX に入っている版より<strong>こちらが優先</strong>されます。普段は置かないのがおすすめです。<span class="en" lang="en">Optionally you can put <code>NGMGR.BIN</code> and <code>DCLOAD.BIN</code> in <code>NETGD/TOOLS/</code>. <strong>They take priority</strong> over the copies inside DC TOOLBOX. Normally it is better not to.</span></li>
 </ul>
 </section>
 
 <section id="addgame">
-<h2>ゲーム（自作ソフトなど）の追加</h2>
-<h3>カードリーダーで追加する</h3>
+<h2>ゲーム（自作ソフトなど）の追加 / <span lang="en">Adding games (homebrew and so on)</span></h2>
+<h3>カードリーダーで追加する / <span lang="en">With a card reader</span></h3>
 <ol class="steps">
-<li>Dreamcast の電源を切ってから、SD カードを抜いて PC に入れます。</li>
-<li>空いている番号のフォルダ（<code>03</code> 以降）を作ります。</li>
-<li>イメージ（ディスクの中身をファイルにしたもの）を<strong>1 つだけ</strong>入れます。使える形は次のとおりです。
+<li>Dreamcast の電源を切ってから、SD カードを抜いて PC に入れます。<span class="en" lang="en">Turn the Dreamcast off, then take the SD card out and put it in the PC.</span></li>
+<li>空いている番号のフォルダ（<code>03</code> 以降）を作ります。<span class="en" lang="en">Make a folder with a free number (<code>03</code> and up).</span></li>
+<li>イメージ（ディスクの中身をファイルにしたもの）を<strong>1 つだけ</strong>入れます。使える形は次のとおりです。<span class="en" lang="en">Put <strong>exactly one</strong> image (a disc's contents as files) in it. Usable forms:</span>
   <ul>
-  <li><code>.gdi</code> と、そのトラックファイル全部</li>
+  <li><code>.gdi</code> と、そのトラックファイル全部<span class="en" lang="en"><code>.gdi</code> with all of its track files</span></li>
   <li><code>.cdi</code></li>
-  <li>GD-ROM 形式の <code>.cue</code> と、<code>.cue</code> に書かれた <code>.bin</code> 全部（普通の CD の cue は使えません）</li>
+  <li>GD-ROM 形式の <code>.cue</code> と、<code>.cue</code> に書かれた <code>.bin</code> 全部（普通の CD の cue は使えません）<span class="en" lang="en">A GD-ROM style <code>.cue</code> with every <code>.bin</code> it lists (an ordinary CD cue will not work)</span></li>
   </ul>
 </li>
-<li>必要なら <code>name.txt</code> に題名を 1 行書きます。</li>
-<li>Windows の「安全な取り外し」をしてから、カードを基板に戻して電源を入れます。</li>
+<li>必要なら <code>name.txt</code> に題名を 1 行書きます。<span class="en" lang="en">If wanted, write the title on one line in <code>name.txt</code>.</span></li>
+<li>Windows の「安全な取り外し」をしてから、カードを基板に戻して電源を入れます。<span class="en" lang="en">Eject safely in Windows, put the card back in the board and turn the power on.</span></li>
 </ol>
 <p><code>.ccd</code>、<code>.mds</code>、<code>.iso</code> はそのままでは使えません。先に PC で変換し、できたファイルをフォルダに入れます（変換したものの起動は実機で未確認）。</p>
+<p class="en" lang="en"><code>.ccd</code>, <code>.mds</code> and <code>.iso</code> cannot be used as they are. Convert them on the PC first and put the result in the folder (booting converted images is not verified on hardware).</p>
 <p>リポジトリの一番上のフォルダから次を打ちます。<code>C:\work\game.ccd</code>（元のファイル）と <code>C:\work\out</code>（出力フォルダ）は例なので、自分の場所に置き換えます。</p>
+<p class="en" lang="en">From the top folder of the repository, type the following. <code>C:\work\game.ccd</code> (source) and <code>C:\work\out</code> (output folder) are examples; use your own.</p>
 <pre><code>cd tools\netgd
 py -3 -m netgd convert "C:\work\game.ccd" "C:\work\out"</code></pre>
 
-<h3>BBA で追加する</h3>
+<h3>BBA で追加する / <span lang="en">Over the BBA</span></h3>
 <p>「PC の操作」の <code>netgd send</code> か GUI を使います。終わったら <code>netgd end</code>（GUI では「セッション終了 / リセット」）を実行し、<strong>Dreamcast をリセット</strong>します。リセットするまで、追加したゲームは認識されません。</p>
+<p class="en" lang="en">Use <code>netgd send</code> or the GUI (see the "PC" sections). Afterwards run <code>netgd end</code> ("End session / Reset" in the GUI) and <strong>reset the Dreamcast</strong>. The added game is not recognised until then.</p>
 
-<div class="note">GDmenu の番号とフォルダの番号は、同じとは限りません。GDmenu はイメージのあるフォルダを小さい順に数えます。また、一覧を内蔵するタイプの GDmenu（専用ツールで作ったもの）では、追加のあとに一覧の作り直しが必要なことがあります。作り直す道具を使うときは、<code>02</code> の番号と <code>NETGD-MGR.TAG</code> が変わっていないか確かめてください。</div>
+<div class="note">GDmenu の番号とフォルダの番号は、同じとは限りません。GDmenu はイメージのあるフォルダを小さい順に数えます。また、一覧を内蔵するタイプの GDmenu（専用ツールで作ったもの）では、追加のあとに一覧の作り直しが必要なことがあります。作り直す道具を使うときは、<code>02</code> の番号と <code>NETGD-MGR.TAG</code> が変わっていないか確かめてください。
+<span class="en" lang="en">GDmenu's numbers are not necessarily the folder numbers: GDmenu counts the folders that have an image, in ascending order. A GDmenu with a built-in list (made with a dedicated tool) may need the list rebuilt after adding. When using such a tool, check that folder <code>02</code>'s number and <code>NETGD-MGR.TAG</code> are unchanged.</span></div>
 </section>
 
 <section id="update-toolbox">
-<h2>DC TOOLBOX ディスクの更新（カードリーダーで）</h2>
-<h3>新しいディスクを用意する</h3>
+<h2>DC TOOLBOX ディスクの更新（カードリーダーで） / <span lang="en">Updating the DC TOOLBOX disc (card reader)</span></h2>
+<h3>新しいディスクを用意する / <span lang="en">Preparing a new disc</span></h3>
 <p>DreamSDK のシェルで、リポジトリの一番上のフォルダに移動してから作ります。ディスクイメージを作る道具 <code>mkdcdisc</code> を別に用意して、その場所を <code>MKDCDISC=</code> で指定します（<code>/c/tools/mkdcdisc.exe</code> は例なので、自分の置き場所に置き換えます）。</p>
+<p class="en" lang="en">Build it in the DreamSDK shell from the top folder of the repository. Get the disc image tool <code>mkdcdisc</code> separately and give its location with <code>MKDCDISC=</code> (<code>/c/tools/mkdcdisc.exe</code> is an example).</p>
 <pre><code>cd tools/netgd-menu
 make tools-bins
 make toolsdisc MKDCDISC=/c/tools/mkdcdisc.exe</code></pre>
 <p>できあがりは <code>tools\netgd-menu\build\sd\dc-toolbox\</code> のファイル（<code>DC-Toolbox.cdi</code>、<code>name.txt</code>、<code>NETGD-MGR.TAG</code>、画面の字のライセンス <code>FONT-OFL.txt</code>）です。詳しくは <a href="../../tools/netgd-menu/README_ja.md">tools/netgd-menu の説明</a>を見てください。</p>
-<div class="note">2026-12-12 に実機で起動と Tools メニューを確かめたのは、開発者がビルドした <code>DC-Toolbox.cdi</code>（sha256 <code>b268679e…</code>、<a href="../research/LOG.md">調査ログ</a> R263・R264）です。このディスクは配布していません。自分で作ったものは、実機で確かめるまで「未確認」です。2026-12-13 の新しい見た目の版（LOG R273〜R280）は、まだ実機で確かめていません。</div>
+<p class="en" lang="en">The result is the files in <code>tools\netgd-menu\build\sd\dc-toolbox\</code> (<code>DC-Toolbox.cdi</code>, <code>name.txt</code>, <code>NETGD-MGR.TAG</code>, and <code>FONT-OFL.txt</code>, the licence of the screen font). See the <a href="../../tools/netgd-menu/README_ja.md">tools/netgd-menu notes (in Japanese)</a>.</p>
+<div class="note">このディスクは配布していません。2026-12-12 に実機で起動と Tools メニューを確かめたのは、開発者がビルドした <code>DC-Toolbox.cdi</code>（sha256 <code>b268679e…</code>、<a href="../research/LOG.md">調査ログ</a> R263・R264）です。2026-12-13 の版で実機で確かめたことは、このガイドの「はじめに」にあります。自分で作ったものは、実機で確かめるまで「未確認」です。
+<span class="en" lang="en">This disc is not distributed. What was checked on hardware on 2026-12-12 (boot and Tools menu) was the developer's build of <code>DC-Toolbox.cdi</code> (sha256 <code>b268679e…</code>, <a href="../research/LOG.md">research log</a> R263, R264). What was verified with the 2026-12-13 version is listed in the Introduction. Treat a disc you build yourself as unverified until you have checked it on hardware.</span></div>
 
-<h3>SD カードに入れる</h3>
+<h3>SD カードに入れる / <span lang="en">Putting it on the SD card</span></h3>
 <ol class="steps">
-<li>Dreamcast の電源を切り、SD カードを PC に入れます。</li>
-<li>今の <code>02</code> フォルダを PC にコピーして、控えを取ります（控えは SD カードの中に作らないでください）。</li>
-<li><code>02</code> の <code>DC-Toolbox.cdi</code> を新しいもので上書きします。<code>name.txt</code> と <code>NETGD-MGR.TAG</code> は残します。</li>
-<li>SD カードに <code>NETGD/TOOLS/NGMGR.BIN</code> や <code>DCLOAD.BIN</code> があれば、削除するか PC に移します。残っていると、古い道具のほうが起動します。</li>
-<li>「安全な取り外し」をして、カードを戻します。</li>
-<li>電源を入れ、DC TOOLBOX を起動し、<kbd>X</kbd> でツールの画面が出ることを確かめます。</li>
-<li>前の版に戻すときは、控えの <code>DC-Toolbox.cdi</code> を同じように上書きします。<code>NETGD/MENU.DAT</code> と <code>NETGD/VMU/</code> は前の版では使われないので、残しておいてかまいません。</li>
+<li>Dreamcast の電源を切り、SD カードを PC に入れます。<span class="en" lang="en">Turn the Dreamcast off and put the SD card in the PC.</span></li>
+<li>今の <code>02</code> フォルダを PC にコピーして、控えを取ります（控えは SD カードの中に作らないでください）。<span class="en" lang="en">Copy the current <code>02</code> folder to the PC as a backup (do not keep the backup on the SD card).</span></li>
+<li><code>02</code> の <code>DC-Toolbox.cdi</code> を新しいもので上書きします。<code>name.txt</code> と <code>NETGD-MGR.TAG</code> は残します。<span class="en" lang="en">Overwrite <code>DC-Toolbox.cdi</code> in <code>02</code> with the new one. Keep <code>name.txt</code> and <code>NETGD-MGR.TAG</code>.</span></li>
+<li>SD カードに <code>NETGD/TOOLS/NGMGR.BIN</code> や <code>DCLOAD.BIN</code> があれば、削除するか PC に移します。残っていると、古い道具のほうが起動します。<span class="en" lang="en">If the card has <code>NETGD/TOOLS/NGMGR.BIN</code> or <code>DCLOAD.BIN</code>, delete them or move them to the PC; otherwise the old tools are started.</span></li>
+<li>「安全な取り外し」をして、カードを戻します。<span class="en" lang="en">Eject safely and put the card back.</span></li>
+<li>電源を入れ、DC TOOLBOX を起動し、<kbd>X</kbd> でツールの画面が出ることを確かめます。<span class="en" lang="en">Turn on, start DC TOOLBOX, and check that <kbd>X</kbd> opens the Tools screen.</span></li>
+<li>前の版に戻すときは、控えの <code>DC-Toolbox.cdi</code> を同じように上書きします。<code>NETGD/MENU.DAT</code> と <code>NETGD/VMU/</code> は前の版では使われないので、残しておいてかまいません。<span class="en" lang="en">To go back, overwrite with the backed-up <code>DC-Toolbox.cdi</code> in the same way. Earlier versions do not use <code>NETGD/MENU.DAT</code> and <code>NETGD/VMU/</code>, so they may stay.</span></li>
 </ol>
 
-<h3>BBA で更新しない理由</h3>
+<h3>BBA で更新しない理由 / <span lang="en">Why not update over the BBA</span></h3>
 <ul>
-<li>SD / VMU Manager は、自分が入っているフォルダ（目印 <code>NETGD-MGR.TAG</code> のあるフォルダ）を PC から書き換えられないように守ります。</li>
-<li><code>netgd send</code> や <code>netgd install-mgr</code> で新しいディスクを送ると、別のフォルダに 2 つ目の DC TOOLBOX ができることがあります。</li>
-<li>2 つあると、<kbd>Y</kbd> の「メニューに戻る」は、どちらが動いているか分からないので断ります（<code>Back failed: 2 DC TOOLBOX folders: press RESET</code>）。</li>
+<li>SD / VMU マネージャーは、自分が入っているフォルダ（目印 <code>NETGD-MGR.TAG</code> のあるフォルダ）を PC から書き換えられないように守ります。<span class="en" lang="en">SD / VMU Manager protects its own folder (the one with the <code>NETGD-MGR.TAG</code> mark) from being changed by the PC.</span></li>
+<li><code>netgd send</code> や <code>netgd install-mgr</code> で新しいディスクを送ると、別のフォルダに 2 つ目の DC TOOLBOX ができることがあります。<span class="en" lang="en">Sending a new disc with <code>netgd send</code> or <code>netgd install-mgr</code> can create a second DC TOOLBOX in another folder.</span></li>
+<li>2 つあると、<kbd>Y</kbd> の「メニューに戻る」は、どちらが動いているか分からないので断ります（<code>戻れませんでした：2 DC TOOLBOX folders: press RESET</code>）。<span class="en" lang="en">With two, "back to the menu" on <kbd>Y</kbd> refuses because it cannot tell which one is running (<code>Back failed: 2 DC TOOLBOX folders: press RESET</code>).</span></li>
 </ul>
 <p>2 つできてしまったら、カードリーダーで余分なフォルダを消して 1 つにします。</p>
+<p class="en" lang="en">If you end up with two, delete the extra folder with a card reader.</p>
 </section>
 
 <section id="trouble">
-<h2>困ったときは</h2>
+<h2>困ったときは / <span lang="en">Troubleshooting</span></h2>
 <p>表の対処は、コードと文書にもとづきます。すべてを実機で試したわけではありません。</p>
+<p class="en" lang="en">The remedies below are based on the code and documents. Not all of them have been tried on hardware.</p>
 <table>
-<tr><th>症状・表示</th><th>対処</th></tr>
-<tr><td>電源を入れても「ディスクなし」のまま</td><td>電源を切り、次を確かめます。<code>NETGD.BIT</code> が一番上にあるか。カードが FAT32 か。<code>01</code> にイメージがあるか。基板のボタンを押したままになっていないか。前回おかしな止まり方をした場合は、電源を完全に切ってから入れ直します。</td></tr>
-<tr><td>急にディスクを読まなくなった</td><td>電源を入れ直します。基板のボタンを 3 秒押すとドライブは止まります（短く押すと次のフォルダのディスクに切り替わります）。</td></tr>
-<tr><td>追加したゲームが一覧にない、違うゲームが起動する</td><td>PC から書いたあとならリセットします。同じ番号のフォルダ、1 フォルダに複数のイメージ、GDmenu の一覧の作り直し忘れがないか確かめます。</td></tr>
-<tr><td>PC から「Dreamcast が ping に答えません」などでつながらない</td><td>Dreamcast の電源、LAN ケーブル、PC の IP（<code>192.168.10.1</code>）を確かめます。Dreamcast の画面が dcload-ip（<code>netgd start</code> のとき）か SD / VMU Manager になっているかも確かめます。</td></tr>
-<tr><td>別の PC からの操作が断られる（<code>Dreamcast に断られました</code> / <code>forbidden</code>）</td><td>SD / VMU Manager は最初につないだ PC だけを受け付けます。Dreamcast のパッドで <kbd>X</kbd> を 2 秒押すと解除されます。</td></tr>
-<tr><td>PC に <code>SD 書き込みセッションが切れました</code> や <code>セッションは終了しています</code>（<code>rearm_needed</code> / <code>session_ended</code>）</td><td><code>py -3 -m netgd arm</code> を実行してから、もう一度やり直します（arm は SD の書き込み準備をする命令です）。</td></tr>
-<tr><td>PC から消せない・書けない（<code>保護されています</code> / <code>protected</code>）</td><td>守られている場所です（<code>01</code>、<code>NETGD.BIT</code>、<code>NETGD.OGF</code>、使用中のフォルダなど）。変える必要があるときはカードリーダーを使います。</td></tr>
-<tr><td><code>Back refused: SD written, press RESET instead</code></td><td>正常です。SD に書いたあとは <kbd>Y</kbd> で戻れません。本体をリセットし、GDmenu から DC TOOLBOX を選び直します。</td></tr>
-<tr><td><code>Back refused: the PC is still busy, try again</code> / <code>an SD job or VMU write is running</code></td><td>PC の作業が終わるのを待ってから、もう一度 <kbd>Y</kbd> を 1 秒押します。</td></tr>
-<tr><td><code>dcload mode: no back here</code></td><td>dcload-ip から起動した場合は戻れません。PC で <code>py -3 -m netgd end --exit</code> を実行します。</td></tr>
-<tr><td><code>no tagged DC TOOLBOX folder</code></td><td>カードリーダーで、<code>02</code> に <code>NETGD-MGR.TAG</code> を戻します。</td></tr>
-<tr><td><code>Back failed (52 82 n refused): press RESET</code> / <code>Network off after a failed back</code></td><td>本体をリセットします。</td></tr>
-<tr><td>ツールの画面で道具のカードのファイルが「違う」（<code>SD card (differs)</code>）</td><td><code>NETGD/TOOLS/</code> の古いファイルが使われます。そのファイルを消すか、<kbd>Y</kbd> で内蔵の版を起動します（実機未確認）。</td></tr>
-<tr><td>ツールの画面から起動した道具が固まる</td><td>本体をリセットし、GDmenu から DC TOOLBOX を起動し直します。<code>NETGD/TOOLS/</code> に自分で置いたファイルを使っていた場合は、ツールの画面でその行を選んで <kbd>Y</kbd> を押すと内蔵の版を起動できます（実機未確認）。</td></tr>
-<tr><td><code>dc-tool-ip</code> を強制終了したあと、つながらない</td><td>Dreamcast の電源を入れ直します。</td></tr>
-<tr><td>VMU が読めないと表示される</td><td>VMU を挿し直します。</td></tr>
-<tr><td>DC TOOLBOX の情報画面の <code>設定</code> が <code>保存しません（…）</code></td><td>括弧の中が理由です。<code>ファームが SD に書けません</code> なら、言語・お気に入りなどはその起動の間だけ効きます（害はありません）。<code>MENU.DAT が使えません</code> なら、カードリーダーで <code>NETGD/MENU.DAT</code> を消すと、次から作り直します（設定は最初に戻ります）。（実機未確認）</td></tr>
-<tr><td>VMU バックアップの画面が開かない（<code>VMU バックアップは開けません：…</code>）</td><td>PC からの質問・作業の途中です。終わってから、もう一度十字キーの下を押します。</td></tr>
-<tr><td>VMU バックアップの画面に <code>ここでは VMU バックアップを使えません</code></td><td>SD に書けないファームウェアか、SD カードを開けませんでした。下の理由の文を見てください。PC の netgd ツールでのバックアップは使えます。</td></tr>
-<tr><td>VMU の書き戻しが <code>失敗</code> の赤い画面になった</td><td>VMU を抜かずに、<kbd>A</kbd> を 2 秒（やり直し）か <kbd>X</kbd> を 2 秒（書き戻す前に戻す）。<code>別の VMU が挿さっています</code> と出たら、書いていた VMU を挿し直してからもう一度。書き戻す前の中身は SD カードの <code>NETGD/VMU/A1Rnnnnn.BIN</code> に残っています。（実機未確認）</td></tr>
-<tr><td>SD カードの中身がおかしい</td><td>PC でカードを <code>chkdsk</code>（ディスクの検査）します。まず管理者の PowerShell で <code>chkdsk E:</code>（<code>E:</code> はカードのドライブ。<code>/f</code> を付けないと読むだけ）。直す（<code>/f</code>）前に、カード全体の控えを取ります。</td></tr>
+<tr><th>症状・表示<span class="en" lang="en">Symptom / message</span></th><th>対処<span class="en" lang="en">What to do</span></th></tr>
+<tr><td>電源を入れても「ディスクなし」のまま<span class="en" lang="en">Stays "no disc" after power-on</span></td><td>電源を切り、次を確かめます。<code>NETGD.BIT</code> が一番上にあるか。カードが FAT32 か。<code>01</code> にイメージがあるか。基板のボタンを押したままになっていないか。前回おかしな止まり方をした場合は、電源を完全に切ってから入れ直します。<span class="en" lang="en">Turn off and check: is <code>NETGD.BIT</code> at the top level? Is the card FAT32? Does <code>01</code> hold an image? Is the board's button stuck down? If it stopped oddly last time, turn the power fully off and on again.</span></td></tr>
+<tr><td>急にディスクを読まなくなった<span class="en" lang="en">Suddenly stops reading discs</span></td><td>電源を入れ直します。基板のボタンを 3 秒押すとドライブは止まります（短く押すと次のフォルダのディスクに切り替わります）。<span class="en" lang="en">Power-cycle. Holding the board's button for 3 seconds stops the drive (a short press switches to the next folder's disc).</span></td></tr>
+<tr><td>追加したゲームが一覧にない、違うゲームが起動する<span class="en" lang="en">Added game missing from the list, or the wrong game starts</span></td><td>PC から書いたあとならリセットします。同じ番号のフォルダ、1 フォルダに複数のイメージ、GDmenu の一覧の作り直し忘れがないか確かめます。<span class="en" lang="en">If you wrote from the PC, reset. Check for folders with the same number, more than one image in a folder, or a GDmenu list that was not rebuilt.</span></td></tr>
+<tr><td>PC から「Dreamcast が ping に答えません」などでつながらない<span class="en" lang="en">PC cannot connect ("the Dreamcast does not answer a ping", etc.)</span></td><td>Dreamcast の電源、LAN ケーブル、PC の IP（<code>192.168.10.1</code>）を確かめます。Dreamcast の画面が dcload-ip（<code>netgd start</code> のとき）か SD / VMU マネージャーになっているかも確かめます。<span class="en" lang="en">Check the Dreamcast's power, the LAN cable and the PC's IP (<code>192.168.10.1</code>), and that the Dreamcast shows dcload-ip (for <code>netgd start</code>) or SD / VMU Manager.</span></td></tr>
+<tr><td>別の PC からの操作が断られる（<code>Dreamcast に断られました</code> / <code>forbidden</code>）<span class="en" lang="en">Another PC is refused (<code>refused by the Dreamcast</code> / <code>forbidden</code>)</span></td><td>SD / VMU マネージャーは最初につないだ PC だけを受け付けます。Dreamcast のパッドで <kbd>X</kbd> を 2 秒押すと解除されます。<span class="en" lang="en">SD / VMU Manager accepts only the first PC that connected. Hold <kbd>X</kbd> on the Dreamcast pad for 2 seconds to release it.</span></td></tr>
+<tr><td>PC に <code>SD 書き込みセッションが切れました</code> や <code>セッションは終了しています</code>（<code>rearm_needed</code> / <code>session_ended</code>）<span class="en" lang="en">PC shows <code>the SD write session was lost</code> or <code>the session has ended</code> (<code>rearm_needed</code> / <code>session_ended</code>)</span></td><td><code>py -3 -m netgd arm</code> を実行してから、もう一度やり直します（arm は SD の書き込み準備をする命令です）。<span class="en" lang="en">Run <code>py -3 -m netgd arm</code> and try again (arm prepares the SD card for writing).</span></td></tr>
+<tr><td>PC から消せない・書けない（<code>保護されています</code> / <code>protected</code>）<span class="en" lang="en">PC cannot delete or write (<code>protected</code>)</span></td><td>守られている場所です（<code>01</code>、<code>NETGD.BIT</code>、<code>NETGD.OGF</code>、使用中のフォルダなど）。変える必要があるときはカードリーダーを使います。<span class="en" lang="en">It is a protected place (<code>01</code>, <code>NETGD.BIT</code>, <code>NETGD.OGF</code>, the folder in use, …). Use a card reader if you need to change it.</span></td></tr>
+<tr><td><code>戻れません：SD に書き込んだので RESET を押してください</code><span class="en" lang="en"><code>Back refused: SD written, press RESET instead</code></span></td><td>正常です。SD に書いたあとは <kbd>Y</kbd> で戻れません。本体をリセットし、GDmenu から DC TOOLBOX を選び直します。<span class="en" lang="en">This is normal: after writing to the card you cannot go back with <kbd>Y</kbd>. Reset, then choose DC TOOLBOX again in GDmenu.</span></td></tr>
+<tr><td><code>戻れません：PC がまだ使っています。もう一度どうぞ</code> / <code>戻れません：SD の処理か VMU の書き込みの途中です</code><span class="en" lang="en"><code>Back refused: the PC is still busy, try again</code> / <code>Back refused: an SD job or VMU write is running</code></span></td><td>PC の作業が終わるのを待ってから、もう一度 <kbd>Y</kbd> を 1 秒押します。<span class="en" lang="en">Wait for the PC's work to finish, then hold <kbd>Y</kbd> for 1 second again.</span></td></tr>
+<tr><td><code>dcload で起動：ここからは戻れません</code><span class="en" lang="en"><code>dcload mode: no back here</code></span></td><td>dcload-ip から起動した場合は戻れません。PC で <code>py -3 -m netgd end --exit</code> を実行します。<span class="en" lang="en">You cannot go back when it was started from dcload-ip. Run <code>py -3 -m netgd end --exit</code> on the PC.</span></td></tr>
+<tr><td><code>no tagged DC TOOLBOX folder</code></td><td>カードリーダーで、<code>02</code> に <code>NETGD-MGR.TAG</code> を戻します。<span class="en" lang="en">With a card reader, put <code>NETGD-MGR.TAG</code> back in <code>02</code>.</span></td></tr>
+<tr><td><code>Back failed (52 82 n refused): press RESET</code> / <code>Network off after a failed back</code></td><td>本体をリセットします。<span class="en" lang="en">Reset the console.</span></td></tr>
+<tr><td>ツールの画面で道具のカードのファイルが「違う」<span class="en" lang="en">The Tools screen shows <code>SD card (differs)</code></span></td><td><code>NETGD/TOOLS/</code> の古いファイルが使われます。そのファイルを消すか、<kbd>Y</kbd> で内蔵の版を起動します（実機未確認）。<span class="en" lang="en">An old file in <code>NETGD/TOOLS/</code> will be used. Delete it, or press <kbd>Y</kbd> to start the built-in copy (not verified on hardware).</span></td></tr>
+<tr><td>ツールの画面から起動した道具が固まる<span class="en" lang="en">A tool started from the Tools screen freezes</span></td><td>本体をリセットし、GDmenu から DC TOOLBOX を起動し直します。<code>NETGD/TOOLS/</code> に自分で置いたファイルを使っていた場合は、ツールの画面でその行を選んで <kbd>Y</kbd> を押すと内蔵の版を起動できます（実機未確認）。<span class="en" lang="en">Reset and start DC TOOLBOX again from GDmenu. If you were using your own file in <code>NETGD/TOOLS/</code>, select that row and press <kbd>Y</kbd> to start the built-in copy (not verified on hardware).</span></td></tr>
+<tr><td><code>dc-tool-ip</code> を強制終了したあと、つながらない<span class="en" lang="en">No connection after force-closing <code>dc-tool-ip</code></span></td><td>Dreamcast の電源を入れ直します。<span class="en" lang="en">Power-cycle the Dreamcast.</span></td></tr>
+<tr><td>VMU が読めないと表示される<span class="en" lang="en">A VMU is reported unreadable</span></td><td>VMU を挿し直します。<span class="en" lang="en">Unplug the VMU and plug it in again.</span></td></tr>
+<tr><td>DC TOOLBOX の情報画面の <code>設定</code> が <code>保存しません（…）</code><span class="en" lang="en"><code>Settings</code> on the Information screen says <code>not kept (...)</code></span></td><td>括弧の中が理由です。<code>ファームが SD に書けません</code> なら、言語・お気に入りなどはその起動の間だけ効きます（害はありません）。<code>MENU.DAT が使えません</code> なら、カードリーダーで <code>NETGD/MENU.DAT</code> を消すと、次から作り直します（設定は最初に戻ります）。（実機未確認）<span class="en" lang="en">The reason is in the parentheses. For <code>firmware cannot write SD</code>, language, favourites and so on last only until restart (harmless). For <code>MENU.DAT unusable</code>, delete <code>NETGD/MENU.DAT</code> with a card reader and it is made again (settings start over). (Not verified on hardware)</span></td></tr>
+<tr><td>VMU バックアップの画面が開かない（<code>VMU バックアップは開けません：…</code>）<span class="en" lang="en">The VMU backup screen will not open (<code>VMU backup refused: ...</code>)</span></td><td>PC からの質問・作業の途中です。終わってから、もう一度十字キーの下を押します。<span class="en" lang="en">A question or job from the PC is in progress. When it is over, press D-pad down again.</span></td></tr>
+<tr><td>VMU バックアップの画面に <code>ここでは VMU バックアップを使えません</code><span class="en" lang="en">The VMU backup screen says <code>VMU backup is not available here</code></span></td><td>SD に書けないファームウェアか、SD カードを開けませんでした。下の理由の文を見てください。PC の netgd ツールでのバックアップは使えます。<span class="en" lang="en">The firmware cannot write to the SD card, or the card could not be opened; see the reason below it. Backup with the PC netgd tool still works.</span></td></tr>
+<tr><td>VMU の書き戻しが <code>失敗</code> の赤い画面になった<span class="en" lang="en">A VMU restore ended on the red <code>Failed</code> screen</span></td><td>VMU を抜かずに、<kbd>A</kbd> を 2 秒（やり直し）か <kbd>X</kbd> を 2 秒（書き戻す前に戻す）。<code>別の VMU が挿さっています</code> と出たら、書いていた VMU を挿し直してからもう一度。書き戻す前の中身は SD カードの <code>NETGD/VMU/A1Rnnnnn.BIN</code> に残っています。（実機未確認）<span class="en" lang="en">Without removing the VMU, hold <kbd>A</kbd> for 2 s (retry) or <kbd>X</kbd> for 2 s (put back what it held before). If it says <code>another VMU in the slot</code>, plug the original VMU back in and try again. The earlier contents remain in <code>NETGD/VMU/A1Rnnnnn.BIN</code> on the SD card. (Not verified on hardware)</span></td></tr>
+<tr><td>SD カードの中身がおかしい<span class="en" lang="en">The SD card's contents look wrong</span></td><td>PC でカードを <code>chkdsk</code>（ディスクの検査）します。まず管理者の PowerShell で <code>chkdsk E:</code>（<code>E:</code> はカードのドライブ。<code>/f</code> を付けないと読むだけ）。直す（<code>/f</code>）前に、カード全体の控えを取ります。<span class="en" lang="en">Check the card on the PC with <code>chkdsk</code>. First run <code>chkdsk E:</code> in an administrator PowerShell (<code>E:</code> being the card's drive; without <code>/f</code> it only reads). Back up the whole card before repairing (<code>/f</code>).</span></td></tr>
 </table>
 </section>
 
 <section id="never">
-<h2>やってはいけないこと</h2>
+<h2>やってはいけないこと / <span lang="en">Things you must not do</span></h2>
 <div class="note danger">
 <ul>
-<li><strong>SD への書き込み中に、電源を切らない・リセットしない・カードを抜かない。</strong> PC から送っている間や、<code>netgd end</code> の前も同じです。</li>
-<li><strong>VMU への書き込み中に、電源を切らない・VMU を抜かない。</strong> VMU はセーブ用のメモリカードです。</li>
-<li><strong>ファームウェアの更新中に、電源を切らない・リセットしない・LAN ケーブルを抜かない。</strong> SD からの更新は次の電源投入で書き直す仕組みがありますが、頼らないでください。</li>
-<li><strong>電源が入ったまま、SD カードを抜き差ししない。</strong></li>
-<li><strong>Dreamcast のプログラムが PC とやり取りしている間は、<code>dc-tool-ip</code> を強制終了しない</strong>（タスク マネージャーで終わらせる、など）。Dreamcast の電源の入れ直しが必要になることがあります。</li>
+<li><strong>SD への書き込み中に、電源を切らない・リセットしない・カードを抜かない。</strong> PC から送っている間や、<code>netgd end</code> の前も同じです。<span class="en" lang="en"><strong>Do not turn off, reset or remove the card while the SD card is being written.</strong> The same applies while the PC is sending and before <code>netgd end</code>.</span></li>
+<li><strong>VMU への書き込み中に、電源を切らない・VMU を抜かない。</strong> VMU はセーブ用のメモリカードです。<span class="en" lang="en"><strong>Do not turn off or remove the VMU while it is being written.</strong> The VMU is the memory card for saves.</span></li>
+<li><strong>ファームウェアの更新中に、電源を切らない・リセットしない・LAN ケーブルを抜かない。</strong> SD からの更新は次の電源投入で書き直す仕組みがありますが、頼らないでください。<span class="en" lang="en"><strong>Do not turn off, reset or unplug the LAN cable during a firmware update.</strong> An update from the SD card is rewritten at the next power-on, but do not rely on it.</span></li>
+<li><strong>電源が入ったまま、SD カードを抜き差ししない。</strong><span class="en" lang="en"><strong>Do not insert or remove the SD card with the power on.</strong></span></li>
+<li><strong>Dreamcast のプログラムが PC とやり取りしている間は、<code>dc-tool-ip</code> を強制終了しない</strong>（タスク マネージャーで終わらせる、など）。Dreamcast の電源の入れ直しが必要になることがあります。<span class="en" lang="en"><strong>Do not force-close <code>dc-tool-ip</code> while a Dreamcast program is talking to the PC</strong> (for example from Task Manager). You may have to power-cycle the Dreamcast.</span></li>
 </ul>
 </div>
 <ul>
-<li><code>NETGD.BIT</code> を消したり、別の版に差し替えたりしない（ファームウェアと組み合わせが合わないと動きません）。</li>
-<li>1 つのフォルダに 2 つ以上のイメージを入れない。</li>
-<li>DC TOOLBOX のフォルダをコピーして 2 つにしない。<code>NETGD-MGR.TAG</code> を消さない。</li>
-<li>出どころの分からない <code>NETGD.OGF</code> を置かない。</li>
-<li>大事なカードでいきなり新しい版を試さない。先に控えを取ります（NetGD は実験的なソフトウェアです）。</li>
+<li><code>NETGD.BIT</code> を消したり、別の版に差し替えたりしない（ファームウェアと組み合わせが合わないと動きません）。<span class="en" lang="en">Do not delete <code>NETGD.BIT</code> or swap in another version (it does not work unless it matches the firmware).</span></li>
+<li>1 つのフォルダに 2 つ以上のイメージを入れない。<span class="en" lang="en">Do not put more than one image in a folder.</span></li>
+<li>DC TOOLBOX のフォルダをコピーして 2 つにしない。<code>NETGD-MGR.TAG</code> を消さない。<span class="en" lang="en">Do not copy the DC TOOLBOX folder so there are two. Do not delete <code>NETGD-MGR.TAG</code>.</span></li>
+<li>出どころの分からない <code>NETGD.OGF</code> を置かない。<span class="en" lang="en">Do not put a <code>NETGD.OGF</code> of unknown origin on the card.</span></li>
+<li>大事なカードでいきなり新しい版を試さない。先に控えを取ります（NetGD は実験的なソフトウェアです）。<span class="en" lang="en">Do not try a new version straight away on a card you care about. Back it up first (NetGD is experimental software).</span></li>
 </ul>
 </section>
 </div></body></html>

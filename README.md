@@ -45,6 +45,7 @@ Verified on real hardware (Dreamcast + GDEMU 6.0) on 2026-12-05. Product firmwar
 | ファーム更新 / Firmware update | SD と BBA から動く / Works from SD and over the BBA | 16 KB の常駐部（`0x80000`〜`0x83FFF`）が本体（`0x84000`〜）を書き換える。SD のルートに今と違う `NETGD.OGF` を置いて電源を入れるだけで自動で更新（b7v9〜b7v10、R211）。壊れたファイルは書かずに断り、二度と頼まない。書き込み中の電源断は次の電源投入で自動で書き直す。ボタンを押したまま電源を入れると、本体を通さずに常駐部が `NETGD.OGF` を書く（予備）。BBA からは §7 のツール（dcload-ip で走らせる）で更新できる（b7v11、R212）。常駐部そのものは SWD でしか書き換えられない / A 16 KB resident (`0x80000`–`0x83FFF`) rewrites the application (`0x84000`–). Put a different `NETGD.OGF` in the card root and power on: the update runs by itself (b7v9–b7v10, R211). A broken file is refused, never written, and not asked for again; a power cut while writing is repaired at the next power-on. Holding the button at power-on makes the resident write `NETGD.OGF` without going through the application (fallback). Updates over the BBA use the tool in §7, run from dcload-ip (b7v11, R212). The resident itself can only be rewritten over SWD |
 | 堅牢性 / Robustness | 一部 / Partial | b7v13（R214、実機確認）：応答中の SD の読み誤りは読み直しとカードの再初期化で救う（再初期化は約 0.1 s、ゲームは止まらない）。直せる種類の止まりは MCU をリセットして同じフォルダを出し直し、約 1 s の中断のあとゲームが続いた（電源投入ごとに 3 回まで）。短い間に 2 回続くと Dreamcast の側が読み込みをやめる / b7v13 (R214, verified on hardware): SD read errors while serving are retried and the card re-initialised (about 0.1 s, the game keeps going). Recoverable stops reset the MCU and serve the same folder again; after a ~1 s gap the game carried on (at most 3 per power-on). Two such resets in quick succession make the Dreamcast give up |
 | BBA 経由の SD への書き込み（G2）/ SD writes over the BBA (G2) | 動く（b7v14、管理ツール一式も）/ Works (b7v14, plus the manager tool suite) | PC のゲームイメージを BBA で SD カードのフォルダに書く（§8）。試験ビルド b8sdw2 + `netgd-recv` で 96 MiB の GDI を 2 分 19 秒（照合込み 705 KiB/s）、PC で元とバイト一致、chkdsk 問題なし（R217）。b7v14 は同じ機能を製品に既定で入れたもの（R218）。b7v14 で普段の遊びと書き込み中の電源断 → 再開を確認（R218） / Writes a PC game image to a folder on the SD card over the BBA (§8). With the test build b8sdw2 and `netgd-recv`, a 96 MiB GDI took 2 min 19 s (705 KiB/s including verify), byte-identical on the PC, chkdsk clean (R217). b7v14 has the same feature on by default in the product (R218); normal play and a power cut during a write followed by resume were checked on b7v14 (R218) |
+| DC TOOLBOX と SD / VMU Manager（Dreamcast の画面）/ DC TOOLBOX and SD / VMU Manager (on the Dreamcast) | 主な機能は動く（一部未確認）/ Main features work (some not verified) | 新しい画面、ディスクの絵、日本語／英語、お気に入りなど。2026-12-13 の実機確認の範囲は下の §10 / New screens, disc art, Japanese / English, favourites and more. What was checked on hardware on 2026-12-13 is listed in §10 below |
 
 
 ### 読み込みの速さ / Read speed
@@ -76,7 +77,9 @@ The plan and priorities for what remains (image formats, `CD_READ` variants, rob
 - [使い方 / Using it with the Dreamcast](docs/guide/usage.md) — SD の置き方、イメージの形式、GDmenu、ボタン、`GDEMU.ini`、既知の制限 / SD layout, image formats, GDmenu, the button, `GDEMU.ini`, known limits
 - [パソコンソフトの使い方 / PC software](docs/guide/pc-software.md) — `netgd` のコマンド・GUI・MCP、VMU、トラブルシューティング / the `netgd` command, GUI and MCP, VMUs, troubleshooting
 
-画面写真つきの操作ガイド（Dreamcast の画面と PC ソフト、日本語）：[docs/manual/index.html](docs/manual/index.html)（GitHub 上では HTML のソースが表示されます。clone か ZIP で取得してブラウザで開いてください）。
+画面写真つきの操作ガイド（Dreamcast の画面と PC ソフト、日本語と英語）：[docs/manual/index.html](docs/manual/index.html)（GitHub 上では HTML のソースが表示されます。clone か ZIP で取得してブラウザで開いてください）。
+
+The operation manual with screen pictures (Dreamcast screens and PC software, in Japanese and English) is [docs/manual/index.html](docs/manual/index.html). GitHub shows the HTML source, so clone or download the ZIP and open it in a browser.
 
 ## クイックスタート / Quick start
 
@@ -207,8 +210,12 @@ tools/fwbackup/       純正 GDEMU 6.0 の MCU フラッシュを読み取り専
 tools/netgd-send/     BBA 経由の SD 書き込みの PC 側（Python）     PC side of writes to the SD card over the BBA (Python)
 tools/netgd-recv/     BBA 経由の SD 書き込みの Dreamcast 側（KallistiOS）     Dreamcast side of the BBA writes (KallistiOS)
 tools/netgd-t2/       NGTP で受けて SD に書く単体の受け手（KallistiOS）     Standalone NGTP receiver that writes to the SD card (KallistiOS)
-tools/netgd-menu/     NetGD 専用メニュー（KallistiOS）     NetGD's own menu (KallistiOS)
+tools/netgd-menu/     NetGD 専用メニュー・DC TOOLBOX ディスク（KallistiOS）     NetGD's own menu and the DC TOOLBOX disc (KallistiOS)
+tools/netgd-mgr/      SD / VMU Manager（Dreamcast 側のサーバ、KallistiOS）     SD / VMU Manager, the Dreamcast-side server (KallistiOS)
+tools/netgd/          SD と VMU を PC から管理（コマンド・GUI・MCP、Python）     SD card and VMU management from the PC (CLI, GUI, MCP; Python)
+tools/netgd-ui/       上の 2 つの画面の描画とフォント                             Screen renderer and font shared by the menu and the Manager
 tools/netgd-fwupd/    BBA 経由のファーム更新（KallistiOS）     Firmware update over the BBA (KallistiOS)
+tools/netgd-ogfput/   BBA から NETGD.OGF を書き換える（§7）     Rewrites NETGD.OGF over the BBA (§7)
 tools/fwimage/        ファーム更新イメージ（OGFW）の作成と検査     Builds and checks firmware update images (OGFW)
 tools/g2bench/        BBA 転送と SH-4 の速度の計測、UDP 転送 g2x     BBA transfer and SH-4 speed benchmarks, and the g2x UDP transfer
 tools/kos-patches/    KOS の TCP 受信の修正（DreamSDK は書き換えない）     KOS TCP receive fix (DreamSDK is left untouched)
@@ -328,6 +335,32 @@ py -3 -m netgd.gui            # GUI
 - **VMU：** 書き込みの前に PC へ自動でバックアップし、Dreamcast で A を押したときだけ書きます（R221 実機確認：書き込み・削除・書き戻しがバイト単位で一致）。答えない VMU が挿さっていても起動は 2 秒で進みます（R221・R227）。 / **VMU:** the image is backed up to the PC before every write, and nothing is written until A is pressed on the Dreamcast (R221, verified: write, delete and restore byte-identical). An unresponsive VMU no longer blocks startup (2 s bound, R221/R227).
 - **終わったら：** `netgd end`（GUI の「セッション終了」）のあと、Dreamcast の画面が赤くなったらリセットしてください。GDEMU がカードを読み直します。 / **When done:** after `netgd end` (End session in the GUI), reset the Dreamcast when its screen turns red; GDEMU then reads the card again.
 
+### 10. DC TOOLBOX（Dreamcast の画面）/ DC TOOLBOX (on the Dreamcast)
+
+DC TOOLBOX は、ゲームの一覧と道具（SD / VMU Manager、dcload-ip）をまとめた 1 枚のディスクです。SD の空いている番号のフォルダに置き、GDmenu（フォルダ `01`、変更しません）から起動します。道具は一覧で X を押して開きます。画面の写真と操作は[操作ガイド](docs/manual/index.html)、作りと置き方は [`tools/netgd-menu`](tools/netgd-menu/README_ja.md) と [`tools/netgd-mgr`](tools/netgd-mgr/README_ja.md) にあります。
+
+DC TOOLBOX is one disc holding a game list and the tools (SD / VMU Manager, dcload-ip). Put it in a free numbered folder on the SD card and start it from GDmenu (folder `01`, which is not changed). Press X on the list for the tools. Screen pictures and controls are in the [operation manual](docs/manual/index.html); construction and installation are in [`tools/netgd-menu`](tools/netgd-menu/README_ja.md) and [`tools/netgd-mgr`](tools/netgd-mgr/README_ja.md).
+
+- **画面：** 新しいデザイン（DC TOOLBOX と SD / VMU Manager で共通）。ゲームのイメージの `0GDTEX.PVR` からディスクの絵を出します（`NETGD.ART` があればそちら）。 / **Screens:** a new design shared by DC TOOLBOX and SD / VMU Manager, with disc art from the image's `0GDTEX.PVR` (`NETGD.ART` takes priority).
+- **言語：** 画面は日本語か英語で、本体の言語の設定に従います。手で切り替えられるのは DC TOOLBOX だけです（情報画面の X）。 / **Language:** Japanese or English following the console's language setting; a manual override exists in DC TOOLBOX only (X on the Information screen).
+- **一覧：** 最後に遊んだゲームにカーソル、お気に入り（B）を上に固定、番号順／名前順（Tools の Sort）、複数枚のゲームは 1 行にまとめます。 / **List:** the cursor starts on the last game played, favourites (B) stay on top, sort by number or name (Sort in Tools), and the discs of a multi-disc game share one row.
+- **設定の保存：** SD の `/NETGD/MENU.DAT`（SD に書けるファームのみ）。 / **Settings:** kept in `/NETGD/MENU.DAT` on the SD card (firmware that can write the card only).
+- **VMU バックアップ：** SD / VMU Manager で十字キーの下を押すと、PC なしで、パッドだけで VMU を SD の `/NETGD/VMU` に保存・書き戻しできます。 / **VMU backup:** D-pad Down in SD / VMU Manager backs a VMU up to `/NETGD/VMU` on the SD card and restores it, with the pad alone and no PC.
+
+> [!NOTE]
+> 2026-12-13 に実機で確認したもの：新しい画面、ディスクの絵（ゲーム 3 本）、言語の切り替えが電源を切っても残ること、最後に遊んだゲーム、お気に入りが電源を切っても残ること、並び順の設定の保存（この 3 本では順番そのものは変わりませんでした）、Toolbox からの SD / VMU Manager の起動、A1 の VMU の SD への保存。**実機で未確認：** 複数枚のゲームのまとめ、VMU の書き戻しとその失敗の画面、一覧のスクロールバー、名前順で順番が入れ替わること。
+>
+> Verified on hardware on 2026-12-13: the new screens, disc art (three games), the language switch kept across a power-off, the last game played, favourites kept across a power-off, the sort setting being saved (the order itself did not change with these three games), starting SD / VMU Manager from the Toolbox, and backing up the VMU in A1 to the SD card. **Not verified on hardware:** multi-disc grouping, VMU restore and its failure screens, the list's scrollbar, and the order actually changing when sorted by name.
+
+ディスクは DreamSDK のシェルで作ります（出力は `tools/netgd-menu/build/sd/dc-toolbox/`）。CDI には dcload-ip（GPL-2.0-or-later）が入るので、人に渡すときの条件は netgd-menu の README を見てください。
+
+Build the disc in the DreamSDK shell (output in `tools/netgd-menu/build/sd/dc-toolbox/`). The CDI includes dcload-ip (GPL-2.0-or-later); see the netgd-menu README for what to pass along if you give it to someone.
+
+```sh
+cd tools/netgd-menu
+make tools-bins && make toolsdisc
+```
+
 ## 今のファームウェアにできること / What the firmware does
 
 コード上の内容です。実機で確認済みなのは上の「状況」の表の項目（BBA 経由の SD への書き込みとファーム更新を含む）で、それ以外（主ファームのセカンダリ IDE ディスク、`GDEMU.CFG`、`0xF9` の更新など）は NetGD としては実機で未確認です。製品の `b4` ビルドは GDI / CDI / cue の配信、`0x52`、CD 音声、ボタンでの次のディスク、`GDEMU.ini`（`open_time`・`detect_time`・`reset_goto`）、起動の逃げ道、BBA の SD 書き込みと更新（`0xE0`）に絞った構成で、この表の全部は載っていません。
@@ -417,6 +450,10 @@ Flashing (SWD probe setup, erasing the stock firmware, writing NetGD) is in [`IN
 | [`docs/research/gdemu60-bringup.md`](docs/research/gdemu60-bringup.md) | GDEMU 6.0 の立ち上げ計画 | GDEMU 6.0 bring-up plan |
 | [`docs/design/bba-sd-write.md`](docs/design/bba-sd-write.md) | BBA 経由の SD 書き込みの設計 | Design for writing to the SD card over the BBA |
 | [`docs/design/menu-app.md`](docs/design/menu-app.md) | NetGD 専用メニューの設計 | Design of the NetGD menu |
+| [`docs/manual/index.html`](docs/manual/index.html) | 画面写真つきの操作ガイド | Operation manual with screen pictures |
+| [`tools/netgd-menu/README_ja.md`](tools/netgd-menu/README_ja.md) | DC TOOLBOX・netgd-menu（日本語と英語） | DC TOOLBOX and netgd-menu (Japanese and English) |
+| [`tools/netgd-mgr/README_ja.md`](tools/netgd-mgr/README_ja.md) | SD / VMU Manager（日本語と英語） | SD / VMU Manager (Japanese and English) |
+| [`docs/design/ui-a.md`](docs/design/ui-a.md) | 新しい画面の設計 | Design of the new screens |
 | [`docs/boards/gdemu60/`](docs/boards/gdemu60/) | GDEMU 6.0 基板の写真と部品 | Photos and parts of a GDEMU 6.0 board |
 | [`docs/PCB.md`](docs/PCB.md) | v5.5 / v5.15b クローン基板の解析（上流、英語） | Reverse engineering of v5.5 / v5.15b clone boards (upstream, English) |
 | [`docs/AddressMapMCU.md`](docs/AddressMapMCU.md) | MCU から見た FPGA レジスタ（英語） | FPGA registers as seen by the MCU (English) |
@@ -431,7 +468,9 @@ Related: [Dreamcast-Dev-Tools-for-BBA](https://github.com/iwa-kasoutuuuuuka/Drea
   The project NetGD is forked from; its goals (ejecting images, a secondary IDE disk, remounting by path) carry over into the code.
 - [Amaranth](https://github.com/amaranth-lang/amaranth)（BSD-2-Clause）
 - [embassy](https://github.com/embassy-rs/embassy)
+- Noto Sans JP（Copyright 2014-2021 Adobe、SIL Open Font License 1.1）— DC TOOLBOX と SD / VMU Manager の画面のフォント（[`tools/netgd-ui/fonts/OFL.txt`](tools/netgd-ui/fonts/OFL.txt)）。
+  The font of the DC TOOLBOX and SD / VMU Manager screens (SIL Open Font License 1.1).
 
-ライセンスは上流と同じ **GPL-3.0**（[`LICENSE`](LICENSE)）です。帰属表記に漏れがあれば Issue でお知らせください。
+ライセンスは上流と同じ **GPL-3.0**（[`LICENSE`](LICENSE)）です。画面のフォントのデータ（`tools/netgd-ui/src/ui_font_data.c`）は SIL OFL 1.1 です。帰属表記に漏れがあれば Issue でお知らせください。
 
-Licensed under **GPL-3.0** like upstream ([`LICENSE`](LICENSE)). If an attribution is missing, please open an issue.
+Licensed under **GPL-3.0** like upstream ([`LICENSE`](LICENSE)). The screen font data (`tools/netgd-ui/src/ui_font_data.c`) is under the SIL OFL 1.1. If an attribution is missing, please open an issue.

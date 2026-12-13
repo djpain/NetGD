@@ -9,8 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 CSS = """
-:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--muted:#5a6673;--line:#d9dfe5;--accent:#d9520f;--soft:#fde9df;--danger:#b42318;--dsoft:#fde4e1;--code:#eef1f4}
-@media(prefers-color-scheme:dark){:root{--bg:#11161b;--card:#1a2027;--ink:#e6ebf0;--muted:#9aa6b2;--line:#2c353f;--accent:#ff7a3d;--soft:#3a2116;--danger:#ff8a7a;--dsoft:#3a1714;--code:#232b33;color-scheme:dark}}
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--muted:#5a6673;--line:#d9dfe5;--accent:#d9520f;--soft:#fde9df;--danger:#b42318;--dsoft:#fde4e1;--code:#eef1f4;--en:#1f4e79;--enline:#9bb8d6}
+@media(prefers-color-scheme:dark){:root{--bg:#11161b;--card:#1a2027;--ink:#e6ebf0;--muted:#9aa6b2;--line:#2c353f;--accent:#ff7a3d;--soft:#3a2116;--danger:#ff8a7a;--dsoft:#3a1714;--code:#232b33;--en:#a9cbf0;--enline:#3f5f80;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 "Yu Gothic UI","Meiryo",system-ui,sans-serif}
 .wrap{max-width:900px;margin:0 auto;padding:24px 16px 64px}
@@ -31,6 +31,19 @@ pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow-x:auto}
 code,kbd{font-family:Consolas,monospace;background:var(--code);border-radius:4px;padding:0 .3em}
 pre code{padding:0;background:none}
 kbd{border:1px solid var(--line);font-weight:bold}
+.en{display:block;color:var(--en);font-family:"Segoe UI",system-ui,sans-serif;font-size:.94em;line-height:1.55;border-left:3px solid var(--enline);padding-left:8px;margin-top:3px}
+p.en{margin:-8px 0 16px}
+h2 span[lang="en"],h3 span[lang="en"],h1 span[lang="en"]{color:var(--en);font-weight:600}
+code{overflow-wrap:anywhere}pre code{overflow-wrap:normal}
+@media(max-width:600px){
+section{padding:14px 12px}
+ol,ul{padding-left:1.4em}
+table,tbody,tr,th,td{display:block;width:auto}
+table{overflow-x:visible}
+tr{border:1px solid var(--line);border-radius:6px;margin:8px 0;overflow:hidden}
+th,td{border:0;border-top:1px solid var(--line)}
+tr>*:first-child{border-top:0;background:var(--code)}
+}
 """
 
 missing = []
@@ -40,7 +53,7 @@ def img_check(m):
     if os.path.exists(os.path.join(ROOT, src.replace("/", os.sep))):
         return m.group(0)
     missing.append(src)
-    return '<div class="missing">画像なし: %s</div>' % src
+    return '<div class="missing">画像なし / Missing image: %s</div>' % src
 
 body, toc = [], []
 for name in ("1-dc.html", "2-pc.html", "3-help.html"):
@@ -49,13 +62,13 @@ for name in ("1-dc.html", "2-pc.html", "3-help.html"):
         continue
     s = io.open(p, encoding="utf-8").read()
     for sid, title in re.findall(r'<section id="([^"]+)">\s*<h2>(.*?)</h2>', s, re.S):
-        toc.append('<li><a href="#%s">%s</a></li>' % (sid, re.sub(r"<[^>]+>", "", title)))
+        toc.append('<li><a href="#%s">%s</a></li>' % (sid, title))
     body.append(re.sub(r'<img[^>]*src="([^"]+)"[^>]*>', img_check, s))
 
 html = ('<!DOCTYPE html>\n<html lang="ja"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>NetGD / DC Toolbox 操作ガイド</title><style>%s</style></head><body><div class="wrap">'
-        '<h1>NetGD / DC Toolbox 操作ガイド</h1><nav><ol>%s</ol></nav>%s</div></body></html>'
+        '<title>NetGD / DC Toolbox 操作ガイド / User Guide</title><style>%s</style></head><body><div class="wrap">'
+        '<h1>NetGD / DC Toolbox 操作ガイド / <span lang="en">User Guide</span></h1><nav><ol>%s</ol></nav>%s</div></body></html>'
         % (CSS, "".join(toc), "\n".join(body)))
 io.open(os.path.join(ROOT, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 print("index.html", len(html))
