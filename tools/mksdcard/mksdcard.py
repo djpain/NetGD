@@ -454,9 +454,15 @@ def make_card(outdir, menu=None, dcload=None, small=False, force=False):
     }
     d01 = os.path.join(outdir, '01')
     if menu:
-        if os.path.exists(d01):
-            shutil.rmtree(d01)
-        shutil.copytree(menu, d01)
+        src, dst = os.path.normcase(os.path.realpath(menu)), os.path.normcase(os.path.realpath(d01))
+        if src == dst:
+            pass        # --menu OUTDIR/01: the menu is in place already (it used to be deleted before the copy)
+        elif os.path.commonpath([src, dst]) in (src, dst):
+            raise SystemExit('error: --menu %s and %s contain one another' % (menu, d01))
+        else:
+            if os.path.exists(d01):
+                shutil.rmtree(d01)
+            shutil.copytree(menu, d01)
         manifest['folders']['01'] = {'content': 'menu copied from ' + os.path.basename(os.path.abspath(menu))}
     else:
         os.makedirs(d01, exist_ok=True)

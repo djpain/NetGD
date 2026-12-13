@@ -259,6 +259,19 @@ class CardTests(unittest.TestCase):
             self.assertEqual(open(os.path.join(out, '02', 'disc.cdi'), 'rb').read(), b'dcload')
             self.assertFalse(os.path.exists(os.path.join(out, '01', 'README.txt')))
 
+    def test_menu_already_in_outdir_01_is_kept(self):
+        """--menu OUT/01 --force deleted OUT/01 (the user's menu) and then failed to copy it"""
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, 'card')
+            os.makedirs(os.path.join(out, '01'))
+            open(os.path.join(out, '01', 'disc.gdi'), 'w').write('menu')
+            rc, _ = run([out, '--small', '--force', '--menu', os.path.join(out, '01')])
+            self.assertEqual(rc, 0)
+            self.assertEqual(open(os.path.join(out, '01', 'disc.gdi')).read(), 'menu')
+            rc, _ = run([out, '--small', '--force', '--menu', out])
+            self.assertNotEqual(rc, 0)
+            self.assertEqual(open(os.path.join(out, '01', 'disc.gdi')).read(), 'menu')
+
 
 class VariantTests(unittest.TestCase):
     """--set variants: 08 / 09 (GDI) and 10 (CDI with a Mode 1 data track, R137 g)."""
