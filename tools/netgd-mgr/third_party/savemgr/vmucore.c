@@ -446,7 +446,9 @@ int vms_parse_header(const uint8_t *file, size_t len, size_t offset, vms_header_
 }
 
 int vms_crc_range_valid(const vms_header_t *h, size_t len) {
-    return h->valid && h->data_offset + h->data_size <= len;
+    /* data_offset + data_size は 32 ビットの size_t (Dreamcast) で桁あふれする (大きな data_size で範囲内に見え、
+       vms_calc_crc が 4 GB 近く読みにいく): 足さずに比べる */
+    return h->valid && h->data_offset <= len && h->data_size <= len - h->data_offset;
 }
 
 /* CRC16 (CCITT、初期値 0、ヘッダの CRC 欄を 0 として計算。KOS の vmu_pkg_crc と同じ)。範囲は呼ぶ側で確かめておく */

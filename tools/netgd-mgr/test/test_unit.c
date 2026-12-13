@@ -1069,6 +1069,29 @@ static void t_routes(const char *img)
 }
 
 /* VMU dates written by homebrew (HW R219: "19fe" years): the vendored savemgr decoder repairs them */
+/* a GAME save's VMS header with a crafted data size (vmucore.c vms_crc_range_valid): data_offset + data_size wrapped in
+   the Dreamcast's 32-bit size_t, looked in range, and vms_calc_crc read ~4 GB.  The host's size_t is 64-bit, so the wrap
+   is made with a data_offset near SIZE_MAX (the same arithmetic one size up); the parsed case checks the 32-bit size */
+static void t_vms_range(void)
+{
+    static uint8_t f[2048];
+    vms_header_t h;
+    memset(f, 0, sizeof f);
+    f[512 + 0x40] = 1;                                           /* one icon, no eyecatch: data at 512 + 128 + 512 */
+    f[512 + 0x48] = 0x80; f[512 + 0x49] = 0xFB; f[512 + 0x4A] = 0xFF; f[512 + 0x4B] = 0xFF;    /* 0xFFFFFB80 = 2^32 - 1152 */
+    CHECK(vms_parse_header(f, sizeof f, 512, &h) && h.valid && h.data_offset == 1152 && h.data_size == 0xFFFFFB80u);
+    CHECK((uint32_t)(h.data_offset + h.data_size) == 0);        /* what the old sum was on the Dreamcast */
+    CHECK(!vms_crc_range_valid(&h, sizeof f));
+    h.data_offset = SIZE_MAX - 1000u;                            /* the same wrap with this host's size_t */
+    h.data_size = 1100u;
+    CHECK(!vms_crc_range_valid(&h, sizeof f));
+    CHECK(vms_parse_header(f, sizeof f, 512, &h));
+    h.data_size = sizeof f - 1152;                               /* exactly to the end: in range */
+    CHECK(vms_crc_range_valid(&h, sizeof f));
+    h.data_size++;
+    CHECK(!vms_crc_range_valid(&h, sizeof f));
+}
+
 static void t_vmu_date(void)
 {
     static const uint8_t kos98[8] = { 0x19, 0xFE, 0x11, 0x27, 0x12, 0x34, 0x56, 0x04 }, kos26[8] = { 0x1A, 0x26, 0x12, 0x04, 0, 0, 0, 0 },
@@ -1389,6 +1412,7 @@ int main(int argc, char **argv)
     t_json();
     t_head();
     t_vmu_date();
+    t_vms_range();
     mgr_core_init();
     t_access();
     t_back_decide();
