@@ -227,15 +227,18 @@ int mgr_parse_head(char *head, mgr_req_t *rq)
             *colon = 0;
             v = colon + 1;
             if (kl == 14 && ieq_n(line, "content-length", 14)) {
-                char s[24];
+                /* the whole value (a copy into a small buffer cut "000...0005" to 0: the body then read as the next
+                   request); a second Content-Length must say the same (RFC 9110 8.6) */
+                const char *c = v;
                 uint64_t x = 0;
-                hdr_val(v, s, sizeof s);
-                if (!s[0]) return 400;
-                for (char *c = s; *c; c++) {
-                    if (*c < '0' || *c > '9') return 400;
+                int nd = 0;
+                while (*c == ' ' || *c == '\t') c++;
+                for (; *c >= '0' && *c <= '9'; c++, nd++) {
                     x = x * 10 + (uint64_t)(*c - '0');
                     if (x > 0xFFFFFFFFull) return 413;
                 }
+                while (*c == ' ' || *c == '\t' || *c == '\r') c++;
+                if (!nd || *c || (rq->has_len && rq->clen != x)) return 400;
                 rq->has_len = 1;
                 rq->clen = x;
             } else if (kl == 17 && ieq_n(line, "transfer-encoding", 17)) {
