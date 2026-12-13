@@ -426,6 +426,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--ua")) { sim_ua_mode = 1; sim_ua_pending = 1; }
         else if (!strcmp(argv[i], "--failend2")) sim_fail_end2 = 1;
         else if (!strcmp(argv[i], "--sdw-refuse")) sim_sdw_refuse = 1;
+        else if (!strcmp(argv[i], "--ioerr")) sim_ioerr_from = atoll(argv[++i]);     /* write command dropped silently */
     }
     if (sim_open(argv[2], sectors)) { printf("cannot open image\n"); return 2; }
     sim_protect_lba = 2048;
@@ -435,14 +436,14 @@ int main(int argc, char **argv)
     rc = ng_pc_run(argv[5], NULL);
     printf("SIM rc=%d writes=%llu cmds=%llu violations=%llu unsess=%d fnvbad=%u retries=%u unverified=%u begin=%d end=%d "
            "endmode=%d endname=%s dead=%d rdmis=%u ua=%d defmounts=%d namedmounts=%d polls=%d rcmds=%llu rsecs=%llu "
-           "arm=%d disarm=%d verify=%d vbytes=%u dev1off=%d armed=%d\n",
+           "arm=%d disarm=%d verify=%d vbytes=%u dev1off=%d armed=%d ioerr=%u\n",
            rc, (unsigned long long)sim_sector_writes, (unsigned long long)sim_cmd_writes,
            (unsigned long long)sim_violations, sim_unsessioned_writes, (unsigned)ngblk_stats.fnv_mismatches,
            (unsigned)ngblk_stats.io_retries, (unsigned)ngblk_stats.unverified, sim_begin_calls, sim_end_calls,
            sim_end_mode, sim_end_name, sim_dead, (unsigned)ngblk_stats.read_mismatches, sim_ua_served,
            sim_default_mounts, sim_named_mounts, sim_polls, (unsigned long long)sim_cmd_reads,
            (unsigned long long)sim_sector_reads, sim_arm_calls, sim_disarm_calls, sim_verify_calls,
-           (unsigned)sim_verify_bytes, sim_dev1_refused, sim_session);
+           (unsigned)sim_verify_bytes, sim_dev1_refused, sim_session, (unsigned)sim_io_err);
     sim_close();
     return rc;
 }

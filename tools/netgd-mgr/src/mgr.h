@@ -231,6 +231,13 @@ void mgr_session_lost(const char *reason);      /* g_sd held */
    1 = armed, 0 = not (the session is now lost).  Before anything touches device 1: KOS g1ata has no timeouts. */
 int mgr_session_alive(void);
 int mgr_session_refused_base(uint32_t *base);   /* INFO's refused count now (0 ok) */
+/* INFO now (not rate-limited): 0 = still armed, and no refused write and no card error (io_err) since the ARM; else the
+   session is lost ("card_error", "refused", ...) or not armed.  Before a write is reported as done. */
+int mgr_session_check(void);
+/* mgr_session_check for a request handler: -1 = the error answer is in rs (500 card_error, or 409 rearm_needed /
+   session_ended with the reason) */
+int mgr_session_confirm(mgr_resp_t *rs);
+int mgr_session_card_error(void);               /* 1: the session was lost because of a card error (io_err) */
 int mgr_session_fw_json(jw_t *j);               /* "firmware" object */
 void mgr_g1_boot_check(void);                   /* main thread, before any other thread: lift the G1 bus protection */
 void api_debug(mgr_req_t *rq, mgr_resp_t *rs);  /* GET /api/debug: the G1 bus and the last ATAPI transactions */

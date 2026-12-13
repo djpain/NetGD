@@ -97,6 +97,8 @@ static const ui_tr_t TR[] = {
     { "The file read back differs (CRC *, not *).", "読み直したファイルが違います（CRC * で、* ではありません）。" },
     { "Rename failed (FatFs *).", "名前を変えられませんでした（FatFs *）。" },
     { "* is not there after the rename.", "名前を変えた後に * がありません。" },
+    { "SD card write error: the backup may not be on the card.", "SD カードに書き込めませんでした。バックアップはカードにないかもしれません。" },
+    { "The SD session was lost: the backup may not be on the card.", "SD のセッションが切れました。バックアップはカードにないかもしれません。" },
     { "No SD write session: *", "SD の書き込みセッションがありません：*" },
     { "The SD card could not be opened (*): *", "SD カードを開けませんでした（*）：*" },
     { "* is not a 131072-byte VMU image (or cannot be read): it is not restored.", "* は 131072 バイトの VMU イメージではない（または読めない）ので、復元しません。" },

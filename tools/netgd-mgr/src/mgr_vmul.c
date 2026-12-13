@@ -629,6 +629,11 @@ static int vl_write(const char *name, const uint8_t *img, char *why, size_t wn)
         snprintf(why, wn, "%s is not there after the rename", name);
         return -1;
     }
+    if (mgr_session_check() != 0) {             /* INFO now: NetGD saw no card error behind the writes */
+        snprintf(why, wn, mgr_session_card_error() ? "SD card write error: the backup may not be on the card"
+                                                   : "The SD session was lost: the backup may not be on the card");
+        return -1;
+    }
     sd_cache();
     vl_busy(V.busy, V.lines[0], 1000);
     mgr_log("vmu local: %s written (CRC %08X, %s)", norm, (unsigned)want, by_fw ? "VERIFY" : "read back");

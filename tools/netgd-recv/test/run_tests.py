@@ -751,6 +751,28 @@ class TestSdw(Base):
             self.assertEqual(list(fc.visible_images()), [], "a corrupt image must not become visible")
         self.assertTrue(os.path.exists(img0))
 
+    def test_a_card_error_the_host_does_not_see_fails_the_run(self):
+        # b4 fails a write the card refused with ERR|ABRT and counts INFO's io_err; KOS g1ata's PIO write did not look at
+        # ERR.  The fake drops the write and answers success: the commit's last writes (CKP, extension, CKP removal) and
+        # the session end's flush are past the firmware's VERIFY, only io_err can tell
+        gdi = self.make_gdi("s", sizes=(100 * 2352, 20 * 2352, 30 * 2048))
+        self.prepare(gdi, "j", "IOERR")
+        img = self.mkimage("ok.img")
+        run = self.run_app(img, "j", "--caps", SDW_CAPS)
+        self.assertEqual(run.rc, 0, run.text)
+        last = run.n("cmds")
+        for k in (last, last - 1, last - 2, last - 3):
+            with self.subTest(k=k):
+                img = self.mkimage("c%d.img" % k)
+                self.set_mode("j", "new")
+                run = self.run_app(img, "j", "--caps", SDW_CAPS, "--ioerr", str(k))
+                self.assertEqual(run.n("ioerr"), 1, run.text)
+                self.assertEqual(run.rc, 1, run.text)
+                self.assertIn("code=EIO", run.text)
+                self.assertTrue(run.has("NGD:END ok=0"), run.text)
+                self.assertFalse(run.has("NGD:FINISH ok"), run.text)
+                self.assertEqual((run.n("arm"), run.n("disarm"), run.n("armed")), (1, 1, 0))
+
     def test_cancel_and_resume_under_arm(self):
         img = self.mkimage()
         gdi = self.make_gdi("s", sizes=(200 * 2352, 50 * 2352, 60 * 2048))

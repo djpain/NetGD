@@ -221,6 +221,10 @@ void mgr_host_route(mgr_req_t *rq, mgr_resp_t *rs, int *handled)
         /* power cut: after this many MORE sector writes every card I/O fails (the test then kills the server, as a
            power loss would: what FatFs held in RAM is lost); -1 = never */
         if (rq_query(rq, "cut_after", v, sizeof v) > 0) sim_cut_after = atoi(v) < 0 ? -1 : (int64_t)sim_sector_writes + atoi(v);
+        /* a card error the host is not told about (INFO's io_err only): the ioerr-th next write command and the
+           ioerr_n - 1 after it are dropped; ioerr=0 switches it off */
+        if (rq_query(rq, "ioerr_n", v, sizeof v) > 0) sim_ioerr_n = atoi(v);
+        if (rq_query(rq, "ioerr", v, sizeof v) > 0) sim_ioerr_from = atoi(v) <= 0 ? -1 : (int64_t)sim_cmd_writes + atoi(v);
         j = rs_json(rs, 200);
         jw_int(j, "fw_dead", sim_fw_dead);
         jw_int(j, "recover_calls", sim_recover_calls);
@@ -238,6 +242,7 @@ void mgr_host_route(mgr_req_t *rq, mgr_resp_t *rs, int *handled)
         jw_int(j, "put_direct", (int)mgr_put_direct_uploads);
         jw_int(j, "put_fil", (int)mgr_put_fil_uploads);
         jw_u64(j, "violations", sim_violations);
+        jw_u64(j, "io_err", sim_io_err);
         jw_int(j, "dev1_refused", sim_dev1_refused);
         jw_int(j, "dead", sim_dead);
     } else if (!strcmp(rq->seg[2], "shot")) {

@@ -111,6 +111,9 @@ int ngdev_read(uint32_t lba, uint32_t n, void *buf)
 
 int sim_wtrace;                     /* print "DEVW lba=<lba> n=<n>" for every write command (netgd-menu tests) */
 int sim_wrefuse;                    /* every write command fails (the device refuses it; reads still work) */
+int64_t sim_ioerr_from = -1;
+int sim_ioerr_n = 1;
+uint32_t sim_io_err;
 
 int ngdev_write(uint32_t lba, uint32_t n, const void *buf)
 {
@@ -129,6 +132,12 @@ int ngdev_write(uint32_t lba, uint32_t n, const void *buf)
         return -1;
     }
     sim_cmd_writes++;
+    if (sim_ioerr_from > 0 && (int64_t)sim_cmd_writes >= sim_ioerr_from &&
+        (int64_t)sim_cmd_writes < sim_ioerr_from + sim_ioerr_n) {
+        sim_io_err++;                                               /* the card failed it; the host is not told */
+        if (sim_wtrace) printf("IOERR lba=%u n=%u (dropped, io_err)\n", (unsigned)lba, (unsigned)n);
+        return 0;
+    }
     memcpy(tmp, buf, (size_t)n * 512);
     if (sim_flip_cmd > 0 && (int64_t)sim_cmd_writes == sim_flip_cmd) tmp[(size_t)n * 512 / 2] ^= 0x10;   /* G1 bit flip */
     sim_last_lba = lba;

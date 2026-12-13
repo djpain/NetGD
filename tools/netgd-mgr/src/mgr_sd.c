@@ -120,6 +120,8 @@ int sd_kind(const char *norm, FILINFO *fno)
 void sd_io_error(mgr_resp_t *rs, const char *msg, int fr)
 {
     char m[128];
+    /* a write NetGD failed (io_err) shows up later as a FatFs error: say what it was (card_error) and lose the session */
+    if (mgr_session_confirm(rs)) return;
     snprintf(m, sizeof m, "%s (FatFs %d)", msg, fr);
     rs_err(rs, 500, "io_error", m);
 }
@@ -667,6 +669,7 @@ static void up_finish(mgr_req_t *rq, mgr_resp_t *rs)
     r = f_rename(up.tmp, up.fat);
     if (r != FR_OK) { sd_io_error(rs, "rename of ~NGTMP.$$$ failed", r); up.active = 0; return; }
     up.active = 0;
+    if (mgr_session_confirm(rs)) return;        /* INFO now: no card error behind "complete" */
     sd_cache();
     j = rs_json(rs, existed ? 200 : 201);
     jw_str(j, "path", up.path);
@@ -792,6 +795,7 @@ void api_sd_mkdir(mgr_req_t *rq, mgr_resp_t *rs)
     if (r == FR_NO_PATH) { jw_str(rs_err(rs, 409, "not_a_dir", "a parent is a file"), "path", norm); goto out; }
     if (r != FR_OK) { sd_io_error(rs, "mkdir failed", r); goto out; }
     mgr_session_note_write();
+    if (mgr_session_confirm(rs)) goto out;
     sd_cache();
     jw_str(rs_json(rs, 201), "path", norm);
 out:
@@ -873,6 +877,7 @@ void api_sd_selftag(mgr_req_t *rq, mgr_resp_t *rs)
         r = f_unlink(tagp);
         if (r != FR_OK) { sd_io_error(rs, "cannot remove the tag", r); goto out; }
         mgr_session_note_write();
+        if (mgr_session_confirm(rs)) goto out;  /* the guard keeps the folder: the tag may still be on the card */
         lock_st();
         mgr_guard_remove_self(norm);
         unlock_st();
@@ -919,6 +924,7 @@ void api_sd_selftag(mgr_req_t *rq, mgr_resp_t *rs)
     if (r == FR_OK) r = f_close(&fp);
     if (r != FR_OK) { sd_io_error(rs, "cannot create the tag", r); goto out; }
     mgr_session_note_write();
+    if (mgr_session_confirm(rs)) goto out;
     if (g_mgr.mode == MODE_STANDALONE) {        /* G5 from now on (under dcload nothing runs from the card) */
         lock_st();
         mgr_guard_add_self(norm);
@@ -981,6 +987,7 @@ void api_sd_rename(mgr_req_t *rq, mgr_resp_t *rs)
     r = f_rename(ff, ft);
     if (r != FR_OK) { sd_io_error(rs, "rename failed", r); goto out; }
     mgr_session_note_write();
+    if (mgr_session_confirm(rs)) goto out;
     j = rs_json(rs, 200);
     jw_str(j, "from", from);
     jw_str(j, "to", to);
@@ -1115,6 +1122,7 @@ void api_sd_file_delete(mgr_req_t *rq, mgr_resp_t *rs)
         mgr_sd_volume_changed();
         if (rc) { sd_io_error(rs, "recursive delete stopped", 0); goto out; }
     }
+    if (mgr_session_confirm(rs)) goto out;
     sd_cache();
     j = rs_json(rs, 200);
     jw_str(j, "path", norm);

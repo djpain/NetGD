@@ -114,6 +114,7 @@
 | `bad_manifest` | 422 | マニフェストが読めない・規則違反 | |
 | `if_match_required` | 428 | | |
 | `io_error` | 500 | SD・VMU の読み書きの失敗 | |
+| `card_error` | 500 | NetGD が SD カードへの書き込みの失敗を数えた（INFO の `io_err` が ARM のときより増えた。KOS g1ata の PIO 書き込みは ERR を見ないので、書き込みが成功に見えていた）。SD を変える要求は成功を答える前に INFO を見る（間引きなし）。セッションは `lost`（`card_error`）になり、`POST /api/session/end` も ARM からの間に増えていればこれを答える（終了はする） | `reason` |
 | `internal` | 500 | | |
 | `no_sdw` | 503 | NetGD でない・答えない（`52 00` の関門、§5.2）／ファームが SD 書き込みセッション（VERSION の bit 5 `FW_CAP_SDW`）を持たない。`message` が理由 | `fw`、`gdemu`、`bus`、`step` |
 | `leaving` | 503 | 「戻る」（DC Toolbox のメニューへ）の途中。以後の要求は全部これ | |

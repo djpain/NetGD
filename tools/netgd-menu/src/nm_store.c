@@ -181,11 +181,24 @@ static int ours_or_zero(const uint8_t *f)
     return 1;
 }
 
-/* the firmware's SD session is still armed (KOS g1ata has no time limits: never touch device 1 after it ended) */
-static int still_armed(void)
+/* the firmware's SD session is still armed (KOS g1ata has no time limits: never touch device 1 after it ended).
+   *io_err: INFO's count of the card errors of the session (b4 fails a write the card refused; KOS g1ata's PIO write did
+   not look at ERR), compared again after the save */
+static int still_armed(uint32_t *io_err)
 {
     ng_sdwinfo_t in;
-    return fw_sdw_info(&in) == 0 && (in.flags & FW_SDW_INFO_ARMED);
+    if (fw_sdw_info(&in) != 0 || !(in.flags & FW_SDW_INFO_ARMED)) return 0;
+    *io_err = in.io_err;
+    return 1;
+}
+
+/* after the save's writes: armed still and no new card error (the directory change of the first save is not covered
+   by the read-back, which may come from the cache) */
+static const char *card_error(uint32_t io_err0)
+{
+    ng_sdwinfo_t in;
+    if (fw_sdw_info(&in) != 0 || !(in.flags & FW_SDW_INFO_ARMED)) return "session lost after the write";
+    return in.io_err != io_err0 ? "card write error" : NULL;
 }
 
 void nm_store_load(nm_store_t *st, int can_write, int keep_cur)
@@ -252,7 +265,7 @@ static int verify(nm_store_t *st, uint32_t lba, const uint8_t *buf, uint32_t n)
 int nm_store_save(nm_store_t *st)
 {
     uint8_t *slot = g_file;
-    uint32_t seq = st->slot >= 0 ? st->seq + 1 : 1;
+    uint32_t seq = st->slot >= 0 ? st->seq + 1 : 1, io0 = 0;
     if (st->mode != NM_STORE_READY && st->mode != NM_STORE_NEW) return 1;
     if (nm_settings_encode(&st->cur, seq, slot) != 0) { fail(st, "settings too large"); return -1; }
     if (st->have_saved && st->saved_len == get32(slot + 12) && !memcmp(st->saved, slot + NM_SET_HDR, st->saved_len))
@@ -264,7 +277,7 @@ int nm_store_save(nm_store_t *st)
         nm_settings_encode(&d, seq, ds);
         if (!memcmp(ds, slot, NM_SET_SLOT)) return 0;
     }
-    if (!still_armed()) { snprintf(st->why, sizeof st->why, "session not armed"); return 1; }   /* this save only */
+    if (!still_armed(&io0)) { snprintf(st->why, sizeof st->why, "session not armed"); return 1; }   /* this save only */
     if (st->mode == NM_STORE_READY) {
         int target = st->slot == 0 ? 1 : 0;     /* the older slot (or the invalid one) */
         uint32_t lba = st->lba + (uint32_t)target * (NM_SET_SLOT / 512), l2 = 0, sz = 0;
@@ -295,6 +308,10 @@ int nm_store_save(nm_store_t *st)
         st->mode = NM_STORE_READY;
         st->lba = lba;
         st->slot = 0;
+    }
+    {
+        const char *ce = card_error(io0);
+        if (ce) { fail(st, ce); return -1; }
     }
     st->seq = seq;
     remember_saved(st, slot);

@@ -51,7 +51,25 @@ static int g_sdw, g_sdw_ran;
    VERIFY count as traffic) before it ends the session by itself */
 #define NG_SDW_TIMEOUT_S 300
 static uint32_t g_sdw_refused;          /* INFO's refused writes when the current put started */
+/* INFO's io_err at the ARM.  b4 fails a write the card refused (or that the host stalled > 2 s) with ERR|ABRT and counts
+   it here; KOS g1ata's PIO write never looked at ERR (dev_kos.c now does).  Any increase fails what is being done:
+   the put (before DONE), a delete, and the session end (FINISH) */
+static uint32_t g_sdw_io0;
 int ng_session_sdw(void) { return g_sdw_ran; }
+
+/* g_sdw: INFO now; NG_E_IO (one NGD:ERROR under tag) when io_err grew since the ARM, NG_E_FW when INFO does not answer */
+static ng_err_t sdw_card_check(const ng_sink_t *sk, const char *tag)
+{
+    ng_sdwinfo_t in;
+    char why[96];
+    if (!g_sdw || !g_session) return NG_OK;
+    if (fw_sdw_info(&in) != 0) { ng_emit_error(sk, tag, NG_E_FW, 0, 0, "NetGD INFO does not answer"); return NG_E_FW; }
+    if (in.io_err == g_sdw_io0) return NG_OK;
+    snprintf(why, sizeof why, "NetGD reported %u SD card write error(s): writes did not reach the card",
+             (unsigned)(in.io_err - g_sdw_io0));
+    ng_emit_error(sk, tag, NG_E_IO, 0, 0, why);
+    return NG_E_IO;
+}
 
 const ng_fwinfo_t *ng_session_fw(void) { return &g_fw; }
 
@@ -190,6 +208,7 @@ ng_err_t ng_session_open(const ng_sink_t *sk)
         }
         g_session = 1;
         g_sdw_ran = 1;
+        g_sdw_io0 = in.io_err;
         ng_emitf(sk, 0, "NGD:SDW arm cap=%u part=%u vol_end=%u runs=%u", (unsigned)in.cap, (unsigned)in.part_lba,
                  (unsigned)in.vol_end, (unsigned)in.runs);
         /* KOS g1ata waits for ever on a device that does not answer: look first */
@@ -260,21 +279,25 @@ ng_err_t ng_session_close(const ng_sink_t *sk, int mode, const char *folder, int
     ngfs_unmount();
     if (g_sdw) {
         ng_sdwinfo_t in;
-        if (fw_sdw_info(&in) == 0)
+        int card = 0;
+        if (fw_sdw_info(&in) == 0) {
             ng_emitf(sk, 0, "NGD:SDW end wr_cmds=%u wr_sectors=%u rd_sectors=%u refused=%u first_refused=%u io_err=%u",
                      (unsigned)in.wr_cmds, (unsigned)in.wr_sectors, (unsigned)in.rd_sectors, (unsigned)in.refused,
                      (unsigned)in.first_refused, (unsigned)in.io_err);
+            card = in.io_err != g_sdw_io0;      /* the unmount's flush among them: never "ok" then */
+        }
         rc = fw_sdw_disarm();
         g_session = 0;
         if (!quiet) {
             if (rc != 0) ng_emitf(sk, 0, "NGD:FINISH fail code=EFW");
+            else if (card) ng_emitf(sk, 0, "NGD:FINISH fail code=EIO msg=\"NetGD reported SD card write errors\"");
             else {
                 if (mode == 2) ng_emitf(sk, 0, "NGD:NOTE finish mount: NetGD b4 cannot mount by name; reset the Dreamcast");
                 ng_emitf(sk, 0, "NGD:FINISH ok");
             }
         }
         ng_emitf(sk, 0, "NGD:RESET msg=\"reset the Dreamcast now: NetGD reads the card again\"");
-        return rc == 0 ? NG_OK : NG_E_FW;
+        return rc != 0 ? NG_E_FW : card ? NG_E_IO : NG_OK;
     }
     rc = fw_session_end(&g_fw, fwmode, mounted);
     g_session = 0;
@@ -690,6 +713,13 @@ static ng_err_t put_body(const ng_sink_t *sk, const char *tag, const ng_manifest
         /* KOS g1ata reports no PIO write error: a write NetGD refused (allow list) shows in INFO only */
         ng_sdwinfo_t in;
         if (fw_sdw_info(&in) != 0) { ng_emit_error(sk, tag, NG_E_FW, 0, 0, "NetGD INFO does not answer"); return NG_E_FW; }
+        if (in.io_err != g_sdw_io0) {
+            char why[96];
+            snprintf(why, sizeof why, "NetGD reported %u SD card write error(s): writes did not reach the card",
+                     (unsigned)(in.io_err - g_sdw_io0));
+            ng_emit_error(sk, tag, NG_E_IO, 0, 0, why);
+            return NG_E_IO;
+        }
         if (in.refused != g_sdw_refused) {
             char why[96];
             snprintf(why, sizeof why, "NetGD refused %u write(s) to protected sectors (first lba %u)",
@@ -717,6 +747,9 @@ static ng_err_t put_body(const ng_sink_t *sk, const char *tag, const ng_manifest
     if (ng_phase_hook) ng_phase_hook("committed");
     e = ngfs_ckp_delete(dir);
     if (e) { ng_emit_error(sk, tag, e, 0, 0, "cannot remove NETGD.CKP"); return e; }
+    if (g_sdw) ngdev_flush();
+    e = sdw_card_check(sk, tag);                /* the commit's own writes: before DONE ok */
+    if (e) return e;
     g_tm.commit = us(sk) - t_commit;
     ng_emitf(sk, 0, "NGD:DONE %s ok", tag);
     return NG_OK;
@@ -822,6 +855,8 @@ ng_err_t ng_delete(const ng_sink_t *sk, const char *folder)
     }
     e = ngfs_delete_image(dir, 1);
     if (e) { ng_emit_error(sk, "delete", e, 0, 0, "delete failed"); return e; }
+    e = sdw_card_check(sk, "delete");
+    if (e) return e;
     ng_emitf(sk, 0, "NGD:DELETE \"%s\" ok", folder);
     return NG_OK;
 }

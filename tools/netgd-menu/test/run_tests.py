@@ -3668,6 +3668,23 @@ class TestSettings(UiBase):
         run = self.launch(img, 0, caps=("--stock",))
         self.assertEqual(run.n("cmd_writes"), 0)
 
+    def test_a_card_error_the_host_does_not_see_is_a_failed_save(self):
+        # b4 counts a write the card refused in INFO's io_err (KOS g1ata's PIO write did not look at ERR): the fake drops
+        # the write and answers success.  Whichever write of the first save is dropped, the save fails (some, such as the
+        # FAT copies or FSInfo, are covered by no read-back or VERIFY at all)
+        img = self.lib()
+        run = self.launch(img, 1)
+        n = len([l for l in run.text.splitlines() if l.startswith("DEVW ")])
+        self.assertEqual(self.store(run)["fails"], "0", run.text)
+        for k in range(1, n + 1):
+            with self.subTest(k=k):
+                img = self.lib(name="ioerr%d.img" % k)
+                run = self.launch(img, 1, "--ioerr", str(k))
+                self.assertEqual(run.handoff, ["bios"], run.text)               # the launch goes on
+                self.assertIn("IOERR ", run.text)
+                st = self.store(run)
+                self.assertEqual((st["mode"], st["fails"]), ("4", "1"), run.text)
+
     def test_write_refused_still_launches(self):
         img = self.lib()
         run = self.launch(img, 1, "--wrefuse")                                  # creation refused

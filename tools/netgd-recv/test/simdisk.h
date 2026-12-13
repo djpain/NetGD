@@ -31,6 +31,12 @@ extern int sim_dev1_refused;        /* R215: device-1 I/O while NetGD b4 was not
 extern int sim_dev1_silent;         /* ngdev_probe_slave fails even while armed */
 extern int sim_wtrace;              /* print DEVW for every write command */
 extern int sim_wrefuse;             /* every write command fails */
+/* a card error the host does not see (NetGD b4 posts ERR|ABRT and counts INFO's io_err; KOS g1ata's PIO write used to
+   ignore it): from write command sim_ioerr_from (1-based, counted in sim_cmd_writes; <0 = never) on, sim_ioerr_n commands
+   are dropped (nothing reaches the image), sim_io_err counts them, and ngdev_write still answers 0 */
+extern int64_t sim_ioerr_from;
+extern int sim_ioerr_n;
+extern uint32_t sim_io_err;
 
 /* firmware (fwctl_sim.c) */
 extern uint8_t sim_caps;            /* VERSION feature byte; default 7 */

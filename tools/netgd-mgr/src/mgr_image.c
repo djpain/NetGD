@@ -231,7 +231,14 @@ static int src_cb(void *ctx, int i, const char *s)
 
 static void begin_fail(mgr_resp_t *rs, int e, const char *msg)
 {
+    if (mgr_session_confirm(rs)) return;        /* a card error (INFO's io_err) behind the failure: card_error */
     rs_err(rs, err_status(e), err_code(e), msg);
+}
+
+/* a job's write failure: "card_error" when NetGD counted a card error (the session is lost then), else "io_error" */
+static const char *io_code(void)
+{
+    return mgr_session_check() != 0 && mgr_session_card_error() ? "card_error" : "io_error";
 }
 
 static void image_cancel(mgr_job_t *jb)
@@ -456,6 +463,11 @@ void api_image_begin(mgr_req_t *rq, mgr_resp_t *rs)
     im.fragmented = (im.ck.flags & CKP_FL_FRAG) != 0;
     im.contig = !im.fragmented;
     im.next = im.ck.files_done;
+    /* the folder, NETGD.MF, NETGD.CKP and the allocation reached the card (INFO now, not rate-limited) */
+    if (mgr_session_confirm(rs)) {
+        fail("stopped", mgr_session_card_error() ? "card_error" : "rearm_needed", "SD card error or session lost while preparing the image");
+        goto out;
+    }
     mgr_session_refused_base(&im.refused_base);
     mgr_guard_set_busy_folder(im.folder);
     progress();
@@ -534,7 +546,7 @@ void api_image_data(mgr_req_t *rq, mgr_resp_t *rs)
     }
     if (e) {
         sd_io_error(rs, "write to the card failed", e);
-        fail("stopped", "io_error", "write to the card failed");
+        fail("stopped", io_code(), "write to the card failed");
         goto out;
     }
     lock_st();
@@ -586,7 +598,7 @@ static int pull_run(mgr_job_t *jb)
             fail("stopped", "file_crc_mismatch", "a /pc/ file's CRC does not match the manifest");
             goto out;
         }
-        if (e) { fail("stopped", "io_error", "write to the card failed"); goto out; }
+        if (e) { fail("stopped", io_code(), "write to the card failed"); goto out; }
     }
     if (!strcmp(jb->state, "pulling")) set_state(im.next >= im.m.nfiles ? "written" : "transfer");
 out:
@@ -652,18 +664,24 @@ static int commit_run(mgr_job_t *jb)
     }
     /* commit (bba-sd-write.md 5.2 step 5) */
     im.ck.state = CKP_COMPLETE; im.ck.files_done = (uint16_t)im.m.nfiles; im.ck.offset = 0; im.ck.crc = 0;
-    if ((e = ngfs_ckp_write(&im.ck)) != NG_OK) { fail("failed", "io_error", "checkpoint write failed"); goto out; }
+    if ((e = ngfs_ckp_write(&im.ck)) != NG_OK) { fail("failed", io_code(), "checkpoint write failed"); goto out; }
     snprintf(path, sizeof path, "%s/%s", im.dir, im.ngp);
     {
         FILINFO fno;
         if (f_stat(path, &fno) == FR_OK) {
             e = ngfs_commit_ext(path, "NGP", ng_manifest_ext(&im.m));
-            if (e) { fail("failed", "io_error", "commit (extension rewrite) failed"); goto out; }
+            if (e) { fail("failed", io_code(), "commit (extension rewrite) failed"); goto out; }
         }
     }
-    if ((e = ngfs_ckp_delete(im.dir)) != NG_OK) { fail("failed", "io_error", "cannot delete NETGD.CKP"); goto out; }
+    if ((e = ngfs_ckp_delete(im.dir)) != NG_OK) { fail("failed", io_code(), "cannot delete NETGD.CKP"); goto out; }
     ngdev_flush();
     mgr_session_note_write();
+    /* the commit's own writes (NETGD.CKP, the extension, the CKP's removal): INFO now, before "complete" */
+    if (mgr_session_check() != 0) {
+        if (mgr_session_card_error()) fail("failed", "card_error", "NetGD reported an SD card write error: the image may be incomplete; send it again");
+        else fail("stopped", "rearm_needed", "the SD session was lost before the commit was confirmed; resume with POST /api/sd/image");
+        goto out;
+    }
     snprintf(r, sizeof r, "{\"folder\":\"%s\",\"files\":%d,\"bytes\":%llu,\"verified\":%s}", im.folder, im.m.nfiles,
              (unsigned long long)im.m.total_bytes, im.verify ? "true" : "false");
     mgr_job_set_result(jb, r);

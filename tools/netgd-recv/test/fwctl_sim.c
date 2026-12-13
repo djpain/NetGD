@@ -144,6 +144,7 @@ static int sdw(const uint8_t *pkt, void *data, uint32_t alloc, uint32_t *got, ui
         le32(b + 24, (uint32_t)sim_sector_writes);
         le32(b + 28, (uint32_t)sim_sector_reads);
         le32(b + 32, (uint32_t)sim_violations);
+        le32(b + 40, sim_io_err);
         b[44] = (uint8_t)sim_arm_calls;
         return copy_out(b, sizeof b, data, alloc, got);
     }

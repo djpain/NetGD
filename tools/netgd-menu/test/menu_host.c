@@ -508,6 +508,7 @@ static int ui_cmd(int argc, char **argv)
         else if (!strcmp(argv[i], "--exec-refuse")) nm_host_exec_refuse = 1;
         else if (!strcmp(argv[i], "--cut") && i + 1 < argc) sim_cut_after = atoll(argv[++i]);    /* power cut after N sector writes */
         else if (!strcmp(argv[i], "--wrefuse")) sim_wrefuse = 1;                                 /* every write command fails */
+        else if (!strcmp(argv[i], "--ioerr") && i + 1 < argc) sim_ioerr_from = atoll(argv[++i]);  /* write N dropped, io_err */
     }
     if (!noimg && sim_open(img, sectors)) { printf("cannot open image\n"); return 2; }
     sim_trace = 1;

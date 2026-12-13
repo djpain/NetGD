@@ -87,6 +87,8 @@ class VmulBase(unittest.TestCase):
     def tearDown(self):
         for c in self.cards:
             c.stop()
+            if getattr(c, "damaged", False):        # writes were dropped on purpose (a card error)
+                continue
             fc = fatcheck.Fat32(c.img)
             self.assertEqual(fc.errors, [], "FAT check after %s" % self.id())
             self.assertEqual(fc.fat_mismatch(), 0, "FAT copies differ after %s" % self.id())
@@ -231,6 +233,37 @@ class VmulTest(VmulBase):
             st, data = self.sd_file(s, DIR + "/" + n)
             self.assertEqual((st, data == img), (200, True), n)
         self.assertEqual(self.sd_names(s), ["A1_00001.BIN", "A1_00002.BIN"])
+
+    def test_01b_card_error_is_not_saved(self):
+        # NetGD counts a write the card refused in INFO's io_err; the fake drops it and answers success (as KOS g1ata's PIO
+        # write did).  Whichever write of a backup is dropped, the screen must not say "Saved"
+        c = self.card()
+        c.damaged = True
+        s = c.start()
+        self.vmu_files(s, "a1", ["SAVE1"])
+        self.open_list(s)
+        self.backup(s)                              # makes /NETGD/VMU: the next backups write the same way
+        self.key(s, "A")
+        w0 = s.req("GET", "/api/test/sim")[1]["cmd_writes"]
+        b = self.backup(s, 0)
+        self.key(s, "A")
+        n = s.req("GET", "/api/test/sim")[1]["cmd_writes"] - w0
+        self.assertGreater(n, 0)
+        for k in range(1, n + 1):
+            with self.subTest(k=k):
+                s.req("POST", "/api/test/sim?ioerr=%d&ioerr_n=1" % k)
+                b = self.vl(s, "state")
+                while b["cursor"] != 0:
+                    b = self.key(s, "DOWN")
+                b = self.key(s, "A")
+                s.req("POST", "/api/test/sim?ioerr=0")
+                self.assertNotEqual(b["state"], "DONE", b)
+                self.assertFalse(any("Saved" in r for r in b["rows"]), b["rows"])
+                b = self.key(s, "A")
+                if b["state"] != "LIST":
+                    b = self.key(s, "B")
+                self.assertEqual(b["state"], "LIST", b)
+        self.close(s)
 
     def test_02_http_busy_while_open(self):
         c = self.card()

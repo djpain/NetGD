@@ -105,6 +105,8 @@ E = {
     "file_crc_mismatch": ("ファイル全体の CRC が合いません", "whole-file CRC mismatch"),
     "verify_mismatch": ("読み戻しの CRC が合いません", "read-back CRC mismatch"),
     "io_error": ("SD / VMU の読み書きに失敗しました", "SD / VMU I/O error"),
+    "card_error": ("SD カードへの書き込みが失敗しました（NetGD が報告。変更がカードにないかもしれません。カードを確かめ、`netgd arm` で始め直してください）",
+                   "an SD card write failed (reported by NetGD): the change may not be on the card; check the card, then `netgd arm`"),
     "no_sdw": ("SD 書き込みセッションを始められません（SD への書き込みには NetGD b4 以降の SDW 付きのファームが必要です）",
                "cannot start the SD write session (SD writes need NetGD b4 or later with SDW)"),
     "leaving": ("Dreamcast が DC Toolbox のメニューに戻るところです（netgd-mgr を起動し直してから、もう一度やり直してください）",

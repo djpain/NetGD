@@ -18,6 +18,11 @@ static uint32_t s_writes;
 static int s_reset_required;
 static char s_lost[16];
 static uint32_t s_refused_base;
+/* INFO's io_err at the ARM.  KOS g1ata's PIO write does not look at ERR: a card error (b4 posts ERR|ABRT, counts io_err)
+   or a write b4 gave up on (the host stalled > 2 s) used to be a success.  dev_kos.c now reads the status after every
+   write; this is the second check, the one the firmware keeps: any increase fails the session (card_error) */
+static uint32_t s_ioerr_base;
+static int s_card_error;                /* the last session end saw io_err / refused grow (api_session_end's answer) */
 static int s_have_fw = -1;              /* -1 not asked, 0 no NetGD, 1 ok */
 static ng_fwinfo_t s_fw;
 static int s_dev_inited;
@@ -418,6 +423,8 @@ int mgr_session_arm(mgr_resp_t *rs)
     for (int i = 1; i < nself && i < MGR_SELF_MAX; i++) mgr_guard_add_self(self[i]);
     if (nself > MGR_SELF_MAX) mgr_guard_self_overflow();
     s_refused_base = in.refused;
+    s_ioerr_base = in.io_err;
+    s_card_error = 0;
     s_armed_at = s_info_at = mgr_ms();
     s_info_left = MGR_ARM_TIMEOUT_S;
     unlock_st();
@@ -433,6 +440,11 @@ static void info_check(void)
     ng_sdwinfo_t in;
     if (fw_sdw_info(&in) != 0) mgr_session_lost("io");
     else if (!(in.flags & FW_SDW_INFO_ARMED)) mgr_session_lost(in.end == 2 ? "timeout" : "not_armed");
+    else if (in.io_err != s_ioerr_base) {
+        mgr_log("SD card error: INFO io_err %u -> %u (a write did not reach the card)", (unsigned)s_ioerr_base,
+                (unsigned)in.io_err);
+        mgr_session_lost("card_error");
+    }
     else if (in.refused != s_refused_base) mgr_session_lost("refused");
     else {
         lock_st();
@@ -447,6 +459,40 @@ int mgr_session_alive(void)
     if (s_state != SES_ARMED) return 0;
     if (mgr_ms() - s_info_at >= 1000u) info_check();
     return s_state == SES_ARMED;
+}
+
+int mgr_session_check(void)
+{
+    if (s_state == SES_ARMED) info_check();
+    return s_state == SES_ARMED ? 0 : -1;
+}
+
+int mgr_session_card_error(void)
+{
+    int r;
+    lock_st();
+    r = !strcmp(s_lost, "card_error");
+    unlock_st();
+    return r;
+}
+
+int mgr_session_confirm(mgr_resp_t *rs)
+{
+    char lost[16];
+    jw_t *j;
+    if (mgr_session_check() == 0) return 0;
+    lock_st();
+    snprintf(lost, sizeof lost, "%s", s_lost);
+    unlock_st();
+    if (!strcmp(lost, "card_error"))
+        j = rs_err(rs, 500, "card_error", "the SD card reported a write error: this change may not be on the card "
+                                          "(the session is lost; check the card, then POST /api/session/arm)");
+    else if (s_state == SES_LOST)
+        j = rs_err(rs, 409, "rearm_needed", "the SD session was lost before this change was confirmed; POST /api/session/arm");
+    else
+        j = rs_err(rs, 409, "session_ended", "the SD session has ended; POST /api/session/arm to start again");
+    jw_str(j, "reason", lost[0] ? lost : NULL);
+    return -1;
 }
 
 int mgr_session_ensure(mgr_resp_t *rs)
@@ -487,15 +533,24 @@ int mgr_session_end(mgr_resp_t *rs)
     if (s_state == SES_IDLE) return 0;
     mgr_sd_drop(s_state == SES_ARMED ? 1 : -1); /* the unfinished upload's ~NGTMP.$$$ */
     if (s_state == SES_ARMED) {
+        ng_sdwinfo_t in;
         ngfs_unmount();                         /* f_mount(NULL) + flush: device 1 still answers */
         mgr_sd_set_mounted(0);
+        /* the last writes (the flush above among them) before the DISARM: INFO not rate-limited */
+        if (fw_sdw_info(&in) == 0 && (in.io_err != s_ioerr_base || in.refused != s_refused_base)) {
+            s_card_error = 1;
+            mgr_log("session end: INFO io_err %u -> %u, refused %u -> %u: writes did not reach the card",
+                    (unsigned)s_ioerr_base, (unsigned)in.io_err, (unsigned)s_refused_base, (unsigned)in.refused);
+        }
     } else {
         forget_volume();
     }
+    if (s_state == SES_LOST && !strcmp(s_lost, "card_error")) s_card_error = 1;
     if (s_state == SES_ARMED || s_state == SES_LOST) fw_sdw_disarm();
     set_state(SES_ENDED, NULL);
     /* nothing written since the start: NetGD's view of the card is still right, no reset (and no red screen) */
-    if (s_reset_required) mgr_ui_note("SD session ended: reset the Dreamcast now");
+    if (s_card_error) mgr_ui_note("SD card write error: reset, check the card");
+    else if (s_reset_required) mgr_ui_note("SD session ended: reset the Dreamcast now");
     else mgr_ui_note("SD session closed (nothing written, no reset)");
     return 0;
 }
@@ -543,8 +598,18 @@ void api_session_end(mgr_req_t *rq, mgr_resp_t *rs)
     }
     lock_sd();
     mgr_image_lost();                           /* an image job waiting for data: stopped (NETGD.CKP resumes it) */
+    s_card_error = 0;
     mgr_session_end(rs);
     unlock_sd();
+    if (s_card_error) {
+        /* ended (DISARMed) all the same; the PC must not take the session's changes as written */
+        j = rs_err(rs, 500, "card_error", "the session has ended, but NetGD reported SD card write errors during it: "
+                                          "some changes may not be on the card");
+        mgr_session_json(j, "session");
+        jw_bool(j, "reset_required", s_reset_required);
+        if (exit_ && g_mgr.mode == MODE_DCLOAD) rs->exit_after = 1;
+        return;
+    }
     j = rs_json(rs, 200);
     mgr_session_json(j, "session");
     jw_bool(j, "reset_required", s_reset_required);

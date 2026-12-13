@@ -13,6 +13,7 @@ static const ui_tr_t TR[] = {
     { "SD session armed", "SD のセッションを開きました" },
     { "SD session armed, mounted *", "SD のセッションを開きました（マウント中：*）" },
     { "SD session ended: reset the Dreamcast now", "SD のセッションを終えました。Dreamcast をリセットしてください" },
+    { "SD card write error: reset, check the card", "SD カードに書き込めませんでした。リセットしてカードを確かめてください" },
     { "SD session closed (nothing written, no reset)", "SD のセッションを閉じました（書き込みなし、リセットは不要）" },
     { "SD session lost (*): PC must re-arm", "SD のセッションが切れました（*）。PC からもう一度開いてください" },
     { "PC released: the next client owns this manager", "PC を解放しました。次につないだ PC が使えます" },

@@ -172,6 +172,37 @@ int ngdev_read(uint32_t lba, uint32_t n, void *buf)
     return 0;
 }
 
+/* KOS g1_ata_write_lba (PIO) never reads ERR / DF after the data, so a write device 1 failed was a success: NetGD b4
+   answers a card error, or a host that stalled > 2 s, with ERR|ABRT (mcu/netgd/src/b4_sdw.rs) and counts INFO's io_err.
+   Read device 1's status once the call is over (its status stays until the next command).  The same select dance as
+   ngdev_probe_slave / identify_probe: under the G1 mutex, wait (bounded) until the selected device shows neither BSY
+   nor DRQ (ATA: DEVICE is not written while they are set), select the slave without a command, read ALT STATUS
+   (no INTRQ side effect) 1 us later, select the master again.  g1ata writes DEVICE before each of its own commands
+   (g1_ata_select_device always writes it), so changing the selection here cannot send its next command elsewhere.
+   0 = ready and no error; -1 = ERR, DF, DRQ still set, BSY for 100 ms, or nothing answers (0xFF). */
+static int dev1_status_check(void)
+{
+    volatile uint8_t *alt = (volatile uint8_t *)0xA05F7018, *dsel = (volatile uint8_t *)0xA05F7098;
+    uint64_t t0;
+    uint8_t st;
+    if (g1_ata_mutex_lock() != 0) return -1;
+    t0 = timer_ms_gettime64();
+    while ((*alt & 0x88) && timer_ms_gettime64() - t0 < 100) { }
+    *dsel = 0xF0;                                       /* the slave, LBA */
+    timer_spin_delay_ns(1000);                          /* the status is the slave's only 400 ns after the select */
+    t0 = timer_ms_gettime64();
+    do {
+        st = *alt;
+    } while (st != 0xFF && (st & 0x80) && timer_ms_gettime64() - t0 < 100);
+    *dsel = 0xA0;                                       /* back to the master (the unlock does it on retail units only) */
+    g1_ata_mutex_unlock();
+    if (st == 0xFF || (st & 0xA9)) {                    /* BSY, DF, DRQ, ERR */
+        dbglog(DBG_WARNING, "netgd-recv: device 1 status %02x after a write: failed\n", st);
+        return -1;
+    }
+    return 0;
+}
+
 int ngdev_write(uint32_t lba, uint32_t n, const void *buf)
 {
     int r;
@@ -192,6 +223,7 @@ int ngdev_write(uint32_t lba, uint32_t n, const void *buf)
     } else if (r == 0 && ngdev_use_dma) {
         dma_proven = 1;
     }
+    if (r == 0 && dev1_status_check() != 0) r = -1;     /* ngblk_write repeats the command (NGBLK_MAX_RETRY) */
     return r == 0 ? 0 : -1;
 }
 

@@ -1245,6 +1245,115 @@ MGR_CDI = os.path.join(TOOL, "netgd-mgr.cdi")
 TOOLS_CDI = os.path.join(os.path.dirname(TOOL), "netgd-menu", "DC-Toolbox.cdi")     # make toolsdisc
 
 
+class CardErrorTest(unittest.TestCase):
+    """A card error the host is not told about (the fake's ioerr: the write is dropped, NetGD counts INFO's io_err, the
+    device layer answers success as KOS g1ata's PIO write did): every write request that would answer success answers
+    500 card_error, the session is lost, and the session end says so too.  Its own server and card: a dropped write
+    leaves the FAT as a real card error would, so there is no FAT check after each test."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not os.path.exists(EXE):
+            raise unittest.SkipTest("build the host server first: make -f Makefile.host")
+        cls.tmp = tempfile.mkdtemp(prefix="netgd_mgr_ce_")
+        card = os.path.join(cls.tmp, "card")
+        subprocess.check_call([sys.executable, MKSD, card, "--small"], stdout=subprocess.DEVNULL)
+        cls.img = os.path.join(cls.tmp, "sd.img")
+        subprocess.check_call([EXE, "mkimage", cls.img, "96", "1024"])
+        subprocess.check_call([EXE, "import", cls.img, card])
+        cls.port = free_port()
+        cls.log = open(os.path.join(cls.tmp, "server.log"), "w")
+        # no keepalive during the test: the error must be found by the write request itself
+        cls.proc = subprocess.Popen([EXE, "serve", cls.img, "--port", str(cls.port), "--mode", "dcload",
+                                     "--keepalive-ms", "600000"], stdout=cls.log, stderr=subprocess.STDOUT)
+        cls.s = Srv(cls.port)
+        for _ in range(100):
+            try:
+                cls.s.req("GET", "/api/info")
+                break
+            except OSError:
+                time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        if getattr(cls, "proc", None):
+            cls.proc.kill()
+            cls.proc.wait()
+            cls.log.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def setUp(self):
+        self.s.req("POST", "/api/test/sim?ioerr=0&ioerr_n=1")
+        st, b = self.s.req("POST", "/api/session/arm")
+        self.assertEqual((st, b["session"]["state"]), (200, "armed"), b)
+
+    def tearDown(self):
+        self.s.req("POST", "/api/test/sim?ioerr=0&ioerr_n=1")
+
+    def card_error(self, st, b):
+        self.assertEqual((st, b.get("error")), (500, "card_error"), b)
+        st, i = self.s.req("GET", "/api/info")
+        self.assertEqual((i["session"]["state"], i["session"]["lost_reason"]), ("lost", "card_error"), i)
+
+    def test_1_put(self):
+        io0 = self.s.req("GET", "/api/test/sim")[1]["io_err"]
+        self.s.req("POST", "/api/test/sim?ioerr=1&ioerr_n=1000")
+        st, b = self.s.put_range("/api/sd/file?path=/ce1.bin&offset=0&size=5000", pattern(5000, 3))
+        self.card_error(st, b)
+        self.assertGreater(self.s.req("GET", "/api/test/sim")[1]["io_err"], io0)
+
+    def test_2_mkdir_rename_delete(self):
+        self.assertEqual(self.s.req("POST", "/api/sd/mkdir?path=/ce2")[0], 201)
+        self.assertEqual(self.s.put_range("/api/sd/file?path=/ce2/f.txt&offset=0&size=3", b"abc")[0], 201)
+        for what, call in (("mkdir", lambda: self.s.req("POST", "/api/sd/mkdir?path=/ce2/sub")),
+                           ("rename", lambda: self.s.req("POST", "/api/sd/rename", {"from": "/ce2/f.txt", "to": "/ce2/g.txt"})),
+                           ("delete", lambda: self.s.req("DELETE", "/api/sd/file?path=/ce2/f.txt"))):
+            with self.subTest(what):
+                self.s.req("POST", "/api/test/sim?ioerr=1&ioerr_n=1000")
+                st, b = call()
+                self.card_error(st, b)
+                self.s.req("POST", "/api/test/sim?ioerr=0")
+                self.assertEqual(self.s.req("POST", "/api/session/arm")[0], 200)
+
+    def test_3_end_reports_an_unconfirmed_error(self):
+        # a range of an upload (complete: false) is not confirmed by itself; the end must not say "all written"
+        data = pattern(2000000, 5)                  # one run (the direct path): a range writes data sectors only
+        st, b = self.s.put_range("/api/sd/file?path=/ce3.bin&offset=0&size=2000000", data[:600000])
+        self.assertEqual((st, b.get("complete")), (200, False), b)
+        self.s.req("POST", "/api/test/sim?ioerr=1&ioerr_n=1000")     # the next range's data sectors are dropped
+        st, b = self.s.put_range("/api/sd/file?path=/ce3.bin&offset=600000&size=2000000", data[600000:1200000])
+        self.assertEqual((st, b.get("complete")), (200, False), b)
+        self.assertGreater(self.s.req("GET", "/api/test/sim")[1]["io_err"], 0)
+        st, b = self.s.req("POST", "/api/session/end", {})
+        self.assertEqual((st, b.get("error"), b["session"]["state"]), (500, "card_error", "ended"), b)
+        st, scr = self.s.req("GET", "/api/test/screen")
+        self.assertIn("SD card write error: reset, check the card", scr["lines"])
+
+    def test_4_image_begin_and_commit(self):
+        files = [("disc.gdi", b"3\n1 0 4 2352 track01.bin 0\n"), ("track01.bin", pattern(70000, 1))]
+        self.s.req("POST", "/api/test/sim?ioerr=1&ioerr_n=1000")
+        st, j = self.s.req("POST", "/api/sd/image", {"manifest": manifest("30", files, "disc.gdi"), "mode": "new"})
+        self.card_error(st, j)
+        self.s.req("POST", "/api/test/sim?ioerr=0")
+        self.assertEqual(self.s.req("POST", "/api/session/arm")[0], 200)
+        st, j = self.s.req("POST", "/api/sd/image", {"manifest": manifest("31", files, "disc.gdi"), "mode": "new"})
+        self.assertEqual(st, 201, j)
+        jid = j["job"]
+        while j["state"] == "transfer":
+            i, f = j["next"], j["files"][j["next"]]
+            data = files[i][1]
+            st, j = self.s.put_range("/api/sd/image/%s/data?index=%d&offset=%d" % (jid, i, f["have"]),
+                                     data[f["have"]:f["have"] + 65536])
+            self.assertEqual(st, 200, j)
+        self.assertEqual(j["state"], "written", j)
+        self.s.req("POST", "/api/test/sim?ioerr=1&ioerr_n=1000")   # the commit's NETGD.CKP / extension / removal
+        st, r = self.s.req("POST", "/api/sd/image/%s/commit" % jid, {"verify": True})
+        self.assertEqual(st, 202, r)
+        j = self.s.wait_job(jid)
+        self.assertEqual((j["state"], j["error"]["error"] if isinstance(j.get("error"), dict) else j.get("error")),
+                         ("failed", "card_error"), j)
+
+
 class StandaloneTest(unittest.TestCase):
     """A fresh server in standalone mode: the end of a session that wrote nothing, and POST /api/sd/selftag with the
     real netgd-mgr.cdi (build.ps1 -Cdi)."""
