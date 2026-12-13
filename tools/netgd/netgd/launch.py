@@ -110,14 +110,22 @@ def check_host(host):
     return h
 
 
+def _beside_exe(name):
+    """netgd.exe / netgd-gui.exe (PyInstaller): `name` next to the program, then one folder up.  The release zip
+    netgd-pc-windows.zip has netgd\\netgd.exe and netgd-mgr.elf at its top, beside the netgd folder."""
+    d = exe_dir()
+    if not d:
+        return []
+    return [os.path.join(d, name), os.path.join(os.path.dirname(d), name)]
+
+
 def find_mgr_elf():
     """$env:NETGD_MGR_ELF, else tools/netgd-mgr/netgd-mgr.elf in this repository."""
     env = os.environ.get("NETGD_MGR_ELF")
     if env:
         return env if os.path.exists(env) else None
     cands = [os.path.join(REPO_TOOLS, "netgd-mgr", "netgd-mgr.elf")]
-    if exe_dir():       # netgd.exe / netgd-gui.exe (PyInstaller): netgd-mgr.elf next to the program
-        cands.insert(0, os.path.join(exe_dir(), "netgd-mgr.elf"))
+    cands[0:0] = _beside_exe("netgd-mgr.elf")
     for p in cands:
         if os.path.exists(p):
             return p
@@ -130,8 +138,7 @@ def find_mgr_cdi():
     if env:
         return env if os.path.exists(env) else None
     cands = [os.path.join(REPO_TOOLS, "netgd-mgr", "netgd-mgr.cdi")]
-    if exe_dir():       # netgd.exe / netgd-gui.exe (PyInstaller): netgd-mgr.cdi next to the program
-        cands.insert(0, os.path.join(exe_dir(), "netgd-mgr.cdi"))
+    cands[0:0] = _beside_exe("netgd-mgr.cdi")
     for p in cands:
         if os.path.exists(p):
             return p

@@ -55,6 +55,18 @@ class FrozenLookups(unittest.TestCase):
             self.assertEqual(launch.find_mgr_cdi(), cdi)
             self.assertEqual(launch.find_dc_tool_ip(), tool)
 
+    def test_elf_and_cdi_one_folder_up_release_zip_layout(self):
+        """netgd-pc-windows.zip: netgd\\netgd.exe, netgd-mgr.elf beside the netgd folder (was no_elf)"""
+        exe = os.path.join(self.d, "netgd")
+        os.mkdir(exe)
+        elf = _touch(os.path.join(self.d, "netgd-mgr.elf"), b"\x7fELF")
+        cdi = _touch(os.path.join(self.d, "netgd-mgr.cdi"))
+        with Frozen(exe):
+            self.assertEqual(launch.find_mgr_elf(), elf)
+            self.assertEqual(launch.find_mgr_cdi(), cdi)
+            near = _touch(os.path.join(exe, "netgd-mgr.elf"), b"\x7fELF")
+            self.assertEqual(launch.find_mgr_elf(), near)      # next to the exe still wins
+
     def test_env_still_wins_over_the_exe_folder(self):
         _touch(os.path.join(self.d, "dc-tool-ip.exe"), b"MZ")
         other = _touch(os.path.join(tempfile.mkdtemp(prefix="netgd-env-"), "dc-tool-ip.exe"), b"MZ")
