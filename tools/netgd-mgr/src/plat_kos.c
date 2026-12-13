@@ -140,7 +140,7 @@ static volatile int s_ready, s_bg;
 static void flush(void *c, const uint16_t *src, int x, int y, int w, int h)
 {
     (void)c;
-    for (int r = y; r < y + h; r++) memcpy(vram_s + r * UI_W + x, src + r * UI_W + x, (size_t)w * 2);
+    for (int r = y; r < y + h; r++) ui_copy_vram(vram_s + r * UI_W + x, src + r * UI_W + x, w);
 }
 
 /* The screens' language from the console's setting (flash ROM syscfg, a BIOS syscall): English unless it says Japanese, and

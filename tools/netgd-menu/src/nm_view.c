@@ -688,7 +688,7 @@ static void tools_view(const nm_ui_t *ui, ui_view_t *v)
     char fw[32];
     line_t L[12];
     int y = UI_BODY_Y, r, n;
-    const int rowh = 34;
+    const int rowh = 30;                            /* 6 rows and the longest card below them have to fit */
     fw_text(ui, fw, sizeof fw);
     header(v, ui, UI_L("ツール", "Tools"), fw);
     for (r = 4; r <= 9; r++) {                      /* up to 6 rows (R278: Sort) */
@@ -717,7 +717,7 @@ static void tools_view(const nm_ui_t *ui, ui_view_t *v)
         y += rowh;
     }
     n = collect(ui, 10, 15, L, 12);
-    if (n) lines_card(v, L, n, y + 8, 1, UI_MX + 22);
+    if (n) lines_card(v, L, n, y + 4, 1, UI_MX + 22);
     status(v, ui, 1);
     hints(v, ui);
 }

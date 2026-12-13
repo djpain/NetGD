@@ -175,4 +175,16 @@ void ui_paint_line(ui_ctx_t *c, int bg, int x, int y, int w, int h, int font, ui
 /* decode one UTF-8 character; returns the code point and advances *s (an invalid byte gives U+FFFD and one byte) */
 uint32_t ui_utf8_next(const char **s);
 
+/* n pixels into the frame buffer with 16- and 32-bit stores only.  Not memcpy: the SH one writes short copies and the odd
+   bytes at the end a byte at a time, and video RAM loses byte writes (seen in Flycast: a 4-pixel scrollbar never moved). */
+static inline void ui_copy_vram(uint16_t *dst, const uint16_t *src, int n)
+{
+    volatile uint16_t *d = dst;
+    volatile uint32_t *d32;
+    if (n > 0 && ((uintptr_t)d & 2)) { *d++ = *src++; n--; }
+    d32 = (volatile uint32_t *)(volatile void *)d;
+    for (; n >= 2; n -= 2, src += 2) *d32++ = src[0] | (uint32_t)src[1] << 16;       /* little endian */
+    if (n > 0) *(volatile uint16_t *)d32 = *src;
+}
+
 #endif
