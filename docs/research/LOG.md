@@ -4385,6 +4385,12 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 実機の試験の手順（案）：1) DC-Toolbox.cdi をフォルダ 02 に入れ替える（控えを取る）。2) 電源投入 → DC TOOLBOX → **ChuChu（03）** → 画面 `Starting 03 (disc U, console J) ...` → タイトル → CD 音声が鳴るか、数分遊ぶ。3) Crazy Taxi・MvC2（J）が今まで通り起動するか。4) 失敗の表示が出たら N を記録。止まったら本体のリセット（`reset_goto` で DC TOOLBOX に戻る）、戻らなければ電源を切って入れ直す（SD は書いていない）。
 - 関連ファイル：`tools/netgd-menu/src/nm_region.[ch]`・`rboot_kos.c`・`nm_ui.[ch]`・`nm_art.[ch]`・`nm_gdtex.[ch]`・`nm_plat.h`・`nm_view.c`・`Makefile`・`Makefile.host`・`README_ja.md`・`test/run_tests.py`・`test/menu_host.c`・`test/plat_host.c`・`test/rboot_emu_kos.c`・`test/rboot_emu_gdi.py`。関連：R242・R270・R271・R272・R295。
 
+### R298 R297 の直接起動で ChuChu Rocket が DC TOOLBOX から起動し、BGM が鳴った（2026-12-14、実機）
+
+- CDI `41506b27…`、ファーム `c6e4af5b…`、日本の本体。利用者：「起動して鳴った」。R295 の原因（BIOS の地域確認）の見立てとも合う。
+- これで `c6e4af5b…` のファームでの CD 音声も確認できた。
+- まだ聞いていないもの：同じディスクでの Crazy Taxi / MvC2（今までの引き渡し）、数分以上の連続動作、ゲーム中のソフトリセット。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
