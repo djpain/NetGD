@@ -52,7 +52,8 @@ S_DONE, S_FAILED = 4, 5
 R_FINISH, R_USER, R_IDLE, R_NONET = 1, 2, 3, 4
 
 T2_SRCS = ["src/t2_app.c", "test/t2_host.c"]
-MENU_SRCS = ["src/nm_screen.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "test/plat_host.c", "test/net_host.c"]
+MENU_SRCS = ["src/nm_screen.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "test/plat_host.c", "test/net_host.c",
+             "src/nm_region.c"]
 RECV_CORE = ["src/crc32.c", "src/manifest.c", "src/ngblk.c", "src/fwctl.c", "src/ngfs.c", "src/recv_core.c", "src/diskio.c",
              "third_party/fatfs/ff.c", "third_party/fatfs/ffunicode.c", "third_party/fatfs/ffsystem.c",
              "test/dev_file.c", "test/fwctl_sim.c"]
