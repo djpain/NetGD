@@ -44,12 +44,12 @@ tr>*:first-child{border-top:0;background:var(--code)}
 <div class="note">
 <p><strong>2026-12-13 の版で実機で確かめたこと：</strong>新しい画面の見た目、ディスクの絵（3 本）、言語の切り替えと電源を切っても覚えていること、最後に遊んだゲーム、お気に入り（電源を切っても残る）、並び順の設定が保存されること、SD / VMU マネージャーの起動、VMU（A1）の SD カードへのバックアップ。並び順は、カードの 3 本が番号順でも名前順でも同じ並びになるため、順番が入れ替わるところは実機で見ていません。</p>
 <p class="en" lang="en"><strong>Verified on real hardware with the 2026-12-13 version:</strong> the new screen design, disc art (3 games), language switching and that the language is kept across power-off, the last-played game, favourites (kept across power-off), the sort setting being saved, starting SD / VMU Manager, and backing up VMU A1 to the SD card. The 3 games on the card come out in the same order by number and by name, so reordering itself has not been seen on hardware.</p>
-<p><strong>2026-12-14 の版（不具合修正版）で実機で確かめたこと：</strong>起動、お気に入りが電源を切っても残ること、PC の <code>netgd</code>（コマンド版の MCP）から SD カードに 8 MiB を書いて内容が一致したこと。上の 2026-12-13 の他の項目は、この版ではやり直していません。</p>
-<p class="en" lang="en"><strong>Verified on real hardware with the 2026-12-14 (bug fix) version:</strong> boot, a favourite kept across power-off, and an 8 MiB file written to the SD card from the PC with <code>netgd</code> (its MCP interface) with matching contents. The other 2026-12-13 checks above were not repeated on this version.</p>
+<p><strong>2026-12-14 の版（不具合修正版）で実機で確かめたこと：</strong>起動、お気に入りが電源を切っても残ること、PC の <code>netgd</code>（コマンドと MCP）から SD カードへ書いて内容が一致したこと、一覧のスクロールバー、名前順で順番が入れ替わること、複数枚のゲームが 1 行にまとまってディスクを選ぶ画面が出ること（起動できない試験用のデータで確認）、PC の GUI の接続・一覧・VMU の表示と PC へのバックアップ。上の 2026-12-13 の他の項目は、この版ではやり直していません。</p>
+<p class="en" lang="en"><strong>Verified on real hardware with the 2026-12-14 (bug fix) version:</strong> boot, a favourite kept across power-off, files written to the SD card from the PC with <code>netgd</code> (command line and MCP) with matching contents, the list's scrollbar, rows changing places when sorted by name, a multi-disc game grouped into one row with its disc selection screen (checked with unbootable test data), and the PC GUI: connecting, listing, showing the VMU and backing it up to the PC. The other 2026-12-13 checks above were not repeated on this version.</p>
 </div>
 <div class="note danger">
-<p><strong>実機でまだ確かめていないこと：</strong>複数枚のゲームのまとめ、VMU の書き戻しと、その失敗・やり直しの画面、一覧のスクロールバー、名前順の並べ替え。このほか、このガイドで <strong>（実機未確認）</strong> の印が付いた所は特に注意してください。</p>
-<p class="en" lang="en"><strong>Not yet verified on real hardware:</strong> grouping of multi-disc games, VMU restore and its failure and retry screens, the list scrollbar, and reordering by name. Also take care wherever this guide says <strong>(not verified on hardware)</strong>.</p>
+<p><strong>実機でまだ確かめていないこと：</strong>ディスクを選ぶ画面からの複数枚のゲームの起動、VMU の書き戻しと、その失敗・やり直しの画面、PC の GUI からのイメージ送信と VMU への書き込み。このほか、このガイドで <strong>（実機未確認）</strong> の印が付いた所は特に注意してください。</p>
+<p class="en" lang="en"><strong>Not yet verified on real hardware:</strong> booting a multi-disc game from the disc selection screen, VMU restore and its failure and retry screens, and sending images and writing to a VMU from the PC GUI. Also take care wherever this guide says <strong>(not verified on hardware)</strong>.</p>
 </div>
 <h3>ことば / <span lang="en">Terms</span></h3>
 <table>
@@ -110,8 +110,8 @@ tr>*:first-child{border-top:0;background:var(--code)}
 
 <section id="dc-list">
 <h2>ゲームの一覧 / <span lang="en">The game list</span></h2>
-<p>SD カードのゲームのフォルダが並びます。フォルダ <code>01</code>（GDmenu）と <code>NETGD</code> は出ません。一度に 7 行出ます。一覧が 7 行より長いときは右にスクロールバーが出ます（スクロールバーは実機未確認）。</p>
-<p class="en" lang="en">The game folders on the SD card are listed. Folder <code>01</code> (GDmenu) and <code>NETGD</code> are not shown. Seven rows are shown at a time; a longer list has a scrollbar on the right (the scrollbar is not verified on hardware).</p>
+<p>SD カードのゲームのフォルダが並びます。フォルダ <code>01</code>（GDmenu）と <code>NETGD</code> は出ません。一度に 7 行出ます。一覧が 7 行より長いときは右にスクロールバーが出ます。</p>
+<p class="en" lang="en">The game folders on the SD card are listed. Folder <code>01</code> (GDmenu) and <code>NETGD</code> are not shown. Seven rows are shown at a time; a longer list has a scrollbar on the right.</p>
 <h3>1 行の見かた / <span lang="en">Reading a row</span></h3>
 <ul>
 <li>左：題名。<code>GAME.CFG</code>、<code>NAME.TXT</code> の 1 行目、ディスクの中の題名（GDI のみ）、フォルダ名の順に、先に見つかったもの。読み終わるまでは番号だけが出ます（下に <code>SD カードを読んでいます 3/9…</code>）。<span class="en" lang="en">Left: the title, taken from the first of these that exists: <code>GAME.CFG</code>, the first line of <code>NAME.TXT</code>, the title inside the disc (GDI only), the folder name. Until reading finishes only the number is shown (with <code>Scanning 3/9 ...</code> below).</span></li>
@@ -163,10 +163,10 @@ tr>*:first-child{border-top:0;background:var(--code)}
 <li>SD に書けないファームウェアでは、その起動の間だけです（知らせに「この起動の間だけ」と付きます）。<span class="en" lang="en">With a firmware that cannot write to the SD card they last only until the console is restarted (the message adds <code>(this start only)</code>).</span></li>
 </ul>
 <h3>並び順 / <span lang="en">Sort order</span></h3>
-<p>一覧は最初はフォルダの番号順です。ツールの画面の <code>並び順</code> で、題名の ABC 順（名前順）に変えられます（次の節）。お気に入りはどちらの順でも上にまとまり、その中も同じ順に並びます。並び順も SD カードに覚えます。並び順の保存は実機で確かめてありますが、<strong>名前順で順番が入れ替わるところは実機未確認</strong>です。</p>
-<p class="en" lang="en">The list is in folder-number order at first. <code>Sort</code> on the Tools screen changes it to alphabetical order by title (<code>by name</code>) (next section). Favourites stay on top in either order and are sorted the same way among themselves. The order is saved on the SD card too. Saving the setting has been verified on hardware, but <strong>rows actually changing places when sorted by name has not been verified</strong>.</p>
+<p>一覧は最初はフォルダの番号順です。ツールの画面の <code>並び順</code> で、題名の ABC 順（名前順）に変えられます（次の節）。お気に入りはどちらの順でも上にまとまり、その中も同じ順に並びます。並び順も SD カードに覚えます。並び順の保存と、名前順で順番が入れ替わることは実機で確かめてあります。</p>
+<p class="en" lang="en">The list is in folder-number order at first. <code>Sort</code> on the Tools screen changes it to alphabetical order by title (<code>by name</code>) (next section). Favourites stay on top in either order and are sorted the same way among themselves. The order is saved on the SD card too. Saving the setting and rows changing places when sorted by name have been verified on hardware.</p>
 <figure class="shot"><img src="img/dc-list-by-name.png" alt="名前順の一覧 / List sorted by name"><figcaption>名前順にした一覧。（ホスト描画。ゲーム名や絵は架空）<span class="en" lang="en">The list sorted by name. (Host render; names and pictures are made up)</span></figcaption></figure>
-<h3>複数枚のゲーム（実機未確認） / <span lang="en">Multi-disc games (not verified on hardware)</span></h3>
+<h3>複数枚のゲーム（起動は実機未確認） / <span lang="en">Multi-disc games (booting not verified on hardware)</span></h3>
 <p>同じゲームのディスク（例：<code>Shenmue (Disc 1)</code>、<code>Shenmue (Disc 2)</code>…）は、一覧の 1 行（<code>Shenmue（3 枚）</code>）にまとまります。</p>
 <p class="en" lang="en">The discs of one game (for example <code>Shenmue (Disc 1)</code>, <code>Shenmue (Disc 2)</code> …) are grouped into one row (<code>Shenmue (3 discs)</code>).</p>
 <ol class="steps">
@@ -547,7 +547,7 @@ py -3 -m netgd.gui</code></pre>
 <li>途中で止まったら「再開」を押すと、続きから送れます。<span class="en" lang="en">If it stops partway, "Resume" continues from where it was.</span></li>
 </ol>
 <figure class="shot"><img src="img/pc-gui-send.png" alt="イメージを送っている画面 / Sending an image"><figcaption>イメージの送信（デモ表示）<span class="en" lang="en">Sending an image (demo mode)</span></figcaption></figure>
-<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。<span class="en" lang="en">Sending an image from the GUI window is not verified on hardware (the <code>send</code> command is). What was checked on hardware with the GUI: the <code>GDmenu #</code> column, the VMU listing, renumbering, deleting, and the firmware update window (same-version case).</span></p>
+<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。2026-12-14 の版では、接続、SD の一覧、VMU の表示と PC へのバックアップ、セッションの終了を確かめました。<span class="en" lang="en">Sending an image from the GUI window is not verified on hardware (the <code>send</code> command is). What was checked on hardware with the GUI: the <code>GDmenu #</code> column, the VMU listing, renumbering, deleting, and the firmware update window (same-version case). With the 2026-12-14 version: connecting, listing the SD card, showing the VMU and backing it up to the PC, and ending the session.</span></p>
 
 <h3>VMU（メモリーカード）の操作 / <span lang="en">Working with VMUs (memory cards)</span></h3>
 <ol class="steps">

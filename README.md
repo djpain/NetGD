@@ -365,13 +365,13 @@ DC TOOLBOX is one disc holding a game list and the tools (SD / VMU Manager, dclo
 - **VMU バックアップ：** SD / VMU Manager で十字キーの下を押すと、PC なしで、パッドだけで VMU を SD の `/NETGD/VMU` に保存・書き戻しできます。 / **VMU backup:** D-pad Down in SD / VMU Manager backs a VMU up to `/NETGD/VMU` on the SD card and restores it, with the pad alone and no PC.
 
 > [!NOTE]
-> 2026-12-13 に実機で確認したもの：新しい画面、ディスクの絵（ゲーム 3 本）、言語の切り替えが電源を切っても残ること、最後に遊んだゲーム、お気に入りが電源を切っても残ること、並び順の設定の保存（この 3 本では順番そのものは変わりませんでした）、Toolbox からの SD / VMU Manager の起動、A1 の VMU の SD への保存。**実機で未確認：** 複数枚のゲームのまとめ、VMU の書き戻しとその失敗の画面、一覧のスクロールバー、名前順で順番が入れ替わること。
+> 2026-12-13 に実機で確認したもの：新しい画面、ディスクの絵（ゲーム 3 本）、言語の切り替えが電源を切っても残ること、最後に遊んだゲーム、お気に入りが電源を切っても残ること、並び順の設定の保存（この 3 本では順番そのものは変わりませんでした）、Toolbox からの SD / VMU Manager の起動、A1 の VMU の SD への保存。VMU の書き戻しとその失敗の画面は未確認です（複数枚のまとめ、スクロールバー、名前順は下の 2026-12-14 で確認）。
 >
-> Verified on hardware on 2026-12-13: the new screens, disc art (three games), the language switch kept across a power-off, the last game played, favourites kept across a power-off, the sort setting being saved (the order itself did not change with these three games), starting SD / VMU Manager from the Toolbox, and backing up the VMU in A1 to the SD card. **Not verified on hardware:** multi-disc grouping, VMU restore and its failure screens, the list's scrollbar, and the order actually changing when sorted by name.
+> Verified on hardware on 2026-12-13: the new screens, disc art (three games), the language switch kept across a power-off, the last game played, favourites kept across a power-off, the sort setting being saved (the order itself did not change with these three games), starting SD / VMU Manager from the Toolbox, and backing up the VMU in A1 to the SD card. VMU restore and its failure screens are not verified (multi-disc grouping, the scrollbar and sorting by name were checked on 2026-12-14, below).
 >
-> 2026-12-14 の版（[Releases](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest) の不具合修正版）で実機で確認したもの：`DC-Toolbox.cdi` の起動、お気に入りの保存、PC の `netgd` からの 8 MiB の SD 書き込み（内容一致）。ファーム（`netgd-firmware.zip`）は書いていません。
+> 2026-12-14 の版（[Releases](https://github.com/iwa-kasoutuuuuuka/NetGD/releases/latest) の不具合修正版）で実機で確認したもの：`DC-Toolbox.cdi` の起動、お気に入りの保存、PC の `netgd` からの SD 書き込み（内容一致）、一覧のスクロールバー、名前順の並べ替え、複数枚のゲームのまとめとディスクを選ぶ画面（起動できない試験用データで）、PC の GUI の接続・一覧・VMU 表示と PC へのバックアップ。**未確認：** ファーム（`netgd-firmware.zip` は書いていません）、複数枚のゲームの起動、VMU への書き込み、GUI からのイメージ送信。
 >
-> Verified on hardware with the 2026-12-14 bug-fix release: booting `DC-Toolbox.cdi`, saving a favourite, and writing an 8 MiB file to the SD card from the PC with `netgd` (contents matched). Its firmware (`netgd-firmware.zip`) has not been flashed.
+> Verified on hardware with the 2026-12-14 bug-fix release: booting `DC-Toolbox.cdi`, saving a favourite, writing to the SD card from the PC with `netgd` (contents matched), the list's scrollbar, sorting by name, multi-disc grouping and the disc selection screen (with unbootable test data), and the PC GUI: connecting, listing, showing the VMU and backing it up to the PC. **Not verified:** the firmware (`netgd-firmware.zip` has not been flashed), booting a multi-disc game, writing to a VMU, and sending an image from the GUI.
 
 ディスクは DreamSDK のシェルで作ります（出力は `tools/netgd-menu/build/sd/dc-toolbox/`）。CDI には dcload-ip（GPL-2.0-or-later）が入るので、人に渡すときの条件は netgd-menu の README を見てください。
 
