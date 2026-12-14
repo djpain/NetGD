@@ -6,6 +6,7 @@
 
 #define NM_HANDOFF_BIOS   0     /* back to the BIOS menu */
 #define NM_HANDOFF_REBOOT 1     /* restart the console */
+#define NM_HANDOFF_DIRECT 2     /* nm_ui only: start the disc directly (nm_plat_region_boot), never given to nm_plat_handoff */
 
 uint32_t nm_plat_millis(void);                  /* ms since start */
 void nm_plat_sleep(uint32_t ms);                /* host: advances the virtual clock */
@@ -30,6 +31,14 @@ int nm_plat_controller(void);                   /* 1 when a controller is connec
 /* The console's language setting (flash ROM syscfg), read once by nm_ui_init: 1 Japanese, 0 another language, -1 unreadable
    (the view then uses English).  KOS: flashrom_get_syscfg (a BIOS syscall, before anything else runs). */
 int nm_plat_console_lang(void);
+/* The console's region as an NM_AREA_* bit (nm_region.h), 0 = unknown.  Read once by nm_ui_init.  KOS (rboot_kos.c):
+   flashrom_get_region.  Host: NM_CONSOLE_REGION=J|U|E (default J), anything else unknown. */
+unsigned nm_plat_console_region(void);
+/* Start the mounted GD-ROM directly (nm_region.h): read its IP.BIN and boot file through the BIOS GD-ROM calls and run the
+   IP.BIN's bootstrap.  ip: the first 256 bytes of the IP.BIN read from the card before the mount (the disc read now must have
+   the same area symbols and product number).  Does not return when it starts; otherwise -NM_RB_E_* (nothing was started, the
+   caller hands off to the BIOS).  Host: prints REGIONBOOT and exits, or fails with NM_HOST_RBOOT_FAIL=<n>. */
+int nm_plat_region_boot(const uint8_t *ip);
 
 /* ---- the Tools menu (nm_tools.h) ---- */
 /* the copy of tool `id` (NM_TOOL_*) built into this program: its bytes and size, NULL = none (KOS: make NM_TOOL_NGMGR=... /

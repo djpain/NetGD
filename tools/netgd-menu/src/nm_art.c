@@ -243,6 +243,24 @@ void nm_art_step(nm_art_t *a, uint32_t now)
     }
 }
 
+int nm_art_read_ip(nm_art_t *a, const char *folder, uint8_t *ip, int *gd)
+{
+    int r = NM_GT_MORE;
+    nm_art_cancel(a);
+    if (!folder || !folder[0] || strlen(folder) > NM_FOLDER_MAX) return -1;
+    snprintf(a->folder, sizeof a->folder, "%s", folder);
+    ff_io.ctx = a;
+    nm_gt_begin_ip(&a->gt, &ff_io);
+    a->state = NM_ART_DISC;
+    /* every step makes progress (a file opened, a window or a sector read): 256 steps of 1024 units is far more than a
+       sheet, a CDI descriptor and one sector need; a pathological image just ends as "none" */
+    for (int i = 0; i < 256 && r == NM_GT_MORE; i++) r = nm_gt_step(&a->gt, 1024, a->px);
+    if (r == NM_GT_DONE) memcpy(ip, a->gt.ip, NM_GT_IP);
+    if (gd) *gd = r == NM_GT_DONE && (a->gt.img_kind == NM_GT_IMG_GDI || (a->gt.img_kind == NM_GT_IMG_CUE && a->gt.cue_hd));
+    nm_art_cancel(a);
+    return r == NM_GT_DONE ? 0 : r == NM_GT_CARD ? -2 : -1;
+}
+
 const uint16_t *nm_art_pixels(const nm_art_t *a)
 {
     return a->state == NM_ART_READY ? a->px : NULL;

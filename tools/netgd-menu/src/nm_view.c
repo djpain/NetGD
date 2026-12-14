@@ -33,6 +33,8 @@ static const ui_tr_t TR[] = {
     /* launching */
     { "Mounting * ...", "* をマウントしています…" },
     { "Waiting for the drive ... * s", "ドライブを待っています… * 秒" },
+    { "Starting * (disc *, console *) ...", "* を起動しています（ディスク *、本体 *）…" },
+    { "Direct start failed (step *)", "直接の起動ができませんでした（step *）" },
     { "Starting * ...", "* を起動しています…" },
     { "Returning to the BIOS menu ...", "BIOS メニューに戻ります…" },
     { "No image in folder *", "フォルダ * にイメージがありません" },

@@ -66,6 +66,12 @@ void nm_art_cancel(nm_art_t *a);
 /* One frame of work (the debounce, then at most one 4 KiB read of NETGD.ART, or NM_GT_UNITS sectors of the image).  Needs
    the light mount. */
 void nm_art_step(nm_art_t *a, uint32_t now);
+/* The first NM_GT_IP bytes of the IP.BIN of `folder`'s image (the image the firmware takes, nm_gdtex.h nm_gt_begin_ip), read
+   at once on the light mount: for the region check before a launch (nm_region.h).  Cancels any picture work first and leaves
+   the art idle (no file open).  *gd (may be NULL): 1 when the image is a GD-ROM's (a .gdi, or a .cue with REM HIGH-DENSITY
+   AREA), 0 for a CD's (.cdi, other .cue).  0 = read, -1 = no IP.BIN found (no image, an image this does not read, a malformed
+   one), -2 = the card failed.  Bounded: a few sheet / descriptor reads and one sector. */
+int nm_art_read_ip(nm_art_t *a, const char *folder, uint8_t *ip, int *gd);
 /* the finished picture, or NULL */
 const uint16_t *nm_art_pixels(const nm_art_t *a);
 

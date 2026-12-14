@@ -107,7 +107,8 @@ RECV_EXE = os.path.join(RECV, "build", "test_host.exe" if os.name == "nt" else "
 
 MENU_SRCS = ["src/nm_text.c", "src/nm_slot.c", "src/nm_cfgparse.c", "src/nm_ipbin.c", "src/nm_list.c", "src/nm_input.c",
              "src/nm_screen.c", "src/nm_scan.c", "src/nm_launch.c", "src/nm_disc.c", "src/nm_art.c", "src/nm_gdtex.c", "src/nm_pvr.c", "src/ngtp_frame.c", "src/ngtp_srv.c", "src/nm_ui.c",
-             "src/nm_netup.c", "src/nm_sd.c", "src/nm_store.c", "src/nm_order.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c"]
+             "src/nm_netup.c", "src/nm_sd.c", "src/nm_store.c", "src/nm_order.c", "src/nm_fwpos.c", "src/nm_tools.c", "src/nm_view.c",
+             "src/nm_region.c"]
 # the new look: the shared renderer and its font atlas (tools/netgd-ui)
 UI_SRCS = ["../netgd-ui/src/ui_render.c", "../netgd-ui/src/ui_tr.c", "../netgd-ui/src/ui_font_data.c"]
 # the netgd-recv core and its test doubles (a disk image file, a packet-level firmware model); never main.c, xport_pc.c,
@@ -4057,6 +4058,248 @@ class TestReviewR279(UiBase):
         ys = {m.group(2): int(m.group(1)) for m in re.finditer(r"^V\d\d\|\d+\|\d+,(\d+)\|(ディスク \d)$", run.text, re.M)}
         self.assertEqual(len(ys), 8, run.text)
         self.assertLessEqual(ys["ディスク 8"] + 31, 364, ys)                    # UI_BODY_END: the status and hints stay clear
+
+
+def fs_with_area(area, product="MK-51049", files=None):
+    """an iso_fs (from 45000) whose IP.BIN header has these area symbols (8 bytes) and product number (R297)"""
+    b = bytearray(fx.iso_fs(45000, files or {"1ST_READ.BIN": b"\x09\x00" * 64}))
+    b[0x30:0x38] = area.encode("ascii").ljust(8)
+    b[0x40:0x4A] = product.encode("ascii").ljust(10)
+    b[0x60:0x70] = b"1ST_READ.BIN".ljust(16)
+    return bytes(b)
+
+
+CHUCHU_BACKUP = os.environ.get("NETGD_CHUCHU_DIR", r"H:\DC\sd-backup-20261214\03")
+
+
+class TestRegionPure(Base):
+    """R297: the pure parts of the direct start (nm_region.c) through menu_host rgn"""
+
+    def rgn(self, *args):
+        r = run_child([EXE, "rgn"] + [str(a) for a in args])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout.strip()
+
+    def setUp(self):
+        self.work = os.path.join(WORK_ROOT, "_w_" + self.id().split(".")[-1][:40])
+        shutil.rmtree(self.work, ignore_errors=True)
+        os.makedirs(self.work)
+        self.addCleanup(shutil.rmtree, self.work, True)
+
+    def put(self, name, data):
+        path = os.path.join(self.work, name)
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def test_area_symbols(self):
+        cases = {" U      ": "area=2 letters=U", "J       ": "area=1 letters=J", "JUE     ": "area=7 letters=JUE",
+                 "  E     ": "area=4 letters=E", "        ": "area=0 letters=?", "U       ": "area=0 letters=?",   # positional
+                 "j       ": "area=0 letters=?"}
+        for area, want in cases.items():
+            out = self.rgn("ip", self.put("ip.bin", fs_with_area(area)[:2048]))
+            self.assertIn(want, out, area)
+            self.assertIn("product=MK-51049 boot=1:1ST_READ.BIN", out, area)
+        b = bytearray(fs_with_area("JUE")[:2048])
+        b[0:4] = b"XEGA"                                                    # not an IP.BIN
+        self.assertIn("area=0 letters=? product= boot=0:", self.rgn("ip", self.put("x.bin", bytes(b))))
+        for bad in (b"1ST READ.BIN", b".BIN", b"A.B.C", b"", b"1ST_READ.BIN\x00X"):
+            b = bytearray(fs_with_area("JUE")[:2048])
+            b[0x60:0x70] = bad.ljust(16)
+            self.assertIn("boot=0:", self.rgn("ip", self.put("b.bin", bytes(b))), bad)
+
+    def test_direct_only_when_the_console_is_left_out(self):
+        J, U, E = 1, 2, 4
+        want = {(J, U): 1, (J, E): 1, (J, U | E): 1, (U, J): 1, (E, J | U): 1,
+                (J, J): 0, (J, J | U | E): 0, (U, U | E): 0, (E, E): 0,
+                (0, U): 0, (3, U): 0, (8, U): 0, (J, 0): 0}
+        for (c, a), d in want.items():
+            self.assertEqual(self.rgn("direct", c, a), "DIRECT %d" % d, (c, a))
+
+    def test_toc_first_track(self):
+        # GD-ROM area 1: track 3 data at FAD 45150, track 4 audio; control nibble 4 = data, 0 = audio
+        self.assertEqual(self.rgn("toc", "30000", "130000", "FFFFFFFF", "FFFFFFFF", "4100B05E", "01010000"), "TOC fad=45150")
+        self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", "0100B05E"), "TOC fad=0")          # first track audio
+        self.assertEqual(self.rgn("toc", "0", "40000", "4100B05E"), "TOC fad=0")                       # no first track
+        self.assertEqual(self.rgn("toc", "50000", "40000", "4100B05E"), "TOC fad=0")                   # first > last
+        self.assertEqual(self.rgn("toc", "640000", "640000", "4100B05E"), "TOC fad=0")                 # track 100
+
+    def test_iso_lookup_and_layout(self):
+        fs = fs_with_area(" U", files={"1ST_READ.BIN": b"\x09\x00" * 3000, "0GDTEX.PVR": b"p" * 10})
+        path = self.put("fs.bin", fs)
+        self.assertEqual(self.rgn("pvd", path, 45000, 16 * 2048), "PVD r=0 root=45018 secs=1 rel=0")
+        out = self.rgn("dir", path, "1ST_READ.BIN", 18 * 2048)
+        self.assertTrue(out.startswith("DIR found=1 ext=45") and out.endswith("size=6000"), out)
+        self.assertEqual(self.rgn("dir", path, "1st_read.bin", 18 * 2048)[:11], "DIR found=1")       # any case
+        self.assertEqual(self.rgn("dir", path, "1ST_READ.BI", 18 * 2048)[:11], "DIR found=0")        # not a prefix
+        self.assertEqual(self.rgn("dir", path, "MISSING.BIN", 18 * 2048)[:11], "DIR found=0")
+        self.assertEqual(self.rgn("pvd", path, 45000, 0), "PVD r=-1 root=0 secs=0 rel=0")             # not a PVD
+        rel = bytes(fx.iso_fs(11702, {"1ST_READ.BIN": b"x"}, rel=True))                                # written from LBA 0
+        self.assertEqual(self.rgn("pvd", self.put("rel.bin", rel), 11702, 16 * 2048), "PVD r=0 root=11720 secs=1 rel=11702")
+        self.assertEqual(self.rgn("len", 1532256), "LEN %d" % (0x4800 + 1532256))         # IP.BIN from 0x3800
+        self.assertEqual(self.rgn("len", 5), "LEN %d" % (0x4800 + 8))
+        self.assertEqual(self.rgn("len", 0), "LEN 0")
+        self.assertEqual(self.rgn("len", 12 * 1024 * 1024 + 1), "LEN 0")
+
+    def test_ram_copy_region_patch(self):
+        """the RAM copy says the console's region too: area symbol and the slot's text, the branch before it and every
+        other byte kept"""
+        ip = bytearray(fs_with_area(" U")[:0x8000])
+        for k in range(8):
+            ip[0x3700 + 0x20 * k:0x3704 + 0x20 * k] = b"\x0e\xa0\x09\x00"
+            ip[0x3704 + 0x20 * k:0x3720 + 0x20 * k] = b" " * 28
+        ip[0x3724:0x3737] = b"For USA and CANADA."
+        src = self.put("ip.bin", bytes(ip))
+        out = os.path.join(self.work, "out.bin")
+        self.assertEqual(self.rgn("patch", src, out, 1), "PATCH 0")
+        with open(out, "rb") as f:
+            got = f.read()
+        want = bytearray(ip)
+        want[0x30] = ord("J")
+        want[0x3704:0x3720] = b"For JAPAN,TAIWAN,PHILIPINES."
+        self.assertEqual(got, bytes(want))
+        self.assertEqual(self.rgn("patch", src, out, 4), "PATCH 0")
+        with open(out, "rb") as f:
+            got = f.read()
+        self.assertEqual((got[0x30:0x33], got[0x3744:0x3760]), (b" UE", b"For EUROPE.".ljust(28)))
+        self.assertEqual(self.rgn("patch", src, out, 0), "PATCH -1")                  # unknown region: unchanged
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), bytes(ip))
+
+    def test_dir_records_are_bounds_checked(self):
+        rng = random.Random(297)
+        for i in range(200):
+            sec = bytes(rng.randrange(256) for _ in range(2048))
+            out = self.rgn("dir", self.put("r.bin", sec), "1ST_READ.BIN")
+            self.assertTrue(out.startswith("DIR found="), out)
+
+    def test_chuchu_rocket_backup(self):
+        """the user's own dump (read only, never copied into the repository): the same answers the Python check gave"""
+        t3 = os.path.join(CHUCHU_BACKUP, "ChuChu Rocket! (USA) (En,Ja,Fr,De,Es) (Track 03).bin")
+        if not os.path.exists(t3):
+            self.skipTest("no ChuChu Rocket backup (NETGD_CHUCHU_DIR)")
+        self.assertEqual(self.rgn("ip", t3, 16), "IP area=2 letters=U product=MK-51049 boot=1:1ST_READ.BIN")
+        self.assertEqual(self.rgn("pvd", t3, 45000, 16 * 2352 + 16), "PVD r=0 root=45020 secs=1 rel=0")
+        self.assertEqual(self.rgn("dir", t3, "1ST_READ.BIN", 20 * 2352 + 16), "DIR found=1 ext=548251 size=1532256")
+
+
+class TestRegionBoot(UiBase):
+    """R297 (DC TOOLBOX build): a GD-ROM whose area symbols leave the console's region out is started directly after the
+    mount (REGIONBOOT); every other launch hands off exactly as before (R270, R271)."""
+    exe = EXE_TB
+
+    def lib(self, area03=" U", area04="J", cdi_area=None, extra=None):
+        files = {}
+        for name, data in fx.cue_redump(fs_with_area(area03)).items():
+            files["/03/" + name] = data
+        for name, data in fx.gdi_set(fs_with_area(area04, product="HDR-0080"), ss=2352).items():
+            files["/04/" + name] = data
+        if cdi_area is not None:
+            files["/05/GAME.CDI"] = fx.cdi_image(35, fx.sectors(fs_with_area(cdi_area)))
+        files.update(extra or {})
+        return self.card(files)
+
+    def run_env(self, img, script, env=None, exe=None, slots="3,4,5"):
+        e = dict(os.environ)
+        e.pop("NM_HOST_RBOOT_FAIL", None)
+        e.pop("NM_CONSOLE_REGION", None)
+        e.update(env or {})
+        r = run_child([exe or self.exe, "ui", img, str(self.SECTORS), "--script", script, "--slots", slots], env=e)
+        run = UiRun(r.stdout, r.returncode)
+        run.rboot = re.findall(r"^REGIONBOOT (.*)$", r.stdout, re.M)
+        run.hrows = [l[4:] for l in r.stdout.splitlines() if re.match(r"^H\d\d\|", l)]
+        return run
+
+    def test_us_disc_on_a_japanese_console_starts_directly(self):
+        run = self.run_env(self.lib(), "scan A t:2000")
+        self.assertEqual(run.rc, 0, run.text)
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, [], ["area=2 product=MK-51049"]), run.text)
+        self.assertIn("  Starting 03 (disc U, console J) ...", run.hrows, run.text)
+
+    def test_matching_and_region_free_discs_keep_the_bios_hand_off(self):
+        img = self.lib(area03="JUE")
+        run = self.run_env(img, "scan A t:2000")
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["reboot"], []), run.text)
+        run = self.run_env(img, "scan D A t:2000")                                                 # 04: a J disc
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (4, ["reboot"], []), run.text)
+        self.assertIn("  Starting 04 ...", run.hrows, run.text)
+        # the Information screen's BIOS hand-off is kept for those too
+        run = self.run_env(img, "scan X A A B B D A t:2000")
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (4, ["bios"], []), run.text)
+
+    def test_console_region_decides(self):
+        img = self.lib()
+        run = self.run_env(img, "scan A t:2000", {"NM_CONSOLE_REGION": "U"})                       # US disc on a US console
+        self.assertEqual((run.handoff, run.rboot), (["reboot"], []), run.text)
+        run = self.run_env(img, "scan D A t:2000", {"NM_CONSOLE_REGION": "U"})                     # J disc on a US console
+        self.assertEqual((run.n("mounted"), run.handoff, len(run.rboot)), (4, [], 1), run.text)
+        self.assertIn("  Starting 04 (disc J, console U) ...", run.hrows, run.text)
+        run = self.run_env(img, "scan A t:2000", {"NM_CONSOLE_REGION": "E"})
+        self.assertEqual((run.handoff, len(run.rboot)), ([], 1), run.text)
+        run = self.run_env(img, "scan A t:2000", {"NM_CONSOLE_REGION": "?"})                       # unknown: as before
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["reboot"], []), run.text)
+
+    def test_unknown_area_cd_images_and_unreadable_ip_keep_the_bios_hand_off(self):
+        run = self.run_env(self.lib(area03="        "), "scan A t:2000")                             # no area symbol
+        self.assertEqual((run.handoff, run.rboot), (["reboot"], []), run.text)
+        run = self.run_env(self.lib(cdi_area=" U"), "scan D D A t:2000")                            # a CD (CDI): not handled
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (5, ["reboot"], []), run.text)
+        img = self.card({"/03/DISC.GDI": GDI3})                                                     # no track file
+        run = self.run_env(img, "scan A t:2000", slots="3")
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["reboot"], []), run.text)
+
+    def test_a_failed_direct_start_says_so_then_hands_off_as_before(self):
+        run = self.run_env(self.lib(), "scan A t:1000 dump t:4000", {"NM_HOST_RBOOT_FAIL": "7"})
+        self.assertIn("REGIONBOOT-FAIL 7", run.text)
+        self.assertIn("  Direct start failed (step 7)", run.rows, run.text)
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["reboot"], []), run.text)
+
+    def test_the_direct_start_stops_the_network_first(self):
+        """the direct start (arch_exec) stops nothing in the network either: as the restart, nm_net_shutdown before 52 82,
+        even with the BIOS hand-off chosen"""
+        img = self.lib()
+        run = self.run_env(img, "scan Y t:100 B scan X A A B B A t:2000")
+        self.assertEqual((run.n("mounted"), run.handoff, len(run.rboot)), (3, [], 1), run.text)
+        lines = run.text.splitlines()
+        sd = next((i for i, l in enumerate(lines) if l.startswith("NETSHUTDOWN")), -1)
+        mt = next((i for i, l in enumerate(lines) if l.startswith("FW 52 82")), -1)
+        self.assertTrue(0 <= sd < mt, run.text)
+
+    def run_b4(self, img, script, *opts, env=None):
+        e = dict(os.environ)
+        e.pop("NM_HOST_RBOOT_FAIL", None)
+        e.pop("NM_CONSOLE_REGION", None)
+        e.update(env or {})
+        r = run_child([self.exe, "ui", img, str(self.SECTORS), "--script", script, "--slots", "3,4,5", "--fwlist", "3,4,5", "--caps", "48"] + list(opts),
+                      env=e)
+        run = UiRun(r.stdout, r.returncode)
+        run.rboot = re.findall(r"^REGIONBOOT (.*)$", r.stdout, re.M)
+        return run
+
+    def test_b4_the_sd_session_is_over_before_the_direct_start(self):
+        """coordinator review (CD audio): b4 refuses CD_PLAY while the SD write session is armed, and the direct start resets
+        nothing.  The launch DISARMs before 52 82; the direct start asks INFO (E0 13) again after the mount and starts only
+        when it says idle"""
+        run = self.run_b4(self.lib(), "scan A t:2000")
+        self.assertEqual((run.handoff, len(run.rboot)), ([], 1), run.text)
+        pk = [p[:5] for p in run.packets]
+        m = max(i for i, p in enumerate(pk) if p == "52 82")
+        self.assertIn("E0 11", pk[:m], run.text)                             # DISARM before the mount
+        self.assertIn("E0 13", pk[m:], run.text)                             # INFO after it
+        self.assertNotIn("E0 10", pk[m:], run.text)                          # never armed again
+        # a DISARM that fails and leaves the session armed: 52 82 is refused (as b4 does), so neither start happens: the
+        # launch dialog (the INFO check after the mount is a second guard that this model cannot reach)
+        run = self.run_b4(self.lib(), "scan A t:1000 dump", "--failend", "stuck")
+        self.assertEqual((run.handoff, run.rboot, run.n("mounted")), ([], [], 0), run.text)
+        self.assertEqual(run.head["state"], "6", run.text)                  # NM_S_DIALOG
+
+    def test_the_folder_01_menu_build_and_card_writes_are_unchanged(self):
+        img = self.lib()
+        run = self.run_env(img, "scan A t:2000", exe=EXE)                                           # NM_REGION_BOOT=0
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["bios"], []), run.text)
+        # no card I/O after the decision: nothing written, the settings save is the only write as before
+        run = self.run_env(img, "scan A t:2000")
+        self.assertEqual(run.n("cmd_writes"), self.run_env(self.lib(area03="JUE"), "scan A t:2000").n("cmd_writes"), run.text)
 
 
 if __name__ == "__main__":

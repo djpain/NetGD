@@ -38,6 +38,7 @@
 #include "nm_fwpos.h"
 #include "ngfs.h"
 #include "ff.h"
+#include "nm_region.h"
 
 static int bad;
 
@@ -477,6 +478,7 @@ static int ui_cmd(int argc, char **argv)
         else if (!strcmp(argv[i], "--nofw")) sim_fw_dead = 1;
         else if (!strcmp(argv[i], "--caps") && i + 1 < argc) sim_caps = (uint8_t)atoi(argv[++i]);
         else if (!strcmp(argv[i], "--sdw-refuse")) sim_sdw_refuse = 1;
+        else if (!strcmp(argv[i], "--failend") && i + 1 < argc) sim_fail_end = !strcmp(argv[++i], "stuck") ? 2 : 1;   /* R297: the DISARM */
         else if (!strcmp(argv[i], "--dev1-silent")) sim_dev1_silent = 1;
         else if (!strcmp(argv[i], "--fwlist") && i + 1 < argc) {      /* b4's positional 52 82: the firmware's folder order */
             char *s = argv[++i], *p;
@@ -1265,8 +1267,92 @@ static int fwpos_cmd(int argc, char **argv)
     return sim_dev1_refused ? 3 : 0;
 }
 
+/* R297: the pure parts of the direct start (nm_region.h), for run_tests.py TestRegionPure.
+     rgn ip <file> [offset]          area, product, boot file of the IP.BIN header at offset (default 0)
+     rgn dir <file> <name> [offset]  the directory record of <name> in the 2048-byte sector at offset
+     rgn pvd <file> <fs_lba> [offset] the root directory of the PVD sector at offset
+     rgn toc <first> <last> <entry1> ...  the high-density area's first FAD (words in hex)
+     rgn direct <console> <area> / rgn len <size> */
+static long rgn_read(const char *path, long off, uint8_t *buf, size_t n)
+{
+    FILE *f = fopen(path, "rb");
+    long got;
+    if (!f) return -1;
+    if (fseek(f, off, SEEK_SET)) { fclose(f); return -1; }
+    got = (long)fread(buf, 1, n, f);
+    fclose(f);
+    return got;
+}
+
+static int rgn_cmd(int argc, char **argv)
+{
+    static uint8_t buf[2048];
+    const char *w = argv[2];
+    if (!strcmp(w, "ip") && argc >= 4) {
+        char prod[16], boot[20], let[4];
+        long n = rgn_read(argv[3], argc >= 5 ? strtol(argv[4], NULL, 0) : 0, buf, sizeof buf);
+        unsigned a;
+        if (n < 0) return 2;
+        a = nm_region_area(buf, (size_t)n);
+        nm_region_letters(a, let, sizeof let);
+        nm_region_product(buf, (size_t)n, prod, sizeof prod);
+        printf("IP area=%u letters=%s product=%s boot=%d:%s\n", a, let, prod,
+               nm_region_bootname(buf, (size_t)n, boot, sizeof boot), boot);
+        return 0;
+    }
+    if (!strcmp(w, "dir") && argc >= 5) {
+        uint32_t ext = 0, size = 0;
+        int r;
+        memset(buf, 0, sizeof buf);
+        if (rgn_read(argv[3], argc >= 6 ? strtol(argv[5], NULL, 0) : 0, buf, sizeof buf) < 0) return 2;
+        r = nm_region_dir_find(buf, argv[4], &ext, &size);
+        printf("DIR found=%d ext=%u size=%u\n", r, (unsigned)ext, (unsigned)size);
+        return 0;
+    }
+    if (!strcmp(w, "pvd") && argc >= 5) {
+        uint32_t lba = 0, secs = 0, rel = 0;
+        int r;
+        memset(buf, 0, sizeof buf);
+        if (rgn_read(argv[3], argc >= 6 ? strtol(argv[5], NULL, 0) : 0, buf, sizeof buf) < 0) return 2;
+        r = nm_region_pvd_root(buf, (uint32_t)strtoul(argv[4], NULL, 0), &lba, &secs, &rel);
+        printf("PVD r=%d root=%u secs=%u rel=%u\n", r, (unsigned)lba, (unsigned)secs, (unsigned)rel);
+        return 0;
+    }
+    if (!strcmp(w, "toc") && argc >= 5) {
+        uint32_t e[99];
+        memset(e, 0xFF, sizeof e);
+        for (int i = 5; i < argc && i - 5 < 99; i++) e[i - 5] = (uint32_t)strtoul(argv[i], NULL, 16);
+        printf("TOC fad=%u\n", (unsigned)nm_region_hd_fad(e, (uint32_t)strtoul(argv[3], NULL, 16),
+                                                          (uint32_t)strtoul(argv[4], NULL, 16)));
+        return 0;
+    }
+    if (!strcmp(w, "direct") && argc >= 5) {
+        printf("DIRECT %d\n", nm_region_direct((unsigned)strtoul(argv[3], NULL, 0), (unsigned)strtoul(argv[4], NULL, 0)));
+        return 0;
+    }
+    if (!strcmp(w, "patch") && argc >= 6) {         /* rgn patch <in 32 KiB> <out> <console 1|2|4> */
+        static uint8_t ipb[NM_IP_SIZE];
+        FILE *f;
+        int r;
+        memset(ipb, 0, sizeof ipb);
+        if (rgn_read(argv[3], 0, ipb, sizeof ipb) < 0) return 2;
+        r = nm_region_patch_ip(ipb, sizeof ipb, (unsigned)strtoul(argv[5], NULL, 0));
+        if (!(f = fopen(argv[4], "wb"))) return 2;
+        fwrite(ipb, 1, sizeof ipb, f);
+        fclose(f);
+        printf("PATCH %d\n", r);
+        return 0;
+    }
+    if (!strcmp(w, "len") && argc >= 4) {
+        printf("LEN %u\n", (unsigned)nm_region_exec_len((uint32_t)strtoul(argv[3], NULL, 0)));
+        return 0;
+    }
+    return 2;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc >= 3 && !strcmp(argv[1], "rgn")) return rgn_cmd(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "selftest")) return selftest();
     if (argc >= 4 && !strcmp(argv[1], "ui")) return ui_cmd(argc, argv);
     if (argc >= 4 && !strcmp(argv[1], "serve")) return serve_cmd(argc, argv);

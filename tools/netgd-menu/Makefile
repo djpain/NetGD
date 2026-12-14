@@ -51,7 +51,8 @@ endif
 
 MENU_OBJS = $(addprefix $(OBJDIR)/, nm_text.o nm_slot.o nm_cfgparse.o nm_ipbin.o nm_list.o nm_input.o nm_screen.o \
               nm_scan.o nm_launch.o nm_disc.o nm_art.o nm_gdtex.o nm_pvr.o nm_ui.o ngtp_frame.o ngtp_srv.o main_kos.o plat_kos.o net_kos.o nm_netup.o nm_sd.o nm_store.o nm_order.o nm_fwpos.o \
-              nm_tools.o tools_kos.o tools_embed.o nm_view.o view_kos.o)
+              nm_tools.o tools_kos.o tools_embed.o nm_view.o view_kos.o \
+              nm_region.o rboot_kos.o)
 # the new look (docs/design/ui-a.md): the renderer and font atlas shared with netgd-mgr (../netgd-ui/src)
 UI = ../netgd-ui/src
 UI_OBJS = $(addprefix $(OBJDIR)/ui_, ui_render.o ui_tr.o ui_font_data.o ui_banner.o)
@@ -65,6 +66,17 @@ KOS_CFLAGS += -I src -I $(RECV)/src -I $(FATFS) -I $(UI) -DNM_VIEW=1 -std=gnu11 
 # NM_SHOW_SLOT1=1 lists folder 01 too
 ifneq ($(NM_HANDOFF_DEFAULT),)
   KOS_CFLAGS += -DNM_HANDOFF_DEFAULT=$(NM_HANDOFF_DEFAULT)
+endif
+# R297: make NM_REGION_BOOT=0|1 - start another region's GD-ROM directly (default: 1 in the DC TOOLBOX build, 0 otherwise;
+# src/nm_region.h)
+ifneq ($(NM_REGION_BOOT),)
+  KOS_CFLAGS += -DNM_REGION_BOOT=$(NM_REGION_BOOT)
+endif
+ifneq ($(NM_RB_NO_PATCH),)
+  KOS_CFLAGS += -DNM_RB_NO_PATCH=$(NM_RB_NO_PATCH)
+endif
+ifneq ($(NM_IP_BOOT_OFF),)
+  KOS_CFLAGS += -DNM_IP_BOOT_OFF=$(NM_IP_BOOT_OFF)
 endif
 ifneq ($(NM_SHOW_SLOT1),)
   KOS_CFLAGS += -DNM_SHOW_SLOT1=$(NM_SHOW_SLOT1)
@@ -110,8 +122,8 @@ tcpfix:
 include $(KOS_BASE)/Makefile.rules
 
 clean:
-	-rm -rf build/kos build/kos-fix build/kos-tools
-	-rm -f netgd-menu.elf netgd-menu-tcpfix.elf netgd-tools.elf
+	-rm -rf build/kos build/kos-fix build/kos-tools build/kos-rbtest
+	-rm -f netgd-menu.elf netgd-menu-tcpfix.elf netgd-tools.elf rbtest.elf rbtest.bin
 
 rm-elf:
 	-rm -f $(TARGET)
@@ -224,4 +236,19 @@ endif
 	printf 'netgd-mgr runs from this folder ($(TOOLBOX_TITLE)): it does not let the PC change it (guard G5)\r\n' > $(TOOLS_SD)/NETGD-MGR.TAG
 	@echo "Built $(TOOLS_CDI); SD folder: $(TOOLS_SD) (copy it as one folder to any free folder number)"
 
-.PHONY: all tcpfix clean rm-elf run cdi tools-bins toolsdisc FORCE
+# ---- R297: the emulator check of the direct start (test/rboot_emu_kos.c; test/rboot_emu_gdi.py makes the GD-ROM image).
+# Not part of any disc; not built by CI.  rbtest.bin is the unscrambled boot file (GD-ROM). ----
+RBT_DIR = build/kos-rbtest
+rbtest:
+	mkdir -p $(RBT_DIR)
+	kos-cc $(KOS_CFLAGS) -c test/rboot_emu_kos.c -o $(RBT_DIR)/rboot_emu_kos.o
+	kos-cc $(KOS_CFLAGS) -c src/rboot_kos.c -o $(RBT_DIR)/rboot_kos.o
+	kos-cc $(KOS_CFLAGS) -c src/nm_region.c -o $(RBT_DIR)/nm_region.o
+	kos-cc -o rbtest.elf $(RBT_DIR)/rboot_emu_kos.o $(RBT_DIR)/rboot_kos.o $(RBT_DIR)/nm_region.o
+	$(OBJCOPY) -R .stack -O binary rbtest.elf rbtest.bin
+	@echo "Built rbtest.elf / rbtest.bin (py -3 test/rboot_emu_gdi.py <IP.BIN> rbtest.bin <out folder>)"
+
+rbtest-cdi: rbtest
+	$(MKDCDISC) -N -e rbtest.elf -o rbtest.cdi -n "RBTEST"
+
+.PHONY: all tcpfix clean rm-elf run cdi tools-bins toolsdisc rbtest rbtest-cdi FORCE

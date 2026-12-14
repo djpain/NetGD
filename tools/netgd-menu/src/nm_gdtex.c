@@ -339,6 +339,12 @@ void nm_gt_begin(nm_gt_t *g, const nm_gt_io_t *io)
     g->phase = P_LIST;
 }
 
+void nm_gt_begin_ip(nm_gt_t *g, const nm_gt_io_t *io)
+{
+    nm_gt_begin(g, io);
+    g->want_ip = 1;
+}
+
 static void close_file(nm_gt_t *g)
 {
     if (g->open_name[0]) g->io->close(g->io->ctx);
@@ -564,6 +570,7 @@ static int phase(nm_gt_t *g, int *u, uint16_t *out)
     switch (g->phase) {
     case P_LIST:
         g->kind = g->io->image(g->io->ctx, g->img, sizeof g->img);
+        g->img_kind = g->kind;                          /* kept: kind becomes the result when the walk ends */
         *u = 0;                                         /* a directory listing: the step's work */
         if (g->kind < 0) return NM_GT_CARD;
         if (g->kind == NM_GT_IMG_NONE || !g->img[0]) return NM_GT_NOPIC;
@@ -654,6 +661,12 @@ static int phase(nm_gt_t *g, int *u, uint16_t *out)
         const uint8_t *s;
         uint32_t rlba, rsize;
         if (g->fs_lba > NONE32 - 64) return NM_GT_NOPIC;
+        if (g->want_ip) {                               /* nm_gt_begin_ip: the IP.BIN's first sector, then done */
+            g->want = g->fs_lba;
+            if ((r = fetch(g, u)) != GT_OK) return r;
+            memcpy(g->ip, sec + g->f_ud, NM_GT_IP);
+            return NM_GT_DONE;
+        }
         g->want = g->fs_lba + 16;
         if ((r = fetch(g, u)) != GT_OK) return r;
         s = sec + g->f_ud;

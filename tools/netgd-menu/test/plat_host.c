@@ -8,6 +8,9 @@
 #include "ng_plat.h"
 #include "ff.h"
 #include "plat_host.h"
+#include "nm_region.h"
+
+static void dump_rows(void);
 
 uint32_t nm_host_now;
 uint32_t nm_host_buttons;
@@ -65,6 +68,29 @@ int nm_plat_console_lang(void)
     if (e && e[0]) return !strcmp(e, "ja") ? 1 : !strcmp(e, "en") ? 0 : -1;
     return nm_host_console_lang;
 }
+/* R297: the console's region (NM_CONSOLE_REGION=J|U|E, default J; anything else: unknown) and the direct start (prints
+   REGIONBOOT and the IP.BIN it was given, then exits as nm_plat_handoff; NM_HOST_RBOOT_FAIL=<n> makes it give up with -n) */
+unsigned nm_plat_console_region(void)
+{
+    const char *e = getenv("NM_CONSOLE_REGION");
+    if (!e || !e[0]) return NM_AREA_J;
+    return !strcmp(e, "J") ? NM_AREA_J : !strcmp(e, "U") ? NM_AREA_U : !strcmp(e, "E") ? NM_AREA_E : 0;
+}
+int nm_plat_region_boot(const uint8_t *ip)
+{
+    const char *e = getenv("NM_HOST_RBOOT_FAIL");
+    char prod[16];
+    if (e && e[0]) {
+        printf("REGIONBOOT-FAIL %d\n", atoi(e));
+        fflush(stdout);
+        return -atoi(e);
+    }
+    nm_region_product(ip, 256, prod, sizeof prod);
+    dump_rows();
+    printf("REGIONBOOT area=%u product=%s\n", nm_region_area(ip, 256), prod);
+    fflush(stdout);
+    exit(0);
+}
 int nm_plat_dcload(void) { return nm_host_dcload; }
 uint32_t nm_plat_entropy(void) { return nm_host_entropy; }
 
@@ -80,13 +106,18 @@ void nm_plat_present(const nm_screen_t *s)
     nm_host_frames++;
 }
 
-void nm_plat_handoff(int mode)
+static void dump_rows(void)
 {
     char row[NM_COLS + 1];
     for (int r = 0; r < NM_ROWS; r++) {                 /* what was on the screen when the BIOS took over */
         nm_screen_row_text(&nm_host_screen, r, row);
         if (row[0]) printf("H%02d|%s\n", r, row);
     }
+}
+
+void nm_plat_handoff(int mode)
+{
+    dump_rows();
     printf("HANDOFF %s\n", mode == NM_HANDOFF_REBOOT ? "reboot" : "bios");
     fflush(stdout);
     exit(0);                    /* atexit() prints the SIM summary line */

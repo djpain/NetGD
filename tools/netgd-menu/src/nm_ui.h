@@ -13,6 +13,8 @@
 #include "nm_tools.h"
 #include "nm_store.h"
 #include "nm_order.h"
+#include "nm_region.h"
+#include "nm_gdtex.h"
 #include "ngtp_srv.h"
 #include "fwctl.h"
 #include "ng_btnguard.h"
@@ -137,6 +139,13 @@ typedef struct nm_ui {
     char start_msg[NM_COLS + 1];        /* HANDOFF: the line shown */
     int handoff_target;                 /* HANDOFF: NM_HANDOFF_* */
     uint32_t handoff_since;
+    uint32_t handoff_wait;              /* HANDOFF: the message stays this long (ms) before the hand-off */
+    /* R297: a disc of another region (nm_region.h) */
+    unsigned console_region;            /* nm_plat_console_region() at the start: NM_AREA_* bit, 0 unknown */
+    int direct;                         /* the launch under way starts the disc directly (NM_HANDOFF_DIRECT) */
+    unsigned direct_area;               /* ... the disc's area bits (from the card) */
+    uint8_t direct_ip[NM_GT_IP];        /* ... the IP.BIN header read from the card before the mount */
+    int direct_err;                     /* the last direct start that gave up: NM_RB_E_* (0 none) */
 
     /* the Tools menu (nm_tools.h) */
     int tools_cursor;                   /* NM_TI_* */

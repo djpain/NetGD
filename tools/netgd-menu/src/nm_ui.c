@@ -81,6 +81,7 @@ void nm_ui_init(nm_ui_t *ui)
     ui->handoff_mode = NM_HANDOFF_DEFAULT;
     ui->lang_mode = NM_LANG_AUTO;
     ui->console_lang = nm_plat_console_lang();          /* once, at the start (a flash ROM read: KOS, single thread) */
+    ui->console_region = NM_REGION_BOOT ? nm_plat_console_region() : 0;     /* the same (R297) */
     ui->idle_ms = 300000;
     ui->confirm_max_ms = 30000;
     nm_ui_set_tcpfix(ui, NM_TCPFIX);
@@ -445,6 +446,7 @@ static void enter_handoff(nm_ui_t *ui, const char *msg, int target)
     snprintf(ui->start_msg, sizeof ui->start_msg, "%s", msg);
     ui->handoff_target = target;
     ui->handoff_since = ui->now;
+    ui->handoff_wait = 100;
     ui->state = NM_S_HANDOFF;
 }
 
@@ -530,6 +532,22 @@ static void launch_folder(nm_ui_t *ui, int remember)
     /* R277: the settings first, while the card is still mounted and (b4) armed: ARM ... write, read back, VERIFY ... DISARM,
        then `52 82`.  `52 82` may start rstgrace's 8 s reboot window, so nothing new comes after it; a failed or refused
        write only leaves the settings unsaved (bounded: one 8-sector write, its read-back, one VERIFY). */
+    /* R297: a game whose IP.BIN (read now from the card, while it is mounted) leaves this console's region out is started
+       directly after the mount (nm_region.h); every other launch hands off exactly as before.  Unknown region, no IP.BIN
+       found, a card error: the BIOS hand-off. */
+    ui->direct = 0;
+    ui->direct_area = 0;
+    if (NM_REGION_BOOT && remember && ui->console_region && ui->sd_mounted) {
+        uint8_t ip[NM_GT_IP];
+        int gd = 0;
+        if (nm_art_read_ip(&ui->art, folder, ip, &gd) == 0) {
+            ui->direct_area = nm_region_area(ip, sizeof ip);
+            if (gd && nm_region_direct(ui->console_region, ui->direct_area)) {     /* GD-ROM only (nm_region.h) */
+                ui->direct = 1;
+                memcpy(ui->direct_ip, ip, sizeof ip);
+            }
+        }
+    }
     if (remember) snprintf(ui->store.cur.last_folder, sizeof ui->store.cur.last_folder, "%s", folder);
     settings_save(ui);
     /* The restart hand-off (arch_reboot) stops nothing in the hardware, and leaving the transfer screen (net_close) only
@@ -537,7 +555,7 @@ static void launch_folder(nm_ui_t *ui, int remember)
        `52 82`, so that it stays outside rstgrace's 8 s, as netgd-mgr's "back" does (mgr_plat_back_netdown).  From here the
        network is final (KOS 2.3: no second net_init): if the launch fails, Y says NM_NETUP_MSG_STOPPED.  The BIOS
        hand-off and START are unchanged (no network shutdown, as before). */
-    if (ui->handoff_mode == NM_HANDOFF_REBOOT && nm_net_tried() && !nm_net_final()) nm_net_shutdown();
+    if ((ui->handoff_mode == NM_HANDOFF_REBOOT || ui->direct) && nm_net_tried() && !nm_net_final()) nm_net_shutdown();
     nm_art_cancel(&ui->art);                                        /* its file must be closed before the volume goes */
     nm_launch_begin(&ui->launch, ui->fw_pos ? ui->fw_pos : number, folder, nm_ini_ready_limit_ms(&ui->ini));
     ui->sd_mounted = 0;
@@ -552,14 +570,39 @@ static void back_to_list(nm_ui_t *ui)
     ui->state = NM_S_LIST;
 }
 
+/* R297: before the direct start the firmware's SD write session must be over.  While it is armed b4 refuses CD_PLAY
+   (b4_srv.rs: "cd play refused: sdw armed", CHECK 5/24/00) and a disc switch; with the BIOS hand-off the reset ended it, but
+   the direct start resets nothing, so the game's CD audio would stay silent until the session's idle timeout.  launch_folder
+   has DISARMed (nm_sd_end) and `52 82` succeeding means b4 saw no armed session; this asks INFO once more, DISARMs again if
+   needed and gives up the direct start (the BIOS hand-off) when INFO still says armed or cannot be read.  1 = idle. */
+static int direct_sd_idle(nm_ui_t *ui)
+{
+    ng_sdwinfo_t in;
+    if (!(ui->fw.caps & FW_CAP_SDW)) return 1;                      /* no session on this firmware */
+    for (int i = 0; i < 2; i++) {
+        memset(&in, 0, sizeof in);
+        if (fw_sdw_info(&in) != 0) return 0;
+        if (!(in.flags & FW_SDW_INFO_ARMED)) return 1;
+        fw_sdw_disarm();
+    }
+    return 0;
+}
+
 static void launch_frame(nm_ui_t *ui)
 {
     char label[NM_FOLDER_MAX + 1], msg[NM_COLS + 1];
     switch (nm_launch_step(&ui->launch)) {
     case NM_L_OK:
         folder_label(ui, label, sizeof label);
-        snprintf(msg, sizeof msg, "Starting %s ...", label);
-        enter_handoff(ui, msg, ui->handoff_mode);
+        if (ui->direct) {               /* R297: another region's disc, started by the menu itself */
+            char area[4];
+            nm_region_letters(ui->direct_area, area, sizeof area);
+            snprintf(msg, sizeof msg, "Starting %s (disc %s, console %s) ...", label, area, nm_region_name(ui->console_region));
+            enter_handoff(ui, msg, NM_HANDOFF_DIRECT);
+        } else {
+            snprintf(msg, sizeof msg, "Starting %s ...", label);
+            enter_handoff(ui, msg, ui->handoff_mode);
+        }
         break;
     case NM_L_NOIMAGE: show_dialog(ui, NM_DLG_NOIMAGE); break;
     case NM_L_FWERR: show_dialog(ui, NM_DLG_FWERR); break;
@@ -1360,7 +1403,18 @@ void nm_ui_step(nm_ui_t *ui)
         break;
 
     case NM_S_HANDOFF:
-        if (ui->now - ui->handoff_since >= 100) nm_plat_handoff(ui->handoff_target);
+        if (ui->now - ui->handoff_since < ui->handoff_wait) break;
+        if (ui->handoff_target == NM_HANDOFF_DIRECT) {
+            /* returns only when it gave up before starting anything: say why for a moment, then the BIOS hand-off as before */
+            int e = direct_sd_idle(ui) ? -nm_plat_region_boot(ui->direct_ip) : NM_RB_E_ARMED;
+            char msg[NM_COLS + 1];
+            ui->direct_err = e > 0 ? e : NM_RB_E_INIT;
+            snprintf(msg, sizeof msg, "Direct start failed (step %d)", ui->direct_err);
+            enter_handoff(ui, msg, ui->handoff_mode);
+            ui->handoff_wait = 3000;
+            break;
+        }
+        nm_plat_handoff(ui->handoff_target);
         break;
 
     case NM_S_NET_IDLE:

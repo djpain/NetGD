@@ -35,6 +35,7 @@
 #define NM_GT_TRK       8           /* CDI: data tracks of the last session kept */
 #define NM_GT_FILES     100         /* CUE: files whose sizes can be learnt */
 #define NM_GT_ROOT_SECS 32
+#define NM_GT_IP        256         /* nm_gt_begin_ip: the IP.BIN bytes kept (the header: area symbols, product, boot file) */
 #define NM_GT_OPEN_COST 4           /* units charged for an f_open (a directory sector or two, each read twice) */
 
 enum { NM_GT_IMG_NONE = 0, NM_GT_IMG_GDI, NM_GT_IMG_CDI, NM_GT_IMG_CUE };
@@ -82,9 +83,16 @@ typedef struct {
     uint32_t fs_lba, rel, root_lba, root_secs, dir_i;
     uint32_t pvr_lba, pvr_size, pvr_s, pvr_last;
     nm_pvr_t pvr;
+    int img_kind;                       /* NM_GT_IMG_* of the image (kind is the result once the walk has ended) */
+    int want_ip;                        /* nm_gt_begin_ip: stop at the file system's first sector (the IP.BIN) */
+    uint8_t ip[NM_GT_IP];               /* ... its first NM_GT_IP user bytes, when the step said NM_GT_DONE */
 } nm_gt_t;
 
 void nm_gt_begin(nm_gt_t *g, const nm_gt_io_t *io);
+/* The same image walk, but it ends at the first sector of the file system's track (the IP.BIN of a GD-ROM's track 3 or a
+   CDI's last session): NM_GT_DONE with its first NM_GT_IP user bytes in g->ip (`out` is not written).  For the region check
+   before a launch (nm_region.h). */
+void nm_gt_begin_ip(nm_gt_t *g, const nm_gt_io_t *io);
 /* One step with `units` of card reading.  NM_GT_MORE, NM_GT_DONE (the picture is in `out`, 128 x 128 RGB565),
    NM_GT_NOPIC (no picture: nothing more to do), NM_GT_CARD (the card failed).  `out` is written while it works. */
 int nm_gt_step(nm_gt_t *g, int units, uint16_t *out);
