@@ -11,7 +11,7 @@ FW     = ../netgd-fwupd
 OBJDIR = build/kos
 TARGET = netgd-ogfput.elf
 
-OBJS = $(addprefix $(OBJDIR)/, ogfput.o ata_kos.o main_kos.o fw_fwcore.o fw_fwmsg.o)
+OBJS = $(addprefix $(OBJDIR)/, ogfput.o ata_kos.o main_kos.o fw_fwcore.o fw_fwmsg.o ui_banner.o)
 
 KOS_CFLAGS += -DFW_LAYOUT_16K -I src -I $(FW) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2
 ifneq ($(TEST_PAUSE_AT),)
@@ -41,6 +41,10 @@ $(OBJDIR)/%.o: src/%.c | $(OBJDIR)
 	kos-cc $(KOS_CFLAGS) -c $< -o $@
 
 $(OBJDIR)/fw_%.o: $(FW)/%.c | $(OBJDIR)
+	kos-cc $(KOS_CFLAGS) -c $< -o $@
+
+# replaces KallistiOS's banner.o, which carries the user and machine name of whoever built the library
+$(OBJDIR)/ui_banner.o: ../netgd-ui/src/ui_banner.c | $(OBJDIR)
 	kos-cc $(KOS_CFLAGS) -c $< -o $@
 
 $(OBJS): $(wildcard src/*.h) $(FW)/fwcore.h
