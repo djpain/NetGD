@@ -1,4 +1,4 @@
-/* Starting a disc of another region: the pure parts (nm_region.h).  Nothing here has run on a Dreamcast. */
+/* Starting a disc of another region: the pure parts (nm_region.h).  Run on a Japanese Dreamcast with one US disc (LOG R298). */
 #include <stdio.h>
 #include <string.h>
 #include "nm_region.h"
@@ -143,6 +143,25 @@ uint32_t nm_region_exec_len(uint32_t size)
 
 int nm_region_patch_ip(uint8_t *ip, size_t n, unsigned console)
 {
+    /* The three texts are those of KallistiOS's makeip IP template (utils/makeip), used under its licence:
+     *
+     * Copyright (C) 2000, 2001, 2002, 2019, 2020 The KOS Team and contributors.  All rights reserved.
+     *
+     * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+     * following conditions are met:
+     * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+     *    following disclaimer.
+     * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+     *    following disclaimer in the documentation and/or other materials provided with the distribution.
+     *
+     * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+     * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+     * PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+     * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+     * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+     * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+     * OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+     * DAMAGE. */
     static const char *const text[3] = { "For JAPAN,TAIWAN,PHILIPINES.", "For USA and CANADA.", "For EUROPE." };
     static const char sym[3] = { 'J', 'U', 'E' };
     int k = console == NM_AREA_J ? 0 : console == NM_AREA_U ? 1 : console == NM_AREA_E ? 2 : -1;
