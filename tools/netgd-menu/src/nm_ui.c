@@ -1409,6 +1409,7 @@ void nm_ui_step(nm_ui_t *ui)
             int e = direct_sd_idle(ui) ? -nm_plat_region_boot(ui->direct_ip) : NM_RB_E_ARMED;
             char msg[NM_COLS + 1];
             ui->direct_err = e > 0 ? e : NM_RB_E_INIT;
+            ui->now = nm_plat_millis();             /* it blocked for a while: the 3 s below count from now (R312) */
             snprintf(msg, sizeof msg, "Direct start failed (step %d)", ui->direct_err);
             enter_handoff(ui, msg, ui->handoff_mode);
             ui->handoff_wait = 3000;

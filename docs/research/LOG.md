@@ -4479,6 +4479,17 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - **マニュアルの直接起動**：R310 で書いた「BIOS 画面になる場合もあります」は R307 の観察に無い推測だったので消し、「1 回試して DC TOOLBOX に戻った。猶予どおりなら BIOS 画面になる場面で、理由は未調査」だけにした（JA/EN）。
 - **`/pc/` のドライブ**：`tools/netgd-ogfput/README_ja.md` とマニュアル `2-pc.html` を、`dc_run.ps1` で `-PcRoot` を指定すればそのドライブ、指定しなければ ELF のあるドライブ、に揃えた（`dc-bba-tools/scripts/dc_run.ps1` の `$root = if ($PcRoot) {…} else { Split-Path -Parent $Elf }` と `Push-Location $root` で確認）。`docs/design/bba-sd-write.md` の「dc-tool-ip を起動したドライブ」は同じ意味なので変えていない。`index.html` は作り直した。
 - 信頼度：PC の試験で確認済み。実機では動かしていない。
+### R312 直接起動の失敗の道の小さな修正（2026-12-15、ホストのテストとビルドのみ。実機では未確認）
+
+- 読むだけの点検（debug pass）の指摘 3 件を確かめて直した。成功の道（ChuChu Rocket で実機確認済み）は変えていない。
+- `nm_ui.c`：`nm_plat_region_boot` は 1 フレームの中で止まって待つ。失敗して戻った後、`enter_handoff` がフレームの頭の古い `ui->now` で `handoff_since` を付けていたため、3 秒以上かかった失敗では「Direct start failed (step N)」が 1 フレームしか出なかった。失敗の後で `ui->now = nm_plat_millis()` を取り直す。ホストのテスト：偽の `nm_plat_region_boot` が仮想時計を 5 秒進めてから失敗する（`NM_HOST_RBOOT_MS`）→ 1 秒後と 2 秒後の画面にまだ表示がある（修正前は 0 回）。
+- `rboot_kos.c`：失敗の道（手順 1..11、すべて `cdrom_init` の後）で `cdrom_shutdown` を呼ぶ。KOS の GD-ROM の vblank と G1 DMA の割り込み処理を外してから BIOS へ渡す（`arch_menu` は KOS を止めないため）。KOS 9ba0350f：`cdrom_init` は自分の `cdrom_reinit` の前に `inited` を立てるので手順 1 の失敗でも外れ、何も付けていなければ何もしない。成功の道の `cdrom_shutdown` → `arch_exec_at` はそのまま。
+- `nm_region.c`：TOC の最初のトラックの判定を control == 4 から control のビット 2（4 または 6 = コピー可のデータ）に。ホストのテスト（`TestRegionPure`）：control 6 はデータ、0..3（音声）は今までどおりデータでない。
+- 見送り：本体の地域を `ui->console_region` から渡す案（関数の形が変わり、成功の道にも触れるため）。読み込みのタイムアウトは足さない（別に記録する）。
+- ホストのテスト（`tools/netgd-menu/test/run_tests.py`）すべて成功（233 件。ChuChu のテストは既定の控え `H:\DC\sd-backup-20261214\03` を読むだけで実行）。DreamSDK の `make tools-bins && make clean && make && make toolsdisc` は警告 0。`DC-Toolbox.cdi` sha256 `9bf75720…`（下の追記で `9f986fa7…` に置き換え）（ブランチ `fix/dbg2-direct-start`、未マージ）。
+- 実機で確かめること：DC TOOLBOX から ChuChu Rocket（米国版）の直接起動、音楽（CD-DA）、Crazy Taxi（BIOS 経由の起動）。
+- 追記（Sonnet のレビュー）：control のビット 2 だけの判定では、空の項目 0xFFFFFFFF（control 0xF）や control 0xC なども通り、FAD 0xFFFFFF を返していた（以前は 0 → `fad < 150` で手順 3 ですぐ失敗。今は IP.BIN の読みまで進み、タイムアウトが無いので長く待ちうる）。判定を control 4..7 だけに（空の項目、0..3、8..F は 0）。テストに空の項目・control 8/C/D/E/F（拒否）と 4..7（受理）を足した（修正前は空の項目で `fad=16777215` になり失敗）。レビューの案のうち「項目の track 番号 `(e>>16)&0xFF` を照合する」は採らなかった：GETTOC2 の項目のビット 16..23 は FAD の一部で、track 番号は `first` / `last` の語にしか無い（KOS `TOC_LBA` = 0x00FFFFFF、`TOC_TRACK` は first/last 用）。`rboot_kos.c` の注記を正確に：`cdrom_shutdown` は vblank と G1 DMA の割り込み処理を外すが、`syscall_gdrom_init` と G1 DMA のメモリのロック解除は元に戻さない（BIOS がドライブを初期化し直す）。
+- 追記後：ホストのテストすべて成功、DreamSDK のビルドは警告 0、`DC-Toolbox.cdi` sha256 `9f986fa7d15c71368bd574654bb354c934c58ea2c8385ca6d4b2c67d673f6997`。
 
 ## 判断の記録（Decisions）
 
