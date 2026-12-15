@@ -24,7 +24,7 @@ powershell -File tools\ci-local\run.ps1 --only builds   # PowerShell から
   2E の `release-z,resident,sd-fast` は `tools/fwsize/check.py --gate-2e`(パッド前の使用量が 122,880 B 以下)で検査し、余裕を表示する。
 - tests: `cargo test`(lzma, gamecfg, discimg, psload, bootcore, sdfast, fatmap, stackmark, pinfind, tools/sdmmc-robustness)、
   fwupdater は `--lib --target <rustc のホスト>`(自動判定)、gdprobe の C テスト(作業コピー上で実行)。
-- tools: mksdcard, netgd-send, fwbackup(約 12 分、`FWBACKUP_TEST_WRAPPER=1`), fwimage, netgd-recv, netgd-menu, netgd-t2, pinfind, fwsize。
+- tools: mksdcard, netgd-send, fwbackup(約 12 分、`FWBACKUP_TEST_WRAPPER=1`), fwimage, netgd-recv, netgd-menu, netgd-t2, netgd(PC の CLI / GUI / MCP、偽の Dreamcast 相手。`py -3` で実行。PySide6 / MCP SDK が無ければその試験は skip、CI の `netgd-pc`), pinfind, fwsize。
   CI の対象外だが netgd-expect も実行する。netgd-fwupd も実行する(gen_msgs.py --check は改行コードを無視する)。
 - fpga: Amaranth のシミュレーションと生成 Verilog のコミット済み確認（約 7 分、うち FIFO の等価性の確認が約 4.5 分）。Python は既定で本体のチェックアウトの `fpga/amaranth/amaranth_env`（`git rev-parse --git-common-dir` の親から探すので、worktree からでも見つかる）。Verilog の確認のあとは生成ファイルを元に戻す（不一致でも作業ツリーを汚さない）。
 
@@ -41,4 +41,5 @@ powershell -File tools\ci-local\run.ps1 --only builds   # PowerShell から
   （版が違うと生成 Verilog の先頭の yosys の版が変わり、Verilog の確認が失敗する）。
   この PC では未導入のため SKIP。
 - tools-netgd-fwupd: CI に無いが実行する。`gen_msgs.py --check` は CRLF/LF の違いを無視するので、autocrlf の checkout でも通る。
+  照合用のファイルは `tests/golden.tmp.<PID>`（使い終わると消す）に作る。`$TMPDIR` の `/tmp` は DreamSDK の sh から Windows の python / gcc に渡すと読めないため（R301）。
 - tools-netgd-ogfput: CI に無いが実行する（BBA 更新の Dreamcast 側、R212。gcc だけで足りる）。

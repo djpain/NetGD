@@ -172,6 +172,9 @@ if want tools; then
         else
             skip tools-netgd-recv "gcc missing"; skip tools-netgd-menu "gcc missing"; skip tools-netgd-t2 "gcc missing"
         fi
+        # The PC software (CLI / GUI / MCP) against the in-process fake Dreamcast (CI job netgd-pc). Qt / MCP
+        # tests skip when PySide6 / the MCP SDK are not installed for that python.
+        step tools-netgd . "cd tools/netgd && $PYNATIVE -m unittest discover -s tests"
         step tools-pinfind . "$PYPLAIN -m unittest discover -s tools/pinfind/tests -v"
         # The flash size gate script (in the CI tools matrix).
         step tools-fwsize . "$PYPLAIN -m unittest discover -s tools/fwsize/tests -v"
@@ -189,7 +192,7 @@ if want tools; then
         fi
         # not in the CI matrix; gen_msgs.py --check ignores CRLF vs LF, so it is safe on an autocrlf checkout.
         if command -v gcc >/dev/null 2>&1; then
-            step tools-netgd-fwupd "$WT/tools/netgd-fwupd" "TMPDIR='$LOGDIR' sh tests/run_tests.sh"
+            step tools-netgd-fwupd "$WT/tools/netgd-fwupd" "sh tests/run_tests.sh"
         else
             skip tools-netgd-fwupd "gcc not found"
         fi
