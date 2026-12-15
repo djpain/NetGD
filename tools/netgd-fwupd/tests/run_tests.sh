@@ -21,12 +21,14 @@ fi
 gcc $FLAGS -fsanitize=address,undefined -o test_all test_all.c $SRC 2>/dev/null \
   || gcc $FLAGS -o test_all test_all.c $SRC
 
-GOLD="${TMPDIR:-/tmp}/netgd-fwupd-golden.$$"
+# The golden files go next to the tests (relative path, per-run suffix), not to $TMPDIR: under DreamSDK's sh
+# with a native Windows python and gcc, a /tmp path is not translated for them (LOG R301).
+GOLD="golden.tmp.$$"
 if [ -n "$PY" ]; then
+    trap 'rm -rf "$GOLD"' EXIT
     mkdir -p "$GOLD"
     "$PY" gen_golden.py "$GOLD"
     FWUPD_GOLDEN_DIR="$GOLD" ./test_all
-    rm -rf "$GOLD"
 else
     ./test_all
 fi
