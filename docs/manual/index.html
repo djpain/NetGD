@@ -48,8 +48,8 @@ tr>*:first-child{border-top:0;background:var(--code)}
 <p class="en" lang="en"><strong>Verified on real hardware with the 2026-12-14 (bug fix) version:</strong> boot, a favourite kept across power-off, files written to the SD card from the PC with <code>netgd</code> (command line and MCP) with matching contents, the list's scrollbar, rows changing places when sorted by name, a multi-disc game grouped into one row with its disc selection screen (checked with unbootable test data), and the PC GUI: connecting, listing, showing the VMU and backing it up to the PC. The firmware was also updated from the SD card with <code>NETGD.OGF</code> and games started (CD audio has not been checked on this firmware). The other 2026-12-13 checks above were not repeated on this version.</p>
 </div>
 <div class="note danger">
-<p><strong>実機でまだ確かめていないこと：</strong>ディスクを選ぶ画面からの複数枚のゲームの起動、VMU の書き戻しと、その失敗・やり直しの画面、PC の GUI からのイメージ送信と VMU への書き込み。このほか、このガイドで <strong>（実機未確認）</strong> の印が付いた所は特に注意してください。</p>
-<p class="en" lang="en"><strong>Not yet verified on real hardware:</strong> booting a multi-disc game from the disc selection screen, VMU restore and its failure and retry screens, and sending images and writing to a VMU from the PC GUI. Also take care wherever this guide says <strong>(not verified on hardware)</strong>.</p>
+<p><strong>実機でまだ確かめていないこと：</strong>ディスクを選ぶ画面からの複数枚のゲームの起動、VMU の書き戻しと、その失敗・やり直しの画面、PC の GUI からの VMU への書き込みと、大きなイメージ（cue/bin）の GUI 送信。このほか、このガイドで <strong>（実機未確認）</strong> の印が付いた所は特に注意してください。</p>
+<p class="en" lang="en"><strong>Not yet verified on real hardware:</strong> booting a multi-disc game from the disc selection screen, VMU restore and its failure and retry screens, and writing to a VMU and sending a large image (cue/bin) from the PC GUI. Also take care wherever this guide says <strong>(not verified on hardware)</strong>.</p>
 </div>
 <h3>ことば / <span lang="en">Terms</span></h3>
 <table>
@@ -548,7 +548,7 @@ py -3 -m netgd.gui</code></pre>
 <li>途中で止まったら「再開」を押すと、続きから送れます。<span class="en" lang="en">If it stops partway, "Resume" continues from where it was.</span></li>
 </ol>
 <figure class="shot"><img src="img/pc-gui-send.png" alt="イメージを送っている画面 / Sending an image"><figcaption>イメージの送信（デモ表示）<span class="en" lang="en">Sending an image (demo mode)</span></figcaption></figure>
-<p class="note">GUI の画面からのイメージ送信は、実機では未確認です（コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。2026-12-14 の版では、接続、SD の一覧、VMU の表示と PC へのバックアップ、セッションの終了を確かめました。<span class="en" lang="en">Sending an image from the GUI window is not verified on hardware (the <code>send</code> command is). What was checked on hardware with the GUI: the <code>GDmenu #</code> column, the VMU listing, renumbering, deleting, and the firmware update window (same-version case). With the 2026-12-14 version: connecting, listing the SD card, showing the VMU and backing it up to the PC, and ending the session.</span></p>
+<p class="note">GUI の画面からのイメージ送信は、2026-12-15 の版で、起動できない小さなダミー（GDI）で確認しました（大きな cue/bin、途中のキャンセルと再開は未確認。コマンドの <code>send</code> は実機で確認済み）。GUI で実機を使って確かめたのは、<code>GDmenu #</code> の列、VMU の一覧表示、番号の整理、削除、ファームウェア更新の窓（同じ版の場合）です。2026-12-14 の版では、接続、SD の一覧、VMU の表示と PC へのバックアップ、セッションの終了を確かめました。<span class="en" lang="en">Sending an image from the GUI window was checked with the 2026-12-15 version using a small unbootable dummy (GDI); a large cue/bin and cancel/resume are not verified (the <code>send</code> command is). What was checked on hardware with the GUI: the <code>GDmenu #</code> column, the VMU listing, renumbering, deleting, and the firmware update window (same-version case). With the 2026-12-14 version: connecting, listing the SD card, showing the VMU and backing it up to the PC, and ending the session.</span></p>
 
 <h3>VMU（メモリーカード）の操作 / <span lang="en">Working with VMUs (memory cards)</span></h3>
 <ol class="steps">
