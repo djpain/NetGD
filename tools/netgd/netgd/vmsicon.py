@@ -3,7 +3,7 @@
 The header (128 bytes) is at the start of a data file and at block 1 (offset 0x200) of a game file (VMS_GAME);
 the directory entry's "header offset" (in blocks) says where.  Layout:
   0x00  VMS description, 16 bytes (Shift-JIS)       0x10  DC (boot ROM file manager) description, 32 bytes
-  0x30  application id, 16 bytes                    0x40  icon count (u16)
+  0x30  application id, 16 bytes (often binary)    0x40  icon count (u16)
   0x42  animation speed (u16)                       0x44  eyecatch type (u16: 0 none, 1 ARGB, 2 256 colours,
   0x46  CRC (u16, data files)                                                      3 16 colours)
   0x48  data size (u32)                             0x60  palette: 16 x ARGB4444 (u16 LE)
@@ -32,6 +32,15 @@ def decode_text(b):
     except UnicodeDecodeError:
         s = raw.decode("shift_jis", "replace")
     return "".join(ch for ch in s if ch >= " " and ch != "\x7f").rstrip()
+
+
+def decode_app_id(b):
+    """the 'application' field (0x30-0x3F): many games keep binary there (HOD2, VOORATAN), not text.  -> the bytes
+    up to the first NUL as text when they are all printable ASCII (0x20-0x7E), else "" (the GUI shows '-')"""
+    raw = bytes(b).split(b"\x00", 1)[0]
+    if not raw or any(c < 0x20 or c > 0x7E for c in raw):
+        return ""
+    return raw.decode("ascii").rstrip()
 
 
 def _crc_table():
@@ -119,7 +128,7 @@ def parse(data, header_offset=0, is_game=False):
     h = data[off:off + HEADER_LEN]
     count, speed, eye, crc = struct.unpack_from("<4H", h, 0x40)
     dlen = struct.unpack_from("<I", h, 0x48)[0]
-    info.desc, info.dc_desc, info.app_id = decode_text(h[0:16]), decode_text(h[16:48]), decode_text(h[48:64])
+    info.desc, info.dc_desc, info.app_id = decode_text(h[0:16]), decode_text(h[16:48]), decode_app_id(h[48:64])
     info.icon_count, info.anim_speed, info.eyecatch, info.crc, info.data_len = count, speed, eye, crc, dlen
     if count == 0 or count > MAX_ICONS or eye not in EYECATCH_BYTES:
         info.problem = "implausible header (icons %d, eyecatch %d)" % (count, eye)
