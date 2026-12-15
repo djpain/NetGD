@@ -4129,6 +4129,12 @@ class TestRegionPure(Base):
         self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", "6100B05E", "01010000"), "TOC fad=45150")
         for c in "0123":
             self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", c + "100B05E"), "TOC fad=0", c)
+        # review: an empty entry (0xFFFFFFFF) and control 8..F (e.g. 0xC, bit 2 set) are not a data track either
+        self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", "FFFFFFFF"), "TOC fad=0")
+        for c in "8CDEF":
+            self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", c + "100B05E"), "TOC fad=0", c)
+        for c in "4567":
+            self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", c + "100B05E"), "TOC fad=45150", c)
 
     def test_iso_lookup_and_layout(self):
         fs = fs_with_area(" U", files={"1ST_READ.BIN": b"\x09\x00" * 3000, "0GDTEX.PVR": b"p" * 10})

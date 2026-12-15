@@ -4467,8 +4467,10 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - `rboot_kos.c`：失敗の道（手順 1..11、すべて `cdrom_init` の後）で `cdrom_shutdown` を呼ぶ。KOS の GD-ROM の vblank と G1 DMA の割り込み処理を外してから BIOS へ渡す（`arch_menu` は KOS を止めないため）。KOS 9ba0350f：`cdrom_init` は自分の `cdrom_reinit` の前に `inited` を立てるので手順 1 の失敗でも外れ、何も付けていなければ何もしない。成功の道の `cdrom_shutdown` → `arch_exec_at` はそのまま。
 - `nm_region.c`：TOC の最初のトラックの判定を control == 4 から control のビット 2（4 または 6 = コピー可のデータ）に。ホストのテスト（`TestRegionPure`）：control 6 はデータ、0..3（音声）は今までどおりデータでない。
 - 見送り：本体の地域を `ui->console_region` から渡す案（関数の形が変わり、成功の道にも触れるため）。読み込みのタイムアウトは足さない（別に記録する）。
-- ホストのテスト（`tools/netgd-menu/test/run_tests.py`）すべて成功（233 件。ChuChu のテストは既定の控え `H:\DC\sd-backup-20261214\03` を読むだけで実行）。DreamSDK の `make tools-bins && make clean && make && make toolsdisc` は警告 0。`DC-Toolbox.cdi` sha256 `9bf75720…`（ブランチ `fix/dbg2-direct-start`、未マージ）。
+- ホストのテスト（`tools/netgd-menu/test/run_tests.py`）すべて成功（233 件。ChuChu のテストは既定の控え `H:\DC\sd-backup-20261214\03` を読むだけで実行）。DreamSDK の `make tools-bins && make clean && make && make toolsdisc` は警告 0。`DC-Toolbox.cdi` sha256 `9bf75720…`（下の追記で `9f986fa7…` に置き換え）（ブランチ `fix/dbg2-direct-start`、未マージ）。
 - 実機で確かめること：DC TOOLBOX から ChuChu Rocket（米国版）の直接起動、音楽（CD-DA）、Crazy Taxi（BIOS 経由の起動）。
+- 追記（Sonnet のレビュー）：control のビット 2 だけの判定では、空の項目 0xFFFFFFFF（control 0xF）や control 0xC なども通り、FAD 0xFFFFFF を返していた（以前は 0 → `fad < 150` で手順 3 ですぐ失敗。今は IP.BIN の読みまで進み、タイムアウトが無いので長く待ちうる）。判定を control 4..7 だけに（空の項目、0..3、8..F は 0）。テストに空の項目・control 8/C/D/E/F（拒否）と 4..7（受理）を足した（修正前は空の項目で `fad=16777215` になり失敗）。レビューの案のうち「項目の track 番号 `(e>>16)&0xFF` を照合する」は採らなかった：GETTOC2 の項目のビット 16..23 は FAD の一部で、track 番号は `first` / `last` の語にしか無い（KOS `TOC_LBA` = 0x00FFFFFF、`TOC_TRACK` は first/last 用）。`rboot_kos.c` の注記を正確に：`cdrom_shutdown` は vblank と G1 DMA の割り込み処理を外すが、`syscall_gdrom_init` と G1 DMA のメモリのロック解除は元に戻さない（BIOS がドライブを初期化し直す）。
+- 追記後：ホストのテストすべて成功、DreamSDK のビルドは警告 0、`DC-Toolbox.cdi` sha256 `9f986fa7d15c71368bd574654bb354c934c58ea2c8385ca6d4b2c67d673f6997`。
 
 ## 判断の記録（Decisions）
 

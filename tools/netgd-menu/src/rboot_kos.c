@@ -67,9 +67,11 @@ static int rd(void *buf, uint32_t fad, uint32_t n)
     return -1;
 }
 
-/* every failure comes after cdrom_init: take KOS's GD-ROM vblank and G1 DMA handlers out again, so the BIOS hand-off that
-   follows (arch_menu does not shut KOS down) finds them as before the direct start (R311).  KOS 9ba0350f: cdrom_init sets its
-   `inited` before its own cdrom_reinit, so this also undoes a step-1 failure; a no-op when nothing was set up. */
+/* every failure comes after cdrom_init: take KOS's GD-ROM vblank handler and G1 DMA event handlers out again before the BIOS
+   hand-off that follows (arch_menu does not shut KOS down) (R311).  Not everything goes back: cdrom_shutdown does not undo
+   cdrom_init's syscall_gdrom_init nor its G1 DMA memory unlock (the BIOS initialises the drive again).  KOS 9ba0350f:
+   cdrom_init sets its `inited` before its own cdrom_reinit, so this also covers a step-1 failure; a no-op when nothing was
+   set up. */
 static int fail(int code, uint8_t *a, uint8_t *b)
 {
     printf("netgd-menu: direct start gave up (step %d)\n", code);
