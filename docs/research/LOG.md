@@ -4496,6 +4496,13 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - CDI `9f986fa7…`（`fix/dbg2-direct-start` の R312 の修正入り）、ファーム `c6e4af5b…`、日本の本体。DC TOOLBOX から ChuChu Rocket（米国版）が直接起動して BGM が鳴った。Crazy Taxi（日本版、BIOS 経由）も今までどおり起動した。
 - 起動の失敗の画面（3 秒）は、失敗を起こせるディスクが無いので見ていない。
 
+### R314 Release v2026.12.16 を公開（2026-12-16、利用者の了承）
+
+- `main` 7c5aac023（R310〜R313）から作った。ローカル CI：47 項目すべて OK（前回 FAIL だった netgd-t2 と fwupd も通る）。GitHub の CI：成功（新しい netgd-pc ジョブを含む）。個人の文字列の検査は 0 件（Pillow の DLL の数表の偶然の一致 1 件を除く）。
+- 同梱のライセンスを追加：KallistiOS の `LICENSE.KOS`・`LICENSE.BSD`、makeip の BSD 2-Clause、Qt 6.12.1 と PySide6 のソースの入手先。商用ライセンスの文は外した。
+- 公開した `DC-Toolbox.cdi`（sha256 `7d6c109c…`）は、実機で試した `9f986fa7…` とバイトが同じではない（コミットから作り直した。コードは同じ）。この版そのものの実機確認はまだ。
+- `netgd-firmware.zip` と `NETGD.BIT` は v2026.12.15 と同一。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
