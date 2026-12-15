@@ -307,7 +307,7 @@ You can update from the PC through the Broadband Adapter without removing the ca
   python tools/fwimage/fwimage.py --layout 16k build --elf app.elf --target 2e --format 3 --fill -o NETGD.OGF
   ```
 - 以後は BBA でそのファイルの中身を上書きします。書き込んだあと、Dreamcast の画面で A か START を長押しすると、その場で常駐部が書き込みます（約 3 秒）。B なら次の電源投入で入ります。 / From then on the BBA overwrites that file's contents. After the write, hold A or START on the Dreamcast's confirmation screen to install now (about 3 s); B installs at the next power-on.
-- 実機確認：コマンドラインの `netgd-ogfput` は実機で確認済みです（2026-12-04）。GUI のファームウェア更新の窓は実機でまだ試していません。 / Verified on hardware: the command-line `netgd-ogfput` (2026-12-04). The GUI's firmware dialog has not yet been tried on hardware.
+- 実機確認：コマンドラインの `netgd-ogfput` は実機で確認済みです（2026-12-04）。GUI のファームウェア更新の窓は、実機では「同じ版なので何もしない」場合だけ確かめました（2026-12-09、LOG R245）。新しい版をこの窓から書き込むところは未確認です。 / Verified on hardware: the command-line `netgd-ogfput` (2026-12-04). The GUI's firmware dialog was checked on hardware only in the "same version, nothing to do" case (2026-12-09, LOG R245); writing a new version from it is not verified.
 - 詳しくは [README の §7](../../README.md#7-bba-からの更新--updating-over-the-bba) と [`tools/netgd-ogfput/README_ja.md`](../../tools/netgd-ogfput/README_ja.md)（日本語）。 / Details: [README §7](../../README.md#7-bba-からの更新--updating-over-the-bba) and [`tools/netgd-ogfput/README_ja.md`](../../tools/netgd-ogfput/README_ja.md) (Japanese).
 
 ### 元に戻す（常駐部なしの形へ）/ Going back to the plain layout
