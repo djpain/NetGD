@@ -43,7 +43,7 @@ Sweep 4: the table of common/psload/src/sweep4.rs against sweep4_golden.txt
 (synthetic sources, the Cyclone II head included), the sync model on
 synthetic bits, and, only where the files are in the working tree (skipped
 otherwise), the model on the real streams, OpenGDEMU.rbf and the sweep-3 run
-log (PSMODEL_SWEEP3_LOG overrides its path).
+log (only when PSMODEL_SWEEP3_LOG names it; these run logs are not in the repository).
 
     python -m unittest discover -s tools/pinfind/tests
 
@@ -69,9 +69,9 @@ GOLDEN = os.path.join(HERE, "sweep3_golden.txt")
 GOLDEN4 = os.path.join(HERE, "sweep4_golden.txt")
 GOLDEN5 = os.path.join(HERE, "sweep5_golden.txt")
 GOLDEN6 = os.path.join(HERE, "sweep6_golden.txt")
-SWEEP5_LOG = os.environ.get("PSMODEL_SWEEP5_LOG", r"H:\PicoSWD\census\sweep5_20261125.log")
-SWEEP4_LOG = os.environ.get("PSMODEL_SWEEP4_LOG", r"H:\PicoSWD\census\sweep4_20261125.log")
-SWEEP3_LOG = os.environ.get("PSMODEL_SWEEP3_LOG", r"H:\PicoSWD\census\sweep3_20261125.log")
+SWEEP5_LOG = os.environ.get("PSMODEL_SWEEP5_LOG") or ""
+SWEEP4_LOG = os.environ.get("PSMODEL_SWEEP4_LOG") or ""
+SWEEP3_LOG = os.environ.get("PSMODEL_SWEEP3_LOG") or ""
 
 # .bin 0x00..0x2f, the run record's table (section 2.4).
 HEADER_BIN = bytes.fromhex(
@@ -292,7 +292,7 @@ class SyncReal(unittest.TestCase):
             got = [row["pred"][v[0]] for v in psmodel.SYNC_VARIANTS]
             self.assertEqual(got, psmodel.SPEC4[row["id"]], f"#{row['id']}")
 
-    @unittest.skipUnless(os.path.exists(SWEEP3_LOG), "sweep-3 run log not here")
+    @unittest.skipUnless(SWEEP3_LOG and os.path.exists(SWEEP3_LOG), "sweep-3 run log not here (PSMODEL_SWEEP3_LOG)")
     def test_sweep3_run_fits_exactly_the_four_variants(self):
         with open(SWEEP3_LOG, encoding="utf-8", errors="replace") as f:
             log = psmodel.parse_log(f.read())
@@ -434,7 +434,7 @@ class DecReal(unittest.TestCase):
                 miss.append((a["id"], p["dec"], p["dec-1"]))
         self.assertEqual(miss, [(13, 515, 514)])
 
-    @unittest.skipUnless(os.path.exists(SWEEP4_LOG), "sweep-4 run log not here")
+    @unittest.skipUnless(SWEEP4_LOG and os.path.exists(SWEEP4_LOG), "sweep-4 run log not here (PSMODEL_SWEEP4_LOG)")
     def test_run4_is_the_log(self):
         with open(SWEEP4_LOG, encoding="utf-8", errors="replace") as f:
             log = psmodel.parse_log(f.read())
@@ -583,7 +583,7 @@ class CrcReal(unittest.TestCase):
                 miss.append(a["id"])
         self.assertEqual(miss, [2, 8, 9, 10, 16, 17, 18])
 
-    @unittest.skipUnless(os.path.exists(SWEEP5_LOG), "sweep-5 run log not here")
+    @unittest.skipUnless(SWEEP5_LOG and os.path.exists(SWEEP5_LOG), "sweep-5 run log not here (PSMODEL_SWEEP5_LOG)")
     def test_run5_is_the_log(self):
         with open(SWEEP5_LOG, encoding="utf-8", errors="replace") as f:
             log = psmodel.parse_log(f.read())

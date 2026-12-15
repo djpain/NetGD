@@ -54,6 +54,13 @@ class Base(unittest.TestCase):
                 f.write(data)
         return p
 
+    def settle(self, d):
+        """an operation the Dreamcast approves returns pending_approval as soon as it asks (the fake DC answers by
+        itself a moment later): wait for the result as a caller would"""
+        if d.get("status") == "pending_approval":
+            d = self.t.vmu_event_status(d["event_id"], wait_s=10)
+        return d
+
     def assertCode(self, code, fn, *a, **kw):
         with self.assertRaises(ToolError) as cm:
             fn(*a, **kw)
@@ -309,7 +316,7 @@ class TestVmu(Base):
         r = self.t.vmu_delete_file("A1", "SONICADV_INT")
         etag = r["expect"]
         self.assertEqual(etag, "%08x" % (zlib.crc32(bytes(self.dc.vmus["a1"])) & 0xFFFFFFFF))
-        d = self.t.vmu_delete_file("A1", "SONICADV_INT", confirm=True, expect=etag)
+        d = self.settle(self.t.vmu_delete_file("A1", "SONICADV_INT", confirm=True, expect=etag))
         self.assertEqual(d["status"], "done", d)
         self.assertEqual(self.t.vmu_list("A1")["files"], [])
         saved = os.listdir(os.path.join(self.root, "netgd-vmu-backup"))
@@ -340,21 +347,22 @@ class TestVmu(Base):
         img = self.pc("blank.bin", blank)
         r = self.t.vmu_restore("A1", img)
         self.assertEqual(r["replaces_files"], ["SONICADV_INT"])
-        self.assertEqual(self.t.vmu_restore("A1", img, confirm=True, expect=r["expect"])["status"], "done")
+        self.assertEqual(self.settle(self.t.vmu_restore("A1", img, confirm=True, expect=r["expect"]))["status"],
+                         "done")
         self.assertEqual(bytes(self.dc.vmus["a1"]), blank)
         r = self.t.vmu_restore("A1", self.pc("a1.bin"))
-        self.t.vmu_restore("A1", self.pc("a1.bin"), confirm=True, expect=r["expect"])
+        self.settle(self.t.vmu_restore("A1", self.pc("a1.bin"), confirm=True, expect=r["expect"]))
         self.assertEqual(self.t.vmu_list("A1")["etag"], before["etag"])
         self.t.vmu_pull_file("A1", "SONICADV_INT", self.pc("s.dci"))
         # an etag read from vmu_list is not a preview: the confirm needs its own dry-run first
         self.assertCode("preview_required", self.t.vmu_restore, "A1", img, confirm=True,
                         expect=self.t.vmu_list("A1")["etag"])
         r = self.t.vmu_restore("A1", img)
-        self.t.vmu_restore("A1", img, confirm=True, expect=r["expect"])
+        self.settle(self.t.vmu_restore("A1", img, confirm=True, expect=r["expect"]))
         p = self.t.vmu_push_file("A1", self.pc("s.dci"))
         self.assertEqual((p["name"], p["fmt"], p["blocks"]), ("SONICADV_INT", "dci", 2))
-        self.assertEqual(self.t.vmu_push_file("A1", self.pc("s.dci"), confirm=True, expect=p["expect"])["status"],
-                         "done")
+        self.assertEqual(self.settle(self.t.vmu_push_file("A1", self.pc("s.dci"), confirm=True,
+                                                          expect=p["expect"]))["status"], "done")
         self.assertEqual([f["name"] for f in self.t.vmu_list("A1")["files"]], ["SONICADV_INT"])
 
 

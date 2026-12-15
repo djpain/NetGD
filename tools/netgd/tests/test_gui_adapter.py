@@ -129,7 +129,7 @@ class MapErrorTest(unittest.TestCase):
             (err(cl.ReadOnly, "readonly", 403, path="/GDEMU.INI"), b.ProtectedError),
             (err(cl.CopyProtected, "copy_protected", 403, names=["CHAO"]), b.ProtectedError),
             (err(cl.RearmNeeded, "rearm_needed", 409, reason="timeout"), b.RearmNeeded),
-            (err(cl.SessionEnded, "session_ended", 409), b.RearmNeeded),
+            (err(cl.SessionEnded, "session_ended", 409), b.SessionEnded),     # still a RearmNeeded
             (err(cl.Denied, "denied", 403), b.ApprovalDenied),
             (err(cl.Expired, "expired", 403), b.ApprovalTimeout),
             (cl.ApprovalTimeout("x", 0, "timeout"), b.ApprovalTimeout),
@@ -438,6 +438,36 @@ class FakeDcEndToEnd(unittest.TestCase):
         self.assertIsNotNone(self.ctl.tree)
         self.assertIsNotNone(self.ctl.tree.find("01"))
         self.assertTrue(self.view.conn.can_write)
+
+    def test_connect_after_end_is_not_called_lost(self):
+        """a session ended on purpose (`netgd end`, session end) is not reported as cut by a timeout or reset
+        (LOG R292); declining the re-ARM shows no error and does not try to list the card"""
+        from netgd.gui.i18n import tr
+        self.ctl.end_session()
+        n_err = len(self.view.errors)
+        self.view.confirms = [False]
+        self.ctl.connect(self.dc.host)
+        asks = [t for kind, _title, t in self.view.log if kind == "confirm"]
+        self.assertTrue(asks)
+        self.assertIn(tr("err.session_ended"), asks[-1])
+        self.assertNotIn(tr("err.rearm"), asks[-1])
+        self.assertNotIn("タイムアウト", asks[-1])
+        self.assertEqual(len(self.view.errors), n_err)
+        self.assertIsNone(self.ctl.tree)
+        self.assertEqual(self.dc.state, "ended")           # not armed again
+
+    def test_operation_after_end_says_ended(self):
+        """an SD request that the DC answers with session_ended gets the 'ended' wording, not 'lost'"""
+        from netgd.gui.i18n import tr
+        self.ctl.end_session()
+        self.ctl.state = b.ConnState(True, True, self.dc.host, "netgd-mgr")   # the bar still thinks it is armed
+        self.view.confirms = [False]
+        self.view.texts = ["08"]
+        self.ctl.mkdir()
+        ask = [t for kind, _title, t in self.view.log if kind == "confirm"][-1]
+        self.assertIn(tr("err.session_ended"), ask)
+        self.assertNotIn(tr("err.rearm"), ask)
+        self.assertFalse(self.dc.exists("/08"))
 
     def test_dropping_a_file_that_exists_warns_before_replacing(self):
         src = os.path.join(self.tmp, "save.bin")

@@ -35,6 +35,20 @@ make OGF_PATH=/pc/work/x/NETGD.OGF     # 別の場所（dc-tool-ip の /pc/ か�
 sh test/run_tests.sh
 ```
 
+## PC からの実行（`/pc/NETGD.OGF` の場所）
+
+配布の `netgd-ogfput.elf`（`make` の既定）は `/pc/NETGD.OGF` を読む。Windows の dc-tool-ip は `/pc/<道>` を「dc-tool-ip を動かしているドライブ」の `<ドライブ>:\<道>` として見せる（場所を決める指定は無い）。つまり `/pc/NETGD.OGF` は**そのドライブのルートの `NETGD.OGF`**。dc-bba-tools の `dc_run.ps1` では、`-PcRoot` を指定したときはその場所の**ドライブ**、指定しないときは **ELF のあるドライブ**がそれになる（どちらもフォルダの中ではなく、ドライブのルート）。
+
+ドライブのルートに置きたくないときは、`subst` でフォルダにドライブ名を付けて、そのルートを使う：
+
+```
+subst X: C:\work\ogf                       # C:\work\ogf\NETGD.OGF を置いておく
+.\dc_run.ps1 netgd-ogfput.elf -PcRoot X:\
+subst X: /D                                # 終わったら外す
+```
+
+GUI の「ファームウェア更新」は同じことを自分で行う：選んだ .ogf を一時フォルダに `NETGD.OGF` として写し、`subst` で空いているドライブ名を付けて、そこで dc-tool-ip を動かし、終わったら外す（`tools/netgd/netgd/ogfrun.py`）。本物のドライブのルートには何も書かない。
+
 ## 流れ
 
 1. `52 00`：ファームの語が NetGD の 5.20.0 でなければ終わり（純正 GDEMU には `E0` を 1 つも送らない）。

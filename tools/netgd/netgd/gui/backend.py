@@ -45,6 +45,12 @@ class RearmNeeded(BackendError):
     key = "rearm"
 
 
+class SessionEnded(RearmNeeded):
+    """the SD write session was ended on purpose (session end / `netgd end`), not lost: ARM again to go on.
+    A RearmNeeded, so everything that offers a re-ARM or a Resume treats it the same; only the message differs."""
+    key = "session_ended"
+
+
 class ApprovalDenied(BackendError):
     """the user pressed B (or cancelled) on the Dreamcast's approval prompt"""
     key = "denied"

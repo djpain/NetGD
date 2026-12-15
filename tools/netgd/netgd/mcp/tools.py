@@ -17,9 +17,9 @@ vmu_push_file, vmu_delete_file, and sd_send_image with mode=overwrite):
 - Strings that come from the card, the VMU or the Dreamcast are cleaned and marked as data (sanitize.py).
 - netgd_start only talks to the configured Dreamcast address (NETGD_HOST) or one listed in NETGD_MCP_HOSTS.
 - Operations the Dreamcast must approve (VMU writes, deleting > 64 files, GDEMU.ini with force, the NETGD-MGR.TAG of
-  sd_install_mgr) wait up to
-  approval_wait_s (60 s, the DC's own timeout) and otherwise return {"status": "pending_approval", "event_id"};
-  vmu_event_status / job_status poll it.
+  sd_install_mgr) return {"status": "pending_approval", "event_id", "approval": {..., "expires_s"}} as soon as the
+  Dreamcast shows its A/B prompt (or the result, if it ends first), so the caller can tell the user to press A while
+  the DC's 60 s are still running; vmu_event_status(wait_s <= approval_wait_s) / job_status poll it.
 """
 
 from __future__ import annotations
@@ -243,17 +243,22 @@ class NetgdTools(object):
                                                "was done. Run the tool again without confirm (内容が変わりました)",
                             expected=want, actual=actual)
 
-    def _start(self, kind: str, summary: Dict[str, Any], fn, wait_s: float, tick: Tick, prefix: str = "job") -> Job:
+    def _start(self, kind: str, summary: Dict[str, Any], fn, wait_s: float, tick: Tick, prefix: str = "job",
+               until_approval: bool = False) -> Job:
         try:
             job = self.jobs.start(kind, summary, fn, prefix=prefix)
         except BackendError as e:
             raise _wrap(e)
-        self._wait(job, wait_s, tick)
+        self._wait(job, wait_s, tick, until_approval)
         return job
 
-    def _wait(self, job: Job, wait_s: float, tick: Tick) -> None:
+    def _wait(self, job: Job, wait_s: float, tick: Tick, until_approval: bool = False) -> None:
+        """Wait up to wait_s for the job to end.  until_approval: also stop as soon as the Dreamcast shows its A/B
+        prompt, so that the caller learns of it while the DC's own 60 s are still running."""
         deadline = time.monotonic() + max(0.0, float(wait_s or 0))
         while not job.finished_flag:
+            if until_approval and job.awaiting_approval:
+                break
             left = deadline - time.monotonic()
             if left <= 0:
                 break
@@ -268,11 +273,20 @@ class NetgdTools(object):
         d = job.to_dict()
         d["event_id"] = job.id
         if job.state == "running":
-            if job.approval is not None:
+            if job.awaiting_approval:
                 d["status"] = "pending_approval"
-                d["next"] = ("ask the user to press A on the Dreamcast pad (B rejects; %s s), then poll "
-                             "vmu_event_status(event_id=%r) (Dreamcast で A ボタンを押して許可)"
-                             % (job.approval.get("expires_s", 60), job.id))
+                exp = job.approval.get("expires_s", 60)
+                try:
+                    left = max(0, int(round(float(exp) - (time.time() - float(job.approval.get("asked_at")
+                                                                                or time.time())))))
+                except (TypeError, ValueError):
+                    left = None
+                if left is not None:
+                    d["approval_left_s"] = left
+                d["next"] = ("ask the user now to press A on the Dreamcast pad (B rejects; the Dreamcast gives up "
+                             "after %s s, about %s s left), then poll vmu_event_status(event_id=%r, wait_s=30) "
+                             "(Dreamcast で A ボタンを押して許可)"
+                             % (exp, "?" if left is None else left, job.id))
             else:
                 d["status"] = "running"
                 d["next"] = "poll job_status(job_id=%r, wait_s=30)" % job.id
@@ -284,8 +298,10 @@ class NetgdTools(object):
         return d
 
     def _op(self, kind: str, summary: Dict[str, Any], fn, wait_s: Optional[float], tick: Tick) -> Dict[str, Any]:
-        """Run a change that the Dreamcast may have to approve, as a job; raise if it failed."""
-        job = self._start(kind, summary, fn, self.approval_wait_s if wait_s is None else wait_s, tick, prefix="op")
+        """Run a change that the Dreamcast may have to approve, as a job; raise if it failed.  Returns as soon as the
+        Dreamcast asks for the A button (status pending_approval), not after the DC's whole 60 s."""
+        job = self._start(kind, summary, fn, self.approval_wait_s if wait_s is None else wait_s, tick, prefix="op",
+                          until_approval=True)
         if job.state == "failed":
             err = dict(job.error or {})
             code, message = err.pop("code", "failed"), err.pop("message", "failed")

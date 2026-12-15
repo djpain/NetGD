@@ -17,7 +17,10 @@ from netgd import cli, msg, ops, vmufs
 from netgd import client as cl
 
 try:
-    import mcp  # noqa: F401
+    # not a bare `import mcp`: tools/netgd/mcp/ (the examples folder) is a namespace package on sys.path and
+    # would count as the SDK when it is not installed
+    from netgd.mcp_server import load_sdk
+    load_sdk()
     HAVE_MCP = True
 except ImportError:
     HAVE_MCP = False

@@ -58,7 +58,9 @@ def map_error(e):
         return b.NetworkDown(str(e))
     if isinstance(e, (cl.Protected, cl.ReadOnly, cl.CopyProtected)):
         return b.ProtectedError(path or str(e), path=path or str(e), reason=body.get("reason") or "")
-    if isinstance(e, (cl.RearmNeeded, cl.SessionEnded)):
+    if isinstance(e, cl.SessionEnded):
+        return b.SessionEnded(str(e), reason=body.get("reason") or "")
+    if isinstance(e, cl.RearmNeeded):
         return b.RearmNeeded(str(e), reason=body.get("reason") or "")
     if isinstance(e, cl.Denied):
         return b.ApprovalDenied(str(e))

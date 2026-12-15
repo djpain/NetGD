@@ -4069,7 +4069,8 @@ def fs_with_area(area, product="MK-51049", files=None):
     return bytes(b)
 
 
-CHUCHU_BACKUP = os.environ.get("NETGD_CHUCHU_DIR", r"H:\DC\sd-backup-20261214\03")
+# a folder with the user's own ChuChu Rocket dump; the test runs only when this is set (no private default path)
+CHUCHU_BACKUP = os.environ.get("NETGD_CHUCHU_DIR") or None
 
 
 class TestRegionPure(Base):
@@ -4175,6 +4176,8 @@ class TestRegionPure(Base):
 
     def test_chuchu_rocket_backup(self):
         """the user's own dump (read only, never copied into the repository): the same answers the Python check gave"""
+        if CHUCHU_BACKUP is None:
+            self.skipTest("NETGD_CHUCHU_DIR is not set (folder of a ChuChu Rocket dump)")
         t3 = os.path.join(CHUCHU_BACKUP, "ChuChu Rocket! (USA) (En,Ja,Fr,De,Es) (Track 03).bin")
         if not os.path.exists(t3):
             self.skipTest("no ChuChu Rocket backup (NETGD_CHUCHU_DIR)")

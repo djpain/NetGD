@@ -24,7 +24,8 @@ class Job(object):
         self.message = ""
         self.result: Optional[Dict[str, Any]] = None
         self.error: Optional[Dict[str, Any]] = None
-        self.approval: Optional[Dict[str, Any]] = None  # the DC's A/B prompt, while one is shown
+        self.approval: Optional[Dict[str, Any]] = None  # the DC's A/B prompt (kept after the answer, for the record)
+        self.approval_settled = False   # the DC reported that prompt as done (A pressed, the operation ran)
         self.started = time.time()
         self.finished: Optional[float] = None
         self._event = threading.Event()
@@ -36,9 +37,22 @@ class Job(object):
         if message:
             self.message = clean_str(str(message), 256)
 
-    def on_approval(self, info: Dict[str, Any]) -> None:
+    def on_approval(self, info: Dict[str, Any]):
+        """the DC shows an A/B prompt.  Returns the callback the client calls when the DC reports it done."""
         self.approval = clean(dict(info or {}))
         self.approval.setdefault("asked_at", time.time())
+        self.approval_settled = False
+        return self.approval_done
+
+    def approval_done(self) -> None:
+        """the DC reported the prompt as done (A pressed): no longer waiting for A; the job may still be running"""
+        if self.approval is not None:
+            self.approval["state"] = "approved"
+        self.approval_settled = True
+
+    @property
+    def awaiting_approval(self) -> bool:
+        return self.approval is not None and not self.approval_settled
 
     def wait(self, timeout_s: float) -> bool:
         return self._event.wait(max(0.0, timeout_s))

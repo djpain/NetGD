@@ -4,3 +4,4 @@ tests/test_all.exe
 *.o
 host/
 __pycache__/
+tests/golden.tmp.*/

@@ -151,7 +151,9 @@ JA = {
     "err.busy": "別の操作を実行中です。終わるまでお待ちください。",
     "err.exists": "「{path}」は既にあります（別の内容）。別の名前・フォルダを選んでください。",
     "err.busy_dc": "Dreamcast が別の処理（イメージの書き込み・検証）の途中です。終わってからもう一度実行してください。",
+    "err.session_ended": "SD のセッションは終了しています（end / セッション終了で閉じました）。続けるには再 ARM してください。",
     "rearm.ask": "SD の書き込みセッション（ARM）が切れています。いま再 ARM しますか？\n（送信は「再開」で続きから送れます）",
+    "rearm.ask.ended": "いま再 ARM しますか？",
     "rearm.done": "再 ARM しました。もう一度実行してください。",
 
     # gui-fw-vmu: VMU icons and the preview under the file list
@@ -481,7 +483,9 @@ EN = {
     "err.busy": "Another operation is running. Please wait until it ends.",
     "err.exists": "\"{path}\" already exists (with other content). Choose another name or folder.",
     "err.busy_dc": "The Dreamcast is busy with another job (image write, verify). Try again when it ends.",
+    "err.session_ended": "The SD session has ended (closed with end / session end). ARM again to continue.",
     "rearm.ask": "The SD write session (ARM) was lost. ARM again now?\n(Resume continues a stopped send.)",
+    "rearm.ask.ended": "ARM again now?",
     "rearm.done": "Armed again. Run the operation once more.",
 
     # gui-fw-vmu: VMU icons and the preview under the file list

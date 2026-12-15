@@ -4460,6 +4460,26 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - どの書き込みも書く前に A2 全体が PC に控えられた。
 - 確かめていないもの：書き戻しの失敗・やり直しの画面（DC 側）、コピー禁止のセーブ、A1 のような満杯の VMU。
 
+### R310 読み取りのレビューの指摘の修正：MCP の A 待ち、GUI のセッション終了、VMS の作成元、CI、試験の私的な道、文書（2026-12-15、Opus、実機なし）
+
+- 担当：Opus（実装・検証）。worktree `H:\OpenGDEmu-wt-fix1`、ブランチ `fix/dbg2-pc-docs`（main `16eb28204` から）。push・マージ・SD・実機はしていない。指摘はそれぞれコードを読んで確かめてから直した（違っていた指摘は無い）。
+- **MCP の A 待ち**（`tools/netgd/netgd/mcp/tools.py` `_wait`・`_op`）：VMU の書き込みなどは `approval_wait_s`（60 秒）を待ち切ってから `pending_approval` を返していたので、呼び出し側が利用者に「A を押して」と伝えるときには DC 側の 60 秒が切れていた（R308 の期限切れ 2 回と合う）。DC が A/B の確認を出した時点（`job.approval`）で返し、`approval_left_s`（残り秒）と案内を付ける。`vmu_event_status(wait_s<=60)` は今までどおり。`test_mcp_tools` の 60 秒待ちの試験を「すぐ返る」に変え、`test_mcp_fake_dc` は自動承認の偽 DC の結果を `vmu_event_status` で待つ形にした。MCP の説明（`mcp_server.py` の INSTRUCTIONS、`mcp/README_ja.md`）も直した。
+- **GUI のセッション終了**（R292 の気づき）：`adapter.py` が `SessionEnded` を `RearmNeeded` に畳み、「切れました（タイムアウト、または Dreamcast 側のリセット）」と出ていた。`backend.SessionEnded`（`RearmNeeded` の子。再開・再 ARM の扱いは同じ）と文（ja/en「SD のセッションは終了しています（end / セッション終了で閉じました）。続けるには再 ARM してください。」）を足し、接続・起動で DC の状態が `ended` なら一覧を読む前に再 ARM を聞く。試験 3 件（偽 DC で接続、操作、文言）。
+- **VMS の「作成したソフト」**（R292 の気づき、`vmsicon.py`）：0x30〜0x3F は多くのゲームでバイナリ。最初の NUL までが全部 0x20〜0x7E のときだけ文字として出し、ほかは「-」。HOD2・VOORATAN 風・ASCII・全部 NUL の試験。
+- **CI**：`.github/workflows/build.yaml` に `netgd-pc`（ubuntu-latest と windows-latest、Python 3.12、標準ライブラリだけ）で `tools/netgd` の `python -m unittest discover -s tests` を足した。既存のジョブは変えていない。ローカル CI（`tools/ci-local/run.sh`）にも `tools-netgd`。途中で見つけた既存の不具合：`test_r219_fixes.py` は `import mcp` で SDK の有無を見ていて、SDK が無いと `tools/netgd/mcp/`（例のフォルダ）が名前空間パッケージとして読まれ、試験が走って失敗した。`load_sdk()` で見るようにした。確認：Windows のまっさらな venv で 511 件 OK（skip 39）、WSL の Ubuntu 24.04 で 511 件 OK（skip 40）、どちらも実機や 192.168.10.2 には触れない（偽 DC は 127.0.0.1）。GitHub の CI ではまだ走らせていない。
+- **試験の場所**：`tools/netgd-fwupd/tests/run_tests.sh` の照合用フォルダを `${TMPDIR:-/tmp}` から `tests/golden.tmp.<PID>`（終わると消す、`.gitignore`）にした（R301 の DreamSDK の sh の癖）。DreamSDK の sh で `TMPDIR=/tmp` のまま 1001 件通過（gcc には `TMP` が要る）。`tools/netgd-menu/test/run_tests.py` の `NETGD_CHUCHU_DIR` と `tools/pinfind/tests/test_psmodel.py` の `PSMODEL_SWEEP*_LOG` の既定の私的な道（`H:\…`）をやめ、環境変数があるときだけ走る。
+- **文書**：`docs/guide/pc-software.md`・`install.md` の「GDmenu # の列・番号の整理・VMU のアイコン・ファーム更新の窓は実機未確認」を R245（G1〜G5）に合わせ、R304・R305（GUI のイメージ送信）・R309（GUI の VMU）・R308（MCP の VMU）を足した。ファーム更新の窓は「同じ版で何もしない」場合だけ確認、新しい版の書き込みは未確認のまま。マニュアル `1-dc.html`：12-14 の版の「コマンドと MCP から SD へ書いた」を LOG のとおりコマンドの `send` に、「このファームでの CD 音声は未確認」を R298・R303 で確認済みに。直接起動の段落：画面の文字を `nm_view.c:37` の「直接の起動ができませんでした（step N）」に、確認は日本の本体と米国版 1 本だけ・欧州版（PAL）は未確認、RESET で DC TOOLBOX に戻るのは `reset_goto` が DC TOOLBOX のフォルダのとき、起動直後の RESET（R307）は 1 回の観察で、ファームの猶予（`common/psload/src/b7ini.rs` の `GD_GRACE_MS`）どおりなら BIOS 画面になるはずの場面・理由は未調査・BIOS 画面になる場合もある、と書いた。ドライブが読み込みの途中で答えなくなると「起動しています」のまま止まる（KOS の `cdrom_read_sectors` → `cdrom_exec_cmd` は時間切れ 0＝無制限、`kernel/arch/dreamcast/hardware/cdrom.c:171-188`。実機未確認）を `1-dc.html` と `3-help.html` の対処の表に足した。`index.html` は `assemble.py` で作り直した。README：12-14 の段落の直リンクを `releases/tag/v2026.12.14` に、12-15 の版で確かめたものを別の段落（`releases/tag/v2026.12.15`）に分け、表の「2026-12-13 の実機確認」を 12-13〜15 に。`tools/netgd-menu/README_ja.md`：`rboot_emu_gdi.py` は BIOS がその GDI を起動せず確認にならなかった、使えたのは `make TOOLS=1 rbtest-cdi`。`tools/netgd-ogfput/README_ja.md`：`/pc/NETGD.OGF` は dc-tool-ip を動かすドライブのルート（`dc_run.ps1 -PcRoot` のドライブ）、`subst` の例、GUI は自分でそうする（`ogfrun.py`）。
+- しなかったこと：PC 用 zip の説明文（repo の外、調整役が直す）。`rboot_kos.c`・`nm_region.*`・`nm_ui.c`（別の担当）。
+- 信頼度：コードの変更は PC の試験で確認済み。どれも実機では動かしていない（MCP の早い返事・GUI の文言・VMS の表示は、実機の DC を相手にはまだ見ていない）。
+- 関連ファイル：上のとおり。関連：R245・R292・R297・R301・R303〜R309。
+
+### R311 R310 のレビュー（Sonnet、GO）の低い指摘 3 件の修正（2026-12-16、Opus、実機なし）
+
+- **MCP の承認後**：`job.approval` は A の後も残るので、承認後も転送が続く操作（大きな `sd_put` など）が `pending_approval`（「A を押して」）のままだった。`netgd.client` の `_answer` は、`on_approval` が関数を返せば、DC が承認を `done`（A が押され、操作が実行された）と答えた後にだけそれを呼ぶ（B・期限切れ・エラーでは呼ばない）。MCP の `Job.on_approval` はその関数（`approval_done`）を返し、承認済みの印（`approval.state = "approved"`）を付ける。`pending_approval` と A 待ちで返る条件は「承認が出ていて、まだ済んでいない」だけ。ジョブが終わるまでは `running`（未完了）のまま。CLI・GUI の `on_approval` は何も返さないので動きは同じ。試験：`test_client`（A の後だけ呼ばれ、B では呼ばれない、偽 DC）、`test_mcp_tools`（承認後も転送中のジョブは `running`、終われば `done`）。
+- **マニュアルの直接起動**：R310 で書いた「BIOS 画面になる場合もあります」は R307 の観察に無い推測だったので消し、「1 回試して DC TOOLBOX に戻った。猶予どおりなら BIOS 画面になる場面で、理由は未調査」だけにした（JA/EN）。
+- **`/pc/` のドライブ**：`tools/netgd-ogfput/README_ja.md` とマニュアル `2-pc.html` を、`dc_run.ps1` で `-PcRoot` を指定すればそのドライブ、指定しなければ ELF のあるドライブ、に揃えた（`dc-bba-tools/scripts/dc_run.ps1` の `$root = if ($PcRoot) {…} else { Split-Path -Parent $Elf }` と `Push-Location $root` で確認）。`docs/design/bba-sd-write.md` の「dc-tool-ip を起動したドライブ」は同じ意味なので変えていない。`index.html` は作り直した。
+- 信頼度：PC の試験で確認済み。実機では動かしていない。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |

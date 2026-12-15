@@ -15,6 +15,30 @@ CHECKER = [(x // 8 + y // 8) % 2 for y in range(32) for x in range(32)]
 STRIPES = [x % 16 for y in range(32) for x in range(32)]
 
 
+class AppId(unittest.TestCase):
+    """the 'application' field is shown as text only when it is printable ASCII (LOG R292: HOD2 showed garbage)"""
+
+    def header_with(self, app):
+        d = bytearray(vmsicon.build("SAVE", "save", data=b"x" * 10))
+        d[0x30:0x40] = app
+        return bytes(d)
+
+    def test_cases(self):
+        hod2 = bytes([0x17, 0x30, 0x05, 0x1A, 0x0A, 0x37, 0x17, 0x28, 0x26, 0x2A, 0x86, 0x00, 0, 0, 0, 0])
+        vooratan = b'2"ENSJ)K\x82SJA\x00\x00\x00\x00'      # printable but for one byte
+        for raw, want in ((hod2, ""),
+                          (vooratan, ""),
+                          (b"SONICADV\x00\x00\x00\x00\x00\x00\x00\x00", "SONICADV"),
+                          (b"MY GAME 2 \x00\x86\x01\x02\x03\x04", "MY GAME 2"),   # after the NUL: ignored
+                          (b"\x00" * 16, ""),
+                          (b"ABCDEFGHIJKLMNOP", "ABCDEFGHIJKLMNOP")):           # no NUL at all
+            self.assertEqual(vmsicon.decode_app_id(raw), want, raw)
+            i = vmsicon.parse(self.header_with(raw))
+            self.assertTrue(i.valid)
+            self.assertEqual(i.app_id, want, raw)
+        self.assertEqual(vmsicon.decode_app_id(b'2"ENSJ)K SJA\x00\x00\x00\x00'), '2"ENSJ)K SJA')
+
+
 class Parse(unittest.TestCase):
     def test_data_file(self):
         pal = [0x0000, 0xF00F, 0xFF00, 0x8888] + [0xF000] * 12

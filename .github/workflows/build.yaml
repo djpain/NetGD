@@ -253,6 +253,30 @@ jobs:
         working-directory: ${{ matrix.dir }}
         run: ${{ matrix.cmd }}
 
+  # The PC software in tools/netgd (CLI, GUI controller, MCP server): standard
+  # library only here. PySide6 and the MCP SDK are not installed, so their
+  # tests skip; everything else talks to the in-process fake Dreamcast
+  # (tests/fake_dc.py on 127.0.0.1), never to a real device. Imports
+  # tools/netgd-send, tools/mksdcard and tools/fwimage from the checkout.
+  netgd-pc:
+    name: netgd PC tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        working-directory: tools/netgd
+        run: python -m unittest discover -s tests -v
+
   fpga-sim:
     name: FPGA simulation and Verilog check
     runs-on: ubuntu-latest

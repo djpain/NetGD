@@ -16,8 +16,8 @@ PC  ----- LAN ケーブル / LAN cable ----- BBA (Dreamcast) : netgd-mgr
 ```
 
 > [!NOTE]
-> 実機で確認済みなのは、コマンド、netgd-mgr、送受信、VMU のバックアップと書き戻し、exe 版の基本操作（一覧・VMU の表示）です。GUI の「GDmenu #」の列、番号の整理、VMU のアイコン表示、ファームウェア更新の窓は**まだ実機で確かめていません**。SD カードに書き込むソフトなので、最初は**捨ててよいカード**で試し、ときどき PC でカードを `chkdsk` してください。
-> Verified on hardware: the commands, netgd-mgr, sending and fetching files, VMU backup and restore, and the exe's basic operations (listing, showing VMUs). The GUI's "GDmenu #" column, folder renumbering, VMU icons and the firmware-update dialog have **not yet been verified on hardware**. This software writes to your SD card, so try it first on a **card you can lose**, and run `chkdsk` on the card now and then.
+> 実機で確認済みなのは、コマンド（ls / get / verify / send など）、netgd-mgr、送受信、VMU のバックアップと書き戻し、exe 版の基本操作（一覧・VMU の表示）です。GUI では、「GDmenu #」の列、番号の整理（「番号を指定」「下へ」。「詰める」はプレビューだけ）、VMU のアイコンと説明の表示、削除、ファームウェア更新の窓（同じ版で「何もしない」場合だけ）も確かめました（2026-12-09、LOG R245）。2026-12-15 の PC 用 zip の GUI では、イメージの送信（小さな GDI と、1.1 GiB の cue/bin。途中のキャンセルと再開も、R304・R305）と、VMU へのセーブの追加・削除・バックアップからの復元（予備の VMU、R309）を確かめました。MCP での VMU への書き込み・削除・書き戻しも予備の VMU で確認済みです（R308）。ファームウェア更新の窓から新しい版を書き込むところは**まだ実機で確かめていません**。SD カードに書き込むソフトなので、最初は**捨ててよいカード**で試し、ときどき PC でカードを `chkdsk` してください。
+> Verified on hardware: the commands (ls / get / verify / send and so on), netgd-mgr, sending and fetching files, VMU backup and restore, and the exe's basic operations (listing, showing VMUs). In the GUI, the "GDmenu #" column, renumbering ("Move to number" and "Down"; "Close gaps" as a preview only), VMU icons and descriptions, deleting, and the firmware-update dialog (only the "same version, nothing to do" case) were also checked (2026-12-09, LOG R245). With the GUI of the 2026-12-15 PC zip: sending an image (a small GDI and a 1.1 GiB cue/bin, with cancel and resume; R304, R305) and adding, deleting and restoring saves on a VMU (a spare VMU; R309). Writing, deleting and restoring a VMU with MCP was checked on a spare VMU too (R308). Writing a new firmware version from the firmware-update dialog has **not yet been verified on hardware**. This software writes to your SD card, so try it first on a **card you can lose**, and run `chkdsk` on the card now and then.
 
 ## 2. 用意するもの / What you need
 
@@ -247,8 +247,8 @@ GDmenu chooses by position ([Usage §3](usage.md#3-gdmenu-でゲームを選ぶ-
 | `スキップ / skip`（灰色）/ (grey) | イメージが無く、数えられない / no image, so not counted |
 | `重複 / duplicate`（赤）/ (red) | `08` と `008` のように同じ番号が 2 つあり、先の方だけが使われる / two names for one number (like `08` and `008`); only the first is used |
 
-実機では未確認の機能です（計算はファームウェアと同じ規則の移植で、PC のテストは済んでいます）。PC からは見分けられない壊れたフォルダがあるときは、Dreamcast の netgd-menu の表示が正です。
-Not yet verified on hardware (it ports the firmware's counting rules and is tested on the PC). When a folder is broken in a way the PC cannot see, netgd-menu's list on the Dreamcast is the truth.
+実機で確認しました（2026-12-09、LOG R245：列の値が Dreamcast 側の位置の表と一致）。計算はファームウェアと同じ規則の移植です。PC からは見分けられない壊れたフォルダがあるときは、Dreamcast の netgd-menu の表示が正です。
+Verified on hardware (2026-12-09, LOG R245: the column matched the position table on the Dreamcast side). It ports the firmware's counting rules. When a folder is broken in a way the PC cannot see, netgd-menu's list on the Dreamcast is the truth.
 
 ### 6.4 番号の整理 / Renumbering folders
 
@@ -263,14 +263,14 @@ SD の上の **「番号の整理...」**（英語表示では “Renumber...”
 - 実行の途中で止まったときは、次に「番号の整理...」を開くと「続きを実行 / 元に戻す / 記録を破棄」を聞かれます（記録は `%APPDATA%\netgd\renumber-*.json`）。 / If it stops midway, opening "Renumber..." again offers "Finish it / Undo / Forget it" (the journal is `%APPDATA%\netgd\renumber-*.json`).
 - 終わったら、セッション終了 → Dreamcast のリセットで新しい番号が読まれます。 / Afterwards end the session and reset the Dreamcast so the new numbers are read.
 
-実機では未確認です。**捨ててよいカードで先に試してください。** Not yet verified on hardware — **try it on a spare card first.**
+実機では試験用のフォルダで「番号を指定」と「下へ」を実行し、名前の変更が期待どおりで、ほかのフォルダが変わらないことを確かめました（2026-12-09、LOG R245）。「詰める」はプレビューだけで、実行していません。**捨ててよいカードで先に試してください。** On hardware, "Move to number" and "Down" were run on test folders: only the expected renames happened and no other folder changed (2026-12-09, LOG R245). "Close gaps" was only previewed, not run. **Try it on a spare card first.**
 
 ### 6.5 VMU（右）/ VMUs (right)
 
 - スロット A1〜D2 と、選んだ VMU のセーブが並びます。各セーブの**アイコン**（動くアイコンは選んでいる間アニメーション）、名前、ブロック数、コピー禁止、説明が出ます。 / Slots A1-D2 and the selected VMU's saves are listed, with each save's **icon** (animated while selected), name, block count, copy-protect flag and description.
 - 「PC にバックアップ」、「バックアップから復元...」、「セーブを追加」、「ファイルを削除...」。書き込む操作は、確認のあと Dreamcast の **A** を待ちます（「Dreamcast で A を押してください」）。 / "Back up to PC", "Restore backup...", add a save, "Delete file...". Writes wait for **A** on the Dreamcast after your confirmation.
 - 書き込みの前に、その VMU の今の中身を必ず PC に保存します。 / The VMU's current contents are always saved to the PC before a write.
-- アイコン表示は実機では未確認です。 / Icon display is not yet verified on hardware.
+- アイコンと説明の表示は実機で確認しました（2026-12-09、LOG R245）。2026-12-15 の PC 用 zip の GUI で、予備の VMU へのセーブの追加・削除・バックアップからの復元も確認しました（LOG R309）。 / Icons and descriptions were verified on hardware (2026-12-09, LOG R245). Adding, deleting and restoring saves on a spare VMU with the GUI of the 2026-12-15 PC zip were verified too (LOG R309).
 
 ### 6.6 ファームウェアの更新 / Firmware update
 
@@ -284,7 +284,7 @@ SD の上の **「番号の整理...」**（英語表示では “Renumber...”
 
 - **最初の 1 回は、「詰めた」`NETGD.OGF` を PC で SD に置いて電源を入れておく必要があります**（[導入方法 §11](install.md#11-あとの更新--updating-later)）。 / **The first time, a "filled" `NETGD.OGF` must already be on the card** ([Installation §11](install.md#11-あとの更新--updating-later)).
 - 常駐部そのものや ERASE はこの窓からはできません。 / The resident and ERASE cannot be done from this dialog.
-- **この窓は実機でまだ試していません**（コマンドラインの `netgd-ogfput` は実機で確認済み）。 / **The dialog has not yet been tried on hardware** (the command-line `netgd-ogfput` has been).
+- 実機では、この窓から「同じ版なので何もしない」（`The drive already runs this firmware. Nothing to do.`）まで確かめました（2026-12-09、LOG R245）。**新しい版をこの窓から書き込むところは、まだ実機で試していません**（コマンドラインの `netgd-ogfput` での書き込みは実機で確認済み）。 / On hardware this dialog was run up to "same version, nothing to do" (`The drive already runs this firmware. Nothing to do.`; 2026-12-09, LOG R245). **Writing a new version from this dialog has not yet been tried on hardware** (writing with the command-line `netgd-ogfput` has been).
 
 ## 7. 表示の言語とダークモード / Language and dark mode
 

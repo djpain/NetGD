@@ -308,7 +308,8 @@ class NetgdClient(object):
     def request(self, method, path, query=None, body=None, headers=None, json_body=None, timeout=None, retry=None,
                 on_approval=None, wait_approval=True):
         """Request -> parsed JSON (or Response for binary answers).  Raises the typed error for 4xx/5xx and
-        settles a 202 approval (calls on_approval(info) once, then waits for the DC)."""
+        settles a 202 approval (calls on_approval(info) once, then waits for the DC).  If on_approval returns a
+        callable, that is called once the DC reports the approval as done (A pressed and the operation run)."""
         if json_body is not None:
             body = json.dumps(json_body).encode("utf-8")
             headers = dict(headers or {}, **{"Content-Type": "application/json"})
@@ -324,9 +325,11 @@ class NetgdClient(object):
         if (r.header("content-type") or "").startswith("application/json"):
             j = r.json()
             if r.status == 202 and j.get("pending") == "approval" and wait_approval:
-                if on_approval:
-                    on_approval(j)
-                return self.wait_approval(j.get("approval"), timeout=_expires(j.get("expires_s")) + 30)
+                settled = on_approval(j) if on_approval else None
+                res = self.wait_approval(j.get("approval"), timeout=_expires(j.get("expires_s")) + 30)
+                if callable(settled):
+                    settled()       # only after the DC said "done": denied / expired / errors raised above
+                return res
             return j
         return r
 
