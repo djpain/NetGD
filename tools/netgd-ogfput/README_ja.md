@@ -37,7 +37,7 @@ sh test/run_tests.sh
 
 ## PC からの実行（`/pc/NETGD.OGF` の場所）
 
-配布の `netgd-ogfput.elf`（`make` の既定）は `/pc/NETGD.OGF` を読む。Windows の dc-tool-ip は `/pc/<道>` を「dc-tool-ip を動かしているドライブ」の `<ドライブ>:\<道>` として見せる（場所を決める指定は無い）。つまり `/pc/NETGD.OGF` は**そのドライブのルートの `NETGD.OGF`**。dc-bba-tools の `dc_run.ps1` では、`-PcRoot` に渡した場所の**ドライブ**がそれになる（フォルダの中ではない）。
+配布の `netgd-ogfput.elf`（`make` の既定）は `/pc/NETGD.OGF` を読む。Windows の dc-tool-ip は `/pc/<道>` を「dc-tool-ip を動かしているドライブ」の `<ドライブ>:\<道>` として見せる（場所を決める指定は無い）。つまり `/pc/NETGD.OGF` は**そのドライブのルートの `NETGD.OGF`**。dc-bba-tools の `dc_run.ps1` では、`-PcRoot` を指定したときはその場所の**ドライブ**、指定しないときは **ELF のあるドライブ**がそれになる（どちらもフォルダの中ではなく、ドライブのルート）。
 
 ドライブのルートに置きたくないときは、`subst` でフォルダにドライブ名を付けて、そのルートを使う：
 

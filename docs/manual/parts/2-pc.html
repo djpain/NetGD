@@ -167,7 +167,7 @@ py -3 -m netgd.gui</code></pre>
 <div class="note">
 <ul>
 <li>dc-tool-ip は同じ Dreamcast に対して 1 つずつ使います。前のものが残っていると、次が失敗します。<span class="en" lang="en">Run one dc-tool-ip at a time for a given Dreamcast. A leftover one makes the next fail.</span></li>
-<li>プログラムから見た <code>/pc/</code> は PC のドライブです。直接起動した場合は「コマンドを打った場所のドライブ」、<code>dc_run.ps1</code> の場合は「ELF があるドライブ」になります。<span class="en" lang="en"><code>/pc/</code> as seen by the program is a PC drive: run directly, the drive you typed the command from; with <code>dc_run.ps1</code>, the drive holding the ELF.</span></li>
+<li>プログラムから見た <code>/pc/</code> は PC のドライブです。直接起動した場合は「コマンドを打った場所のドライブ」、<code>dc_run.ps1</code> の場合は <code>-PcRoot</code> を指定すれば「PcRoot のドライブ」、指定しなければ「ELF があるドライブ」になります。<span class="en" lang="en"><code>/pc/</code> as seen by the program is a PC drive: run directly, the drive you typed the command from; with <code>dc_run.ps1</code>, the drive of <code>-PcRoot</code> when given, otherwise the drive holding the ELF.</span></li>
 </ul>
 </div>
 </section>

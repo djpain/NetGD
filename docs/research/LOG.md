@@ -4473,6 +4473,13 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 信頼度：コードの変更は PC の試験で確認済み。どれも実機では動かしていない（MCP の早い返事・GUI の文言・VMS の表示は、実機の DC を相手にはまだ見ていない）。
 - 関連ファイル：上のとおり。関連：R245・R292・R297・R301・R303〜R309。
 
+### R311 R310 のレビュー（Sonnet、GO）の低い指摘 3 件の修正（2026-12-16、Opus、実機なし）
+
+- **MCP の承認後**：`job.approval` は A の後も残るので、承認後も転送が続く操作（大きな `sd_put` など）が `pending_approval`（「A を押して」）のままだった。`netgd.client` の `_answer` は、`on_approval` が関数を返せば、DC が承認を `done`（A が押され、操作が実行された）と答えた後にだけそれを呼ぶ（B・期限切れ・エラーでは呼ばない）。MCP の `Job.on_approval` はその関数（`approval_done`）を返し、承認済みの印（`approval.state = "approved"`）を付ける。`pending_approval` と A 待ちで返る条件は「承認が出ていて、まだ済んでいない」だけ。ジョブが終わるまでは `running`（未完了）のまま。CLI・GUI の `on_approval` は何も返さないので動きは同じ。試験：`test_client`（A の後だけ呼ばれ、B では呼ばれない、偽 DC）、`test_mcp_tools`（承認後も転送中のジョブは `running`、終われば `done`）。
+- **マニュアルの直接起動**：R310 で書いた「BIOS 画面になる場合もあります」は R307 の観察に無い推測だったので消し、「1 回試して DC TOOLBOX に戻った。猶予どおりなら BIOS 画面になる場面で、理由は未調査」だけにした（JA/EN）。
+- **`/pc/` のドライブ**：`tools/netgd-ogfput/README_ja.md` とマニュアル `2-pc.html` を、`dc_run.ps1` で `-PcRoot` を指定すればそのドライブ、指定しなければ ELF のあるドライブ、に揃えた（`dc-bba-tools/scripts/dc_run.ps1` の `$root = if ($PcRoot) {…} else { Split-Path -Parent $Elf }` と `Push-Location $root` で確認）。`docs/design/bba-sd-write.md` の「dc-tool-ip を起動したドライブ」は同じ意味なので変えていない。`index.html` は作り直した。
+- 信頼度：PC の試験で確認済み。実機では動かしていない。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
