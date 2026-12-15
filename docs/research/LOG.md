@@ -4491,6 +4491,11 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - 追記（Sonnet のレビュー）：control のビット 2 だけの判定では、空の項目 0xFFFFFFFF（control 0xF）や control 0xC なども通り、FAD 0xFFFFFF を返していた（以前は 0 → `fad < 150` で手順 3 ですぐ失敗。今は IP.BIN の読みまで進み、タイムアウトが無いので長く待ちうる）。判定を control 4..7 だけに（空の項目、0..3、8..F は 0）。テストに空の項目・control 8/C/D/E/F（拒否）と 4..7（受理）を足した（修正前は空の項目で `fad=16777215` になり失敗）。レビューの案のうち「項目の track 番号 `(e>>16)&0xFF` を照合する」は採らなかった：GETTOC2 の項目のビット 16..23 は FAD の一部で、track 番号は `first` / `last` の語にしか無い（KOS `TOC_LBA` = 0x00FFFFFF、`TOC_TRACK` は first/last 用）。`rboot_kos.c` の注記を正確に：`cdrom_shutdown` は vblank と G1 DMA の割り込み処理を外すが、`syscall_gdrom_init` と G1 DMA のメモリのロック解除は元に戻さない（BIOS がドライブを初期化し直す）。
 - 追記後：ホストのテストすべて成功、DreamSDK のビルドは警告 0、`DC-Toolbox.cdi` sha256 `9f986fa7d15c71368bd574654bb354c934c58ea2c8385ca6d4b2c67d673f6997`。
 
+### R313 デバッグ後の DC-Toolbox.cdi を実機で確認（2026-12-16、利用者）
+
+- CDI `9f986fa7…`（`fix/dbg2-direct-start` の R312 の修正入り）、ファーム `c6e4af5b…`、日本の本体。DC TOOLBOX から ChuChu Rocket（米国版）が直接起動して BGM が鳴った。Crazy Taxi（日本版、BIOS 経由）も今までどおり起動した。
+- 起動の失敗の画面（3 秒）は、失敗を起こせるディスクが無いので見ていない。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |
