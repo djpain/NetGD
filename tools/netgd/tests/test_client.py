@@ -234,6 +234,21 @@ class ApprovalTest(DcTest):
             self.c.delete("/BIG", recursive=True)
         self.assertTrue(self.dc.exists("/BIG/F00"))
 
+    def test_settled_callback_only_after_a(self):
+        """a callable returned by on_approval is called once the DC reports the approval done, never on B"""
+        self._many()
+        settled = []
+
+        def ask(_info):
+            return lambda: settled.append(self.dc.exists("/BIG"))
+        threading.Timer(0.2, self.dc.press_b).start()
+        with self.assertRaises(cl.Denied):
+            self.c.delete("/BIG", recursive=True, on_approval=ask)
+        self.assertEqual(settled, [])
+        threading.Timer(0.2, self.dc.press_a).start()
+        self.c.delete("/BIG", recursive=True, on_approval=ask)
+        self.assertEqual(settled, [False])          # called after the operation ran
+
     def test_no_wait_returns_pending(self):
         self._many()
         j = self.c.request("DELETE", "/api/sd/file", {"path": "/BIG", "recursive": 1}, wait_approval=False)

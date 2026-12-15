@@ -95,12 +95,15 @@ class MemBackend(object):
     def _approval(self, on_approval, op):
         if self.approve == "auto":
             return
+        settled = None
         if on_approval:
-            on_approval({"pending": "approval", "approval": "a1", "op": op, "prompt": op, "expires_s": 60})
+            settled = on_approval({"pending": "approval", "approval": "a1", "op": op, "prompt": op, "expires_s": 60})
         if self.approve == "deny":
             raise BackendError("denied", "B was pressed")
         if not self.approve.wait(10):
             raise BackendError("expired", "no answer")
+        if callable(settled):
+            settled()           # as netgd.client does once the DC reports the approval done
 
     def sd_rename(self, src, dst, force=False, on_approval=None):
         self.calls.append(("rename", src, dst))
@@ -128,6 +131,8 @@ class MemBackend(object):
     def sd_put(self, local_path, path, overwrite=False, force=False, progress=None, on_approval=None):
         if force:
             self._approval(on_approval, "sd.put")
+        if getattr(self, "after_approval", None) is not None:
+            self.after_approval.wait(10)        # a long transfer still running after A
         with open(local_path, "rb") as f:
             data = f.read()
         self.calls.append(("put", path))
@@ -381,6 +386,42 @@ class TestSd(Base):
         self.b.approve = "deny"
         self.assertCode("denied", self.t.sd_put, src, "/GDEMU.INI", overwrite=True, force=True, confirm=True,
                         expect=["/GDEMU.INI"])
+
+    def test_after_a_the_job_is_running_not_pending(self):
+        """once the DC reports the approval done, a job still transferring is 'running', no longer 'press A'"""
+        self.b.approve = threading.Event()
+        self.b.after_approval = threading.Event()
+        src = self.pc("GDEMU.INI", b"open_time = 100\n")
+        p = self.t.sd_put(src, "/GDEMU.INI", overwrite=True, force=True)
+        r = self.t.sd_put(src, "/GDEMU.INI", overwrite=True, force=True, confirm=True, expect=p["expect"])
+        self.assertEqual(r["status"], "pending_approval", r)
+        self.assertEqual(self.t.job_status(r["event_id"])["status"], "pending_approval")
+        self.b.approve.set()
+        deadline = time.monotonic() + 5
+        d = r
+        while time.monotonic() < deadline:
+            d = self.t.job_status(r["event_id"])
+            if d["status"] != "pending_approval":
+                break
+            time.sleep(0.02)
+        self.assertEqual(d["status"], "running", d)           # still not done: reported as unfinished
+        self.assertNotIn("press A", d["next"])
+        self.assertEqual(d["approval"]["state"], "approved")
+        self.b.after_approval.set()
+        d = self.t.job_status(r["event_id"], wait_s=5)
+        self.assertEqual(d["status"], "done", d)
+        self.assertEqual(self.b.sd["/GDEMU.INI"]["data"], b"open_time = 100\n")
+
+    def test_job_approval_settled(self):
+        from netgd.mcp.jobs import Job
+        j = Job("op-x", "t", {})
+        cb = j.on_approval({"prompt": "x", "expires_s": 60})
+        self.assertTrue(j.awaiting_approval)
+        self.assertTrue(callable(cb))
+        cb()
+        self.assertFalse(j.awaiting_approval)
+        j.on_approval({"prompt": "second", "expires_s": 60})     # a new prompt waits again
+        self.assertTrue(j.awaiting_approval)
 
     def test_verify_against_pc_file(self):
         src = self.pc("disc.gdi", b"gdi")

@@ -257,7 +257,7 @@ class NetgdTools(object):
         prompt, so that the caller learns of it while the DC's own 60 s are still running."""
         deadline = time.monotonic() + max(0.0, float(wait_s or 0))
         while not job.finished_flag:
-            if until_approval and job.approval is not None:
+            if until_approval and job.awaiting_approval:
                 break
             left = deadline - time.monotonic()
             if left <= 0:
@@ -273,7 +273,7 @@ class NetgdTools(object):
         d = job.to_dict()
         d["event_id"] = job.id
         if job.state == "running":
-            if job.approval is not None:
+            if job.awaiting_approval:
                 d["status"] = "pending_approval"
                 exp = job.approval.get("expires_s", 60)
                 try:
