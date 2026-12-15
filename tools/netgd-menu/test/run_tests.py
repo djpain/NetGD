@@ -4124,6 +4124,12 @@ class TestRegionPure(Base):
         self.assertEqual(self.rgn("toc", "50000", "40000", "4100B05E"), "TOC fad=0")                   # first > last
         self.assertEqual(self.rgn("toc", "640000", "640000", "4100B05E"), "TOC fad=0")                 # track 100
 
+    def test_toc_copy_permitted_data_track(self):
+        """R311: control 6 (data, copy permitted: 4|2) is a data track too; audio (0..3) is still not"""
+        self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", "6100B05E", "01010000"), "TOC fad=45150")
+        for c in "0123":
+            self.assertEqual(self.rgn("toc", "30000", "40000", "0", "0", c + "100B05E"), "TOC fad=0", c)
+
     def test_iso_lookup_and_layout(self):
         fs = fs_with_area(" U", files={"1ST_READ.BIN": b"\x09\x00" * 3000, "0GDTEX.PVR": b"p" * 10})
         path = self.put("fs.bin", fs)
@@ -4252,6 +4258,16 @@ class TestRegionBoot(UiBase):
         run = self.run_env(self.lib(), "scan A t:1000 dump t:4000", {"NM_HOST_RBOOT_FAIL": "7"})
         self.assertIn("REGIONBOOT-FAIL 7", run.text)
         self.assertIn("  Direct start failed (step 7)", run.rows, run.text)
+        self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["reboot"], []), run.text)
+
+    def test_a_slow_failed_direct_start_still_shows_its_message_for_3_s(self):
+        """R311: nm_plat_region_boot blocks inside one frame; after a failure that took 5 s the message still stays 3 s
+        (it counted from the frame's stale clock and was gone after one frame)"""
+        run = self.run_env(self.lib(), "scan A t:1000 dump t:1000 dump t:1000 dump t:3000",
+                           {"NM_HOST_RBOOT_FAIL": "7", "NM_HOST_RBOOT_MS": "5000"})
+        self.assertIn("REGIONBOOT-FAIL 7", run.text)
+        shown = [h for h, rows in run.screens if "  Direct start failed (step 7)" in rows and int(h["state"]) == 8]
+        self.assertGreaterEqual(len(shown), 2, run.text)                    # 1 s and 2 s after the failure: still there
         self.assertEqual((run.n("mounted"), run.handoff, run.rboot), (3, ["reboot"], []), run.text)
 
     def test_the_direct_start_stops_the_network_first(self):

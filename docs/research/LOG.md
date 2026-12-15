@@ -4460,6 +4460,16 @@ Opus による検証の有無、関連ファイルを書く。詳細な文書が
 - どの書き込みも書く前に A2 全体が PC に控えられた。
 - 確かめていないもの：書き戻しの失敗・やり直しの画面（DC 側）、コピー禁止のセーブ、A1 のような満杯の VMU。
 
+### R311 直接起動の失敗の道の小さな修正（2026-12-15、ホストのテストとビルドのみ。実機では未確認）
+
+- 読むだけの点検（debug pass）の指摘 3 件を確かめて直した。成功の道（ChuChu Rocket で実機確認済み）は変えていない。
+- `nm_ui.c`：`nm_plat_region_boot` は 1 フレームの中で止まって待つ。失敗して戻った後、`enter_handoff` がフレームの頭の古い `ui->now` で `handoff_since` を付けていたため、3 秒以上かかった失敗では「Direct start failed (step N)」が 1 フレームしか出なかった。失敗の後で `ui->now = nm_plat_millis()` を取り直す。ホストのテスト：偽の `nm_plat_region_boot` が仮想時計を 5 秒進めてから失敗する（`NM_HOST_RBOOT_MS`）→ 1 秒後と 2 秒後の画面にまだ表示がある（修正前は 0 回）。
+- `rboot_kos.c`：失敗の道（手順 1..11、すべて `cdrom_init` の後）で `cdrom_shutdown` を呼ぶ。KOS の GD-ROM の vblank と G1 DMA の割り込み処理を外してから BIOS へ渡す（`arch_menu` は KOS を止めないため）。KOS 9ba0350f：`cdrom_init` は自分の `cdrom_reinit` の前に `inited` を立てるので手順 1 の失敗でも外れ、何も付けていなければ何もしない。成功の道の `cdrom_shutdown` → `arch_exec_at` はそのまま。
+- `nm_region.c`：TOC の最初のトラックの判定を control == 4 から control のビット 2（4 または 6 = コピー可のデータ）に。ホストのテスト（`TestRegionPure`）：control 6 はデータ、0..3（音声）は今までどおりデータでない。
+- 見送り：本体の地域を `ui->console_region` から渡す案（関数の形が変わり、成功の道にも触れるため）。読み込みのタイムアウトは足さない（別に記録する）。
+- ホストのテスト（`tools/netgd-menu/test/run_tests.py`）すべて成功（233 件。ChuChu のテストは既定の控え `H:\DC\sd-backup-20261214\03` を読むだけで実行）。DreamSDK の `make tools-bins && make clean && make && make toolsdisc` は警告 0。`DC-Toolbox.cdi` sha256 `9bf75720…`（ブランチ `fix/dbg2-direct-start`、未マージ）。
+- 実機で確かめること：DC TOOLBOX から ChuChu Rocket（米国版）の直接起動、音楽（CD-DA）、Crazy Taxi（BIOS 経由の起動）。
+
 ## 判断の記録（Decisions）
 
 | 日付 | 判断 | 理由 | 決めた人 |

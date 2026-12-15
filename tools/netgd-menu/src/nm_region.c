@@ -87,7 +87,7 @@ uint32_t nm_region_hd_fad(const uint32_t *entry, uint32_t first, uint32_t last)
     uint32_t f = (first >> 16) & 0xFF, l = (last >> 16) & 0xFF, e;
     if (f < 1 || f > 99 || l < f || l > 99) return 0;
     e = entry[f - 1];
-    if (((e >> 28) & 0xF) != 4) return 0;               /* a data track */
+    if (!((e >> 28) & 4)) return 0;                     /* a data track: control bit 2 (4, or 6 = copy permitted) */
     return e & 0xFFFFFF;
 }
 

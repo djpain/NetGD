@@ -69,7 +69,8 @@ int nm_plat_console_lang(void)
     return nm_host_console_lang;
 }
 /* R297: the console's region (NM_CONSOLE_REGION=J|U|E, default J; anything else: unknown) and the direct start (prints
-   REGIONBOOT and the IP.BIN it was given, then exits as nm_plat_handoff; NM_HOST_RBOOT_FAIL=<n> makes it give up with -n) */
+   REGIONBOOT and the IP.BIN it was given, then exits as nm_plat_handoff; NM_HOST_RBOOT_FAIL=<n> makes it give up with -n,
+   NM_HOST_RBOOT_MS=<ms> after that long on the virtual clock, as a blocking start on the console, R311) */
 unsigned nm_plat_console_region(void)
 {
     const char *e = getenv("NM_CONSOLE_REGION");
@@ -81,7 +82,9 @@ int nm_plat_region_boot(const uint8_t *ip)
     const char *e = getenv("NM_HOST_RBOOT_FAIL");
     char prod[16];
     if (e && e[0]) {
-        printf("REGIONBOOT-FAIL %d\n", atoi(e));
+        const char *ms = getenv("NM_HOST_RBOOT_MS");
+        if (ms && ms[0]) nm_plat_sleep((uint32_t)atol(ms));
+        printf("REGIONBOOT-FAIL %d at=%u\n", atoi(e), (unsigned)nm_plat_millis());
         fflush(stdout);
         return -atoi(e);
     }

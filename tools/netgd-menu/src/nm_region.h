@@ -67,7 +67,7 @@ void nm_region_product(const uint8_t *ip, size_t n, char *out, size_t outn);
 int nm_region_bootname(const uint8_t *ip, size_t n, char *out, size_t outn);
 
 /* The first track of the high-density area from a GETTOC2 answer (KOS cd_toc_t words: entry[99], first, last; 0xCTTLLLLL with
-   C the control nibble, TT the track, LLLLLL the FAD): its FAD when it is a data track (control 4), else 0. */
+   C the control nibble, TT the track, LLLLLL the FAD): its FAD when it is a data track (control bit 2 set: 4, or 6 copy permitted), else 0. */
 uint32_t nm_region_hd_fad(const uint32_t *entry, uint32_t first, uint32_t last);
 
 /* A directory sector (2048 bytes): the record of the file `name` (any case, with or without ";n"; not a directory).
