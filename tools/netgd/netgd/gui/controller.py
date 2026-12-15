@@ -160,10 +160,24 @@ class Controller(object):
         if isinstance(e, b.Cancelled):
             return
         if isinstance(e, b.RearmNeeded) and self.state.connected:
-            if self.view.confirm(tr("conn.arm.off"), m.error_message(e, self.host) + "\n\n" + tr("rearm.ask")):
-                self.runner.post(self.rearm)
+            self._ask_rearm(e)
             return
         self.view.error(m.error_message(e, self.host))
+
+    def _ask_rearm(self, e):
+        """the re-ARM question; a session ended on purpose (SessionEnded, or connecting to one) is not called lost"""
+        ask = "rearm.ask.ended" if isinstance(e, b.SessionEnded) else "rearm.ask"
+        if self.view.confirm(tr("conn.arm.off"), m.error_message(e, self.host) + "\n\n" + tr(ask)):
+            self.runner.post(self.rearm)
+
+    def _after_connect(self):
+        """connected (connect / launch): fill the lists, or, when the DC says the SD session was ended on purpose
+        (`netgd end`, session end), ask for a re-ARM first instead of failing the listing with a 'lost' message
+        (LOG R292); the lists are filled after the re-ARM"""
+        if (self.state.detail or "") == "ended":
+            self._ask_rearm(b.SessionEnded("session ended"))
+            return
+        self.refresh_all()
 
     def rearm(self):
         def done(st):
@@ -238,7 +252,7 @@ class Controller(object):
             self.state = st
             self._remember_host()
             self._refresh_conn()
-            self.refresh_all()
+            self._after_connect()
 
         def failed(e):
             self.connecting = False
@@ -291,7 +305,7 @@ class Controller(object):
             self.state = st
             self._remember_host()
             self._refresh_conn()
-            self.refresh_all()
+            self._after_connect()
 
         return self._run(lambda: self.backend.launch(self.host, p), done, tr("conn.launching"), progress=p)
 
