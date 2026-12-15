@@ -563,11 +563,17 @@ class TestVmu(Base):
         img = self.pc("new.bin", b"\x22" * VMU_BYTES)
         r = self.t.vmu_restore("A1", img)
         self.assertEqual(r["expect"], _crc(self.b.vmu["A1"]))
+        self.t.approval_wait_s = 30.0
         t0 = time.monotonic()
         p = self.t.vmu_restore("A1", img, confirm=True, expect=r["expect"])
-        self.assertGreaterEqual(time.monotonic() - t0, 0.9)          # waited approval_wait_s
+        # returns as soon as the Dreamcast asks, not after approval_wait_s: the caller must still have time to tell
+        # the user to press A before the DC's own 60 s run out
+        self.assertLess(time.monotonic() - t0, 5.0)
         self.assertEqual(p["status"], "pending_approval")
         self.assertEqual(p["approval"]["op"], "vmu.put_image")
+        self.assertEqual(p["approval"]["expires_s"], 60)
+        self.assertTrue(55 <= p["approval_left_s"] <= 60, p)
+        self.assertIn("press A", p["next"])
         self.assertEqual(self.t.vmu_event_status(p["event_id"])["status"], "pending_approval")
         self.b.approve.set()
         d = self.t.vmu_event_status(p["event_id"], wait_s=1)

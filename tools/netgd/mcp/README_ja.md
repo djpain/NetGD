@@ -96,7 +96,7 @@ Antigravity の全体設定 `~/.gemini/config/mcp_config.json`（古い Antigrav
 1. **破壊的な操作はまずプレビュー**：`confirm` を付けずに呼ぶと何も変えず、何が起きるか（消えるパスの一覧、上書きの有無、VMU の中身）と `expect` を返します。
 2. **実行は `confirm=true` と `expect`**：`expect` はプレビューが返した値そのもの（SD はパスの一覧、VMU は etag）。ツールは実行の直前に同じものを計算し直し、違えば（その間に SD や VMU が変わったら）何もせずに `expect_mismatch` / `etag_mismatch` を返します。VMU の etag は `If-Match` として DC にも渡し、DC も A ボタンの後にもう一度確かめます。
 3. **VMU に書く前に必ずバックアップ**：`vmu_restore` / `vmu_push_file` / `vmu_delete_file` は、実行の前にその VMU のイメージを `NETGD_MCP_VMU_BACKUP` に保存します（設計 D10）。
-4. **DC の A ボタン**：VMU の変更、64 を超える再帰削除、`GDEMU.ini` の書き換えは Dreamcast の画面で A を押すまで実行されません。ツールは最大 60 秒待ち、それまでに押されなければ `status: "pending_approval"` と `event_id` を返します。`vmu_event_status(event_id, wait_s=30)` で結果を確かめます。B なら `denied`、60 秒で `expired`。
+4. **DC の A ボタン**：VMU の変更、64 を超える再帰削除、`GDEMU.ini` の書き換えは Dreamcast の画面で A を押すまで実行されません。ツールは Dreamcast が A/B の確認を出した時点ですぐに `status: "pending_approval"`、`event_id`、`approval`（`expires_s`）、`approval_left_s`（DC の 60 秒の残り）を返します（確認が出る前に終われば結果を返します）。呼び出し側はすぐ利用者に A を押すように伝え、`vmu_event_status(event_id, wait_s=30)`（`wait_s` は 60 秒まで）で結果を確かめます。B なら `denied`、60 秒で `expired`。（以前は 60 秒待ってから返していたため、伝えたときには DC 側の確認が期限切れになっていました。）
 5. **ガード**：ルート、`/NETGD.BIT`・`/NETGD.OGF`、`/01`（メニュー）とその中、マウント中のイメージのフォルダ、`netgd-mgr` 自身のフォルダ（とそれらを含むフォルダ）は変更できません。DC が必ず拒否しますが、ツールも `/api/info` の `guard` を見て送る前に `protected` を返します。
 6. **PC のファイル**は `NETGD_MCP_ROOTS` の中だけ。既にあるファイルは `overwrite=true` が無ければ上書きしません。
    - `file.txt:stream`（代替データストリーム）、`CON`・`NUL`・`COM1` などのデバイス名、制御文字を含むパスは拒否します。
